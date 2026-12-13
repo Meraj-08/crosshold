@@ -2,7 +2,7 @@
 DATASET ?= finmultihopqa
 PY ?= python
 
-.PHONY: freeze ingest eval eval-fresh pilot pilot-dryrun test-extraction
+.PHONY: freeze ingest eval eval-fresh pilot pilot-dryrun test-extraction graph-standin retrieve-offline test-retrieval
 
 freeze:        ## rebuild the frozen slice and corpus for DATASET
 	$(PY) datasets/$(DATASET)/freeze_slice.py data/$(DATASET)/test.parquet
@@ -33,3 +33,17 @@ pilot:         ## REAL extraction pilot: calls the model API (needs REAL_API=1) 
 
 test-extraction: ## tests for engine/extraction and engine/ontology (offline)
 	uv run --with pytest python -m pytest engine/extraction engine/ontology -q
+
+# Graph retrieval (engine/graph, engine/hybrid). Offline: stand-in graph and lexical stand-in vector.
+STANDIN_GRAPH ?= .cache/graph/$(DATASET)-standin.kuzu
+
+graph-standin: ## build a stand-in graph of the whole corpus (stand-in model, no network) in STANDIN_GRAPH
+	rm -rf "$(STANDIN_GRAPH)"
+	uv run python -m engine.extraction.pilot --dataset $(DATASET) --ids all --max-usd 1000 \
+		--model $(MODEL) --stand-in --store kuzu:$(STANDIN_GRAPH) --out .cache/graph/$(DATASET)-standin-report
+
+retrieve-offline: ## all three arms on the 90 tuning questions over STANDIN_GRAPH (pipeline check, not results)
+	uv run python -m engine.hybrid.offline --dataset $(DATASET) --store kuzu:$(STANDIN_GRAPH)
+
+test-retrieval: ## tests for engine/graph and engine/hybrid (offline)
+	uv run --with pytest python -m pytest engine/graph engine/hybrid -q

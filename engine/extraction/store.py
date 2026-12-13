@@ -6,6 +6,7 @@ in the dev dependency group (`uv sync`).
 """
 from __future__ import annotations
 
+import re
 import urllib.request
 from pathlib import Path
 
@@ -57,8 +58,11 @@ def open_store(kind: str, dataset: str):
     raise ValueError(f"unknown store {kind!r}: use hydradb, memory or kuzu:<path>")
 
 
-def open_graph(kind: str, dataset: str) -> SelfGraph:
-    """SelfGraph over the dataset's namespace with the Crosshold schema.
+DRYRUN_PREFIX = "dryrun-"
+
+
+def open_graph(kind: str, dataset: str, namespace: str | None = None) -> SelfGraph:
+    """SelfGraph over the dataset's namespace (or a throwaway `dryrun-*` one) with the Crosshold schema.
 
     No LLM is configured on the graph: extraction runs in engine/extraction/extractor.py and the
     facts are written with insert.text(..., facts=...). contradiction="off" because values are not
@@ -66,9 +70,23 @@ def open_graph(kind: str, dataset: str) -> SelfGraph:
     """
     return SelfGraph(
         store=open_store(kind, dataset),
-        namespace=dataset,
+        namespace=namespace or dataset,
         schema=SCHEMA,
         schema_mode="warn",
         resolver="default",
         contradiction="off",
     )
+
+
+async def drop_dryrun_namespace(graph: SelfGraph, namespace: str) -> int:
+    """Delete every node of a throwaway namespace. Refuses anything not named dryrun-*.
+
+    SelfGraph 0.3.0 has no namespace delete, and every node it writes carries `ns`, so this is one
+    scoped DETACH DELETE. Returns the number of nodes deleted.
+    """
+    if not re.fullmatch(rf"{DRYRUN_PREFIX}[a-z0-9-]+", namespace):
+        raise ValueError(f"refusing to drop {namespace!r}: only {DRYRUN_PREFIX}* namespaces ([a-z0-9-]) are throwaway")
+    # HydraDB's Cypher takes only literal property values, so the checked name is inlined.
+    count = await graph.run_cypher(f"MATCH (n) WHERE n.ns = '{namespace}' RETURN count(*) AS c")
+    await graph.run_cypher(f"MATCH (n) WHERE n.ns = '{namespace}' DETACH DELETE n")
+    return int(count.rows[0]["c"]) if count.rows else 0

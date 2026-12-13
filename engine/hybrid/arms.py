@@ -1,0 +1,209 @@
+"""The three graph arms behind one signature (contracts section 3):
+
+    retrieve(question: str, dataset: str, top_k: int, token_budget: int) -> dict
+    {"passage_ids", "passages", "graph_paths", "retrieval_ms", "tokens"}
+
+Importable as `engine.hybrid.arms:selfgraph_stock`, `:hybrid`, `:hybrid_no_walk`. They read the
+store from CROSSHOLD_STORE (default "hydradb"; "memory" or "kuzu:<path>" offline) and the corpus
+from data/<dataset>/corpus.jsonl. hybrid arms use engine.vector.search (Kamran's).
+`make_retriever(arm, ...)` binds other stores, corpora or vector backends.
+
+selfgraph_stock: `graph.retrieve(question, budget_tokens=token_budget)` with every other option at
+SelfGraph 0.3.0's default (strategy from level "balanced" = bfs, depth 3, k 20 seeds, max_nodes 200,
+BM25 seeds, no rerank) on the same graph and namespace. Its passage records, in SelfGraph's order,
+are mapped from chunk ids to benchmark passage ids, then cut by the shared budget rule. graph_paths
+lists the relations SelfGraph put in its context whose evidence is a returned passage, one hop each.
+
+hybrid: entry nodes from the question (engine/graph/entry.py), graph candidates with the walk on
+(engine/graph/walk.py), vector candidates, reciprocal rank fusion, shared budget rule.
+
+hybrid_no_walk: hybrid with WalkParams.walk = False. Nothing else differs (HYBRID_NO_WALK is
+HYBRID with that one field replaced; tests check it).
+
+Fusion: RRF over the graph list (top graph_k by graph score) and the vector list (top vector_k):
+score(p) = sum over lists of 1 / (rrf_k + rank), ranks from 1; ties by passage_id.
+
+graph_paths: for each returned passage with graph support, its strongest supporting path, cut to
+the longest tail whose every hop cites a returned passage (so each hop is backed by text the
+answer model sees), in the order of passage_ids; duplicates dropped.
+"""
+from __future__ import annotations
+
+import os
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+
+from engine.extraction.prepare import passage_of
+from engine.graph.entry import find_entry_nodes
+from engine.graph.walk import Candidate, Hop, WalkParams, graph_candidates
+from engine.hybrid.budget import apply_budget
+from engine.hybrid.runtime import Corpus, runtime
+from engine.hybrid.vector import VectorSearch, default_vector, is_stand_in, ranked_passages
+
+ARMS = ("selfgraph_stock", "hybrid", "hybrid_no_walk")
+STOCK_PATH_RELATIONS = 30  # relation records of SelfGraph's context checked for evidence
+
+
+@dataclass(frozen=True)
+class HybridConfig:
+    walk: WalkParams = field(default_factory=WalkParams)
+    vector_k: int = 50
+    graph_k: int = 50
+    rrf_k: int = 60
+
+
+HYBRID = HybridConfig()
+HYBRID_NO_WALK = replace(HYBRID, walk=HYBRID.walk.without_walk())
+
+
+def fuse(lists: list[list[str]], k: int) -> list[str]:
+    score: dict[str, float] = {}
+    for ranked in lists:
+        for rank, pid in enumerate(ranked, start=1):
+            score[pid] = score.get(pid, 0.0) + 1.0 / (k + rank)
+    return sorted(score, key=lambda p: (-score[p], p))
+
+
+def supported_paths(order: list[str], cands: dict[str, Candidate]) -> list[list[dict]]:
+    returned = set(order)
+    out, seen = [], set()
+    for pid in order:
+        c = cands.get(pid)
+        if c is None or not c.path:
+            continue
+        path = list(c.path)
+        while path and any(h.passage_id not in returned for h in path):
+            path = path[1:]
+        key = tuple(path)
+        if path and key not in seen:
+            seen.add(key)
+            out.append([h.to_dict() for h in path])
+    return out
+
+
+def _result(order: list[str], corpus: Corpus, paths: list, started: float, tokens: int) -> dict:
+    return {
+        "passage_ids": order,
+        "passages": [corpus.texts[p] for p in order],
+        "graph_paths": paths,
+        "retrieval_ms": round((time.perf_counter() - started) * 1000, 1),
+        "tokens": tokens,
+    }
+
+
+async def hybrid_retrieve(question, dataset, top_k, token_budget, *, graph, catalog, corpus, vector, config):
+    started = time.perf_counter()
+    entries = find_entry_nodes(question, catalog)
+    cands = await graph_candidates(graph, question, entries, catalog, corpus.meta, config.walk)
+    graph_list = [c.passage_id for c in cands[: config.graph_k]]
+    vector_list = [p for p in ranked_passages(vector, question, dataset, config.vector_k) if p in corpus.texts]
+    ranked = fuse([graph_list, vector_list], config.rrf_k)
+    order, tokens = apply_budget(ranked, corpus.texts, top_k, token_budget)
+    paths = supported_paths(order, {c.passage_id: c for c in cands})
+    return _result(order, corpus, paths, started, tokens)
+
+
+async def stock_retrieve(question, dataset, top_k, token_budget, *, graph, corpus):  # noqa: ARG001
+    started = time.perf_counter()
+    res = await graph.retrieve(question, budget_tokens=token_budget)
+    ranked: list[str] = []
+    for rec in res.context_records:
+        if rec.kind != "passage":
+            continue
+        piece = corpus.piece_of_version.get(rec.id.split(":chunk:")[0])
+        if piece is not None and passage_of(piece) not in ranked:
+            ranked.append(passage_of(piece))
+    order, tokens = apply_budget(ranked, corpus.texts, top_k, token_budget)
+    returned = set(order)
+    names = {e.id: e.name for e in res.subgraph.entities}
+    rels = {r.id: r for r in res.subgraph.relations}
+    paths = []
+    rel_records = [rec.id for rec in res.context_records if rec.kind == "relation" and rec.id in rels]
+    for rid in rel_records[:STOCK_PATH_RELATIONS]:
+        page = await graph.relations.evidence(rid, limit=20)
+        hits = sorted({passage_of(ev.source_id) for ev in page.items if ev.source_id} & returned)
+        if hits:
+            r = rels[rid]
+            hop = Hop(names.get(r.from_entity, r.from_entity), r.type, names.get(r.to_entity, r.to_entity), hits[0])
+            paths.append([hop.to_dict()])
+    return _result(order, corpus, paths, started, tokens)
+
+
+def make_retriever(
+    arm: str,
+    *,
+    store: str | None = None,
+    vector: VectorSearch | None = None,
+    corpus_file: str | None = None,
+    allow_stand_in: bool = False,
+    config: HybridConfig | None = None,
+    namespace: str | None = None,
+) -> Callable[[str, str, int, int], dict]:
+    """A retrieve(question, dataset, top_k, token_budget) function for one arm."""
+    if arm not in ARMS:
+        raise ValueError(f"unknown arm {arm!r}: {', '.join(ARMS)}")
+    rt = runtime()
+
+    def store_kind() -> str:
+        return store or os.environ.get("CROSSHOLD_STORE", "hydradb")
+
+    if arm == "selfgraph_stock":
+
+        def retrieve(question: str, dataset: str, top_k: int, token_budget: int) -> dict:
+            corpus = rt.corpus(dataset, corpus_file)
+
+            async def go():
+                graph = await rt.graph(store_kind(), dataset, namespace)
+                return await stock_retrieve(question, dataset, top_k, token_budget, graph=graph, corpus=corpus)
+
+            return rt.run(go())
+
+        retrieve.__name__ = arm
+        return retrieve
+
+    cfg = config or (HYBRID if arm == "hybrid" else HYBRID_NO_WALK)
+    if config is not None and (config.walk.walk != (arm == "hybrid")):
+        raise ValueError(f"{arm} must have walk={'on' if arm == 'hybrid' else 'off'}")
+    chosen: list[VectorSearch] = [vector] if vector is not None else []
+    if vector is not None and is_stand_in(vector) and not allow_stand_in:
+        raise ValueError("a stand-in vector backend is not an arm; pass allow_stand_in=True for offline runs only")
+
+    def retrieve(question: str, dataset: str, top_k: int, token_budget: int) -> dict:
+        if not chosen:
+            chosen.append(default_vector())
+        corpus = rt.corpus(dataset, corpus_file)
+
+        async def go():
+            graph = await rt.graph(store_kind(), dataset, namespace)
+            catalog = await rt.catalog(store_kind(), dataset, namespace)
+            return await hybrid_retrieve(
+                question, dataset, top_k, token_budget,
+                graph=graph, catalog=catalog, corpus=corpus, vector=chosen[0], config=cfg,
+            )
+
+        return rt.run(go())
+
+    retrieve.__name__ = arm
+    return retrieve
+
+
+_bound: dict[str, Callable] = {}
+
+
+def _arm(name: str) -> Callable:
+    if name not in _bound:
+        _bound[name] = make_retriever(name)
+    return _bound[name]
+
+
+def selfgraph_stock(question: str, dataset: str, top_k: int, token_budget: int) -> dict:
+    return _arm("selfgraph_stock")(question, dataset, top_k, token_budget)
+
+
+def hybrid(question: str, dataset: str, top_k: int, token_budget: int) -> dict:
+    return _arm("hybrid")(question, dataset, top_k, token_budget)
+
+
+def hybrid_no_walk(question: str, dataset: str, top_k: int, token_budget: int) -> dict:
+    return _arm("hybrid_no_walk")(question, dataset, top_k, token_budget)

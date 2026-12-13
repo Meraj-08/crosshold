@@ -74,7 +74,7 @@ def piece_metadata(piece: Piece, dataset: str) -> dict:
 
 async def run(args) -> dict:
     corpus = load_corpus(args.corpus)
-    ids = read_ids(args.ids)
+    ids = sorted(corpus) if args.ids == "all" else read_ids(args.ids)
     missing = [i for i in ids if i not in corpus]
     if missing:
         raise SystemExit(f"{len(missing)} ids are not in {args.corpus}, e.g. {missing[:3]}")
@@ -85,7 +85,7 @@ async def run(args) -> dict:
     extractor = PassageExtractor(budget)
     timings: dict[str, float] = {}
 
-    async with open_graph(args.store, args.dataset) as graph:
+    async with open_graph(args.store, args.dataset, args.namespace) as graph:
         t = time.monotonic()
         spine = build_spine(passages, args.dataset)
         await graph.insert.facts(spine)
@@ -223,6 +223,7 @@ def build_report(args, corpus, ids, pieces, results, spine, exported, budget, ti
         "prompt_version": PROMPT_VERSION,
         "dataset": args.dataset,
         "store": args.store,
+        "namespace": args.namespace or args.dataset,
         "ids_file": str(args.ids),
         "cap_usd": budget.cap,
         "stopped_by_cap": budget.stopped,
@@ -349,7 +350,7 @@ def render_markdown(rep: dict) -> str:
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ids", required=True, help="passage ids: JSON list, {'passage_ids': [...]}, or one per line")
+    ap.add_argument("--ids", required=True, help="passage ids: JSON list, {'passage_ids': [...]}, one per line, or 'all'")
     ap.add_argument("--max-usd", type=float, required=True, help="hard spending cap for this run")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--real-api", action="store_true", help="call the real model API (spends money)")
@@ -361,6 +362,7 @@ def parse_args(argv=None):
     ap.add_argument("--max-tokens", type=int, default=6000, help="output cap per call; also the cap's worst case")
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--store", default="hydradb", help="hydradb, memory, or kuzu:<path>")
+    ap.add_argument("--namespace", help="graph namespace, default the dataset; dryrun-* for throwaway runs")
     ap.add_argument("--cache-dir", help="default .cache/extraction/<dataset>")
     ap.add_argument("--out", help="report directory, default results/<dataset>/pilot/<model>")
     ap.add_argument("--paths", type=int, default=5, help="evidence paths to show per kind")

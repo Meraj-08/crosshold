@@ -203,3 +203,18 @@ def test_pilot_refuses_without_mode_flag_and_gold_inputs(tmp_path):
         pilot.parse_args(["--ids", "frozen/gold_passages.json", "--max-usd", "1", "--stand-in"])
     with pytest.raises(SystemExit):
         pilot.parse_args(["--ids", "x.json", "--max-usd", "1", "--stand-in", "--real-api"])
+
+
+def test_dryrun_namespace_guard_and_drop():
+    from engine.extraction.store import drop_dryrun_namespace, open_graph
+
+    async def go():
+        async with open_graph("memory", "finmultihopqa", "dryrun-test") as g:
+            await g.insert.facts({"entities": [{"type": "Place", "name": "Texas"}]})
+            for bad in ("finmultihopqa", "dryrun-", "dryrun-x' OR 1=1", "finrate"):
+                with pytest.raises(ValueError):
+                    await drop_dryrun_namespace(g, bad)
+            assert await drop_dryrun_namespace(g, "dryrun-test") >= 1
+            return await g.entities.list()
+
+    assert asyncio.run(go()).items == []
