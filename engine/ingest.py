@@ -5,9 +5,8 @@ Usage: uv run python -m engine.ingest --dataset finmultihopqa                   
 
 Two things are built:
   the graph         by engine.extraction.pilot over every passage of the corpus (this module starts it and adds nothing to it)
-  the vector index  by Kamran's code in engine/vector/. Until that exists the step is recorded as not built.
-                    When it does, name its entry point in CROSSHOLD_VECTOR_BUILD=module:function (called with the
-                    dataset name); that name is an assumption until the two owners fix one.
+  the vector index  by engine.vector:build (local embedding model, no spend). Another entry point can be named
+                    in CROSSHOLD_VECTOR_BUILD=module:function (called with the dataset name); "none" skips it.
 
 Default: the STAND-IN model writing to a local Kuzu graph under .cache/graph/. It makes no model call and its
 graph is not the benchmark's graph; the manifest says "stand_in": true. A real ingest needs both --real-api and
@@ -42,9 +41,9 @@ def extraction_prompt():
 
 def build_vector_index(dataset):
     """Kamran's index build, if its entry point has been named. Returns what the manifest records."""
-    spec = os.environ.get("CROSSHOLD_VECTOR_BUILD")
-    if not spec:
-        return {"status": "not built", "why": "engine/vector/ is not written yet; set CROSSHOLD_VECTOR_BUILD=module:function when it is"}
+    spec = os.environ.get("CROSSHOLD_VECTOR_BUILD", "engine.vector:build")
+    if spec in ("", "none"):
+        return {"status": "not built", "why": "CROSSHOLD_VECTOR_BUILD is set to skip it"}
     module, _, name = spec.partition(":")
     started = time.perf_counter()
     result = getattr(importlib.import_module(module), name)(dataset)

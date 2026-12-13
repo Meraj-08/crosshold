@@ -1,0 +1,172 @@
+"""engine/vector and engine/reranker, offline: a hashed bag-of-words embedder and a lexical reranker stand in
+for the ONNX models, so these tests download nothing and check the logic, not retrieval quality."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+
+import engine.vector as V
+from engine.graph.entry import content_tokens
+from engine.hybrid.vector_arms import make_vector_retriever
+from engine.vector import index as X
+
+DS = "toyset"
+DIM = 64
+
+
+def fake_embed(self, texts, batch_size=32):
+    out = np.zeros((len(texts), DIM), dtype=np.float32)
+    for i, text in enumerate(texts):
+        for tok in content_tokens(text.replace(X.QUERY_PREFIX, "")):
+            out[i, int(hashlib.md5(tok.encode()).hexdigest(), 16) % DIM] += 1.0
+    norms = np.linalg.norm(out, axis=1, keepdims=True)
+    return out / np.maximum(norms, 1e-12)
+
+
+def fake_rerank(query, texts, model=None):
+    q = set(content_tokens(query))
+    return [float(len(q & set(content_tokens(t)))) for t in texts]
+
+
+def row(pid, company, year, text):
+    return {"passage_id": pid, "dataset": DS, "company": company, "fiscal_year": year, "filing_type": "10-K",
+            "filing_date": None, "section": None, "text": text, "source_url": None}
+
+
+ROWS = [
+    row("XOM_2023_a", "XOM", 2023, "ExxonMobil Qatar LNG capacity grew with new trains in the North Field."),
+    row("XOM_2024_a", "XOM", 2024, "ExxonMobil Guyana production rose; Qatar LNG volumes were stable."),
+    row("CVX_2023_a", "CVX", 2023, "Chevron holds a 36.4 percent interest in Angola LNG Limited."),
+    row("CVX_2024_a", "CVX", 2024, "Chevron Tengiz expansion in Kazakhstan reached first oil."),
+    row("DUK_2023_a", "DUK", 2023, "Duke Energy owns a 7.5 percent stake in Sabal Trail Transmission pipeline."),
+    row("NEE_2023_a", "NEE", 2023, "A NextEra Energy Resources subsidiary holds 42.5 percent of Sabal Trail Transmission."),
+    row("DIS_2022_a", "DIS", 2022, "Disney reorganized its segments into Disney Media and Entertainment Distribution and Parks. " * 60),
+]
+
+
+class VectorCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "data" / DS).mkdir(parents=True)
+        self.corpus = self.tmp / "data" / DS / "corpus.jsonl"
+        self.corpus.write_text("".join(json.dumps(r) + "\n" for r in ROWS))
+        for patcher in (mock.patch.dict(os.environ, {"CROSSHOLD_ROOT": str(self.tmp)}),
+                        mock.patch.object(X.Embedder, "embed", fake_embed),
+                        mock.patch.object(V, "rerank", fake_rerank)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        X._loaded.clear()
+        self.addCleanup(X._loaded.clear)
+        self.meta = X.build(DS, log=lambda m: None)
+
+
+class Chunks(VectorCase):
+    def test_chunks_are_header_plus_exact_slices(self):
+        chunks = X.chunk_corpus(ROWS)
+        disney = [c for c in chunks if c.passage_id == "DIS_2022_a"]
+        self.assertGreater(len(disney), 1)
+        self.assertEqual([c.n for c in disney], list(range(len(disney))))
+        for c in chunks:
+            head, body = c.text.split("\n", 1)
+            self.assertTrue(head.startswith(f"[Company: {c.company} | Fiscal year: FY{c.fiscal_year}"))
+            self.assertIn(body, next(r["text"] for r in ROWS if r["passage_id"] == c.passage_id))
+
+    def test_meta_records_corpus_and_model(self):
+        self.assertEqual(self.meta["corpus_sha256"], X.sha256(self.corpus))
+        self.assertEqual((self.meta["passages"], self.meta["cost_usd"]), (len(ROWS), 0.0))
+
+
+class Search(VectorCase):
+    def test_returns_passage_ids_best_first_without_duplicates(self):
+        out = V.search("Qatar LNG capacity ExxonMobil", DS, 5)
+        ids = [p for p, _ in out]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(all("#" not in p for p in ids))
+        self.assertEqual(ids[0], "XOM_2023_a")
+        self.assertEqual([s for _, s in out], sorted((s for _, s in out), reverse=True))
+
+    def test_k_caps_the_list(self):
+        self.assertEqual(len(V.search("energy", DS, 3)), 3)
+
+
+class Filtered(VectorCase):
+    def test_resolve_names_companies_and_year_labels(self):
+        found = V.resolve("How did Chevron's stake in Angola change in 2023?", DS)
+        self.assertEqual(found["companies"], ["CVX"])
+        self.assertEqual(found["fiscal_year_labels"], [2023, 2024])
+
+    def test_filter_ranks_only_named_companies_first(self):
+        out = [p for p, _ in V.search_filtered("Sabal Trail Transmission stake held by Duke Energy and NextEra Energy", DS, 7)]
+        self.assertEqual(set(out[:2]), {"DUK_2023_a", "NEE_2023_a"})
+
+    def test_short_filtered_pool_is_filled_from_unfiltered_dense(self):
+        out = [p for p, _ in V.search_filtered("Chevron Angola LNG interest in 2024", DS, 6)]
+        self.assertEqual(len(out), 6)
+        self.assertEqual(out[0], "CVX_2024_a")  # the 2024 label is the only CVX passage in the filter
+        self.assertEqual(len(set(out)), 6)
+
+    def test_scores_are_rank_order(self):
+        scores = [s for _, s in V.search_filtered("Disney segments", DS, 4)]
+        self.assertEqual(scores, [1.0, 0.5, 1 / 3, 0.25])
+
+
+class IndexLifecycle(VectorCase):
+    def test_changed_corpus_rebuilds(self):
+        X.load(DS)
+        with open(self.corpus, "a") as f:
+            f.write(json.dumps(row("GM_2024_a", "GM", 2024, "General Motors Cruise autonomous vehicles.")) + "\n")
+        X._loaded.clear()
+        self.assertIn("GM_2024_a", {c.passage_id for c in X.load(DS).chunks})
+
+    def test_no_auto_build_raises(self):
+        (X.index_dir(DS) / "meta.json").unlink()
+        X._loaded.clear()
+        with self.assertRaises(RuntimeError):
+            X.load(DS, auto_build=False)
+
+
+class History(VectorCase):
+    def rows(self):
+        return {r["passage_id"]: r for r in ROWS}
+
+    def test_periods_by_filing_with_topic_ranked_extracts(self):
+        from engine.vector.history import history
+        rows = {**self.rows(), "XOM_2023_b": row("XOM_2023_b", "XOM", 2023, "ExxonMobil paid dividends. Refining margins fell sharply.")}
+        self.corpus_file_rows(rows)
+        periods = history(DS, "XOM", "Qatar LNG capacity", "2024-01-31", rows)
+        self.assertEqual([p["fiscal_year"] for p in periods], [2023, 2024])
+        self.assertEqual(periods[0]["disclosures"][0]["passage_id"], "XOM_2023_a")
+        self.assertEqual(periods[0]["disclosures"][0]["summary"], ROWS[0]["text"])  # verbatim sentence
+        self.assertIsNone(periods[0]["public_as_of"])                                 # no filing date in this dataset
+
+    def test_extract_is_a_verbatim_sentence_and_skips_tables(self):
+        from engine.vector.history import extract
+        text = "| a | b |\n| 1 | 2 |\nRevenue grew in the Parks and Experiences group. Disney reorganized its segments in 2023 into three groups."
+        self.assertEqual(extract(text, "segments"), "Disney reorganized its segments in 2023 into three groups.")
+        self.assertEqual(extract(text, None), "Revenue grew in the Parks and Experiences group.")
+
+    def corpus_file_rows(self, rows):
+        self.corpus.write_text("".join(json.dumps(r) + "\n" for r in rows.values()))
+        X._loaded.clear()
+
+
+class ThroughTheArmAdapter(VectorCase):
+    def test_both_arms_return_contract_results(self):
+        for arm, fn in (("vector", V.search), ("vector_filtered", V.search_filtered)):
+            retrieve = make_vector_retriever(arm, search=fn, corpus_file=str(self.corpus))
+            result = retrieve("Qatar LNG ExxonMobil 2023", DS, 3, 6000)
+            self.assertEqual(set(result), {"passage_ids", "passages", "graph_paths", "retrieval_ms", "tokens"})
+            self.assertLessEqual(len(result["passage_ids"]), 3)
+            self.assertEqual(result["graph_paths"], [])
+            self.assertTrue(result["passage_ids"][0].startswith("XOM_"), arm)
+
+
+if __name__ == "__main__":
+    unittest.main()

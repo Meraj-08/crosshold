@@ -71,7 +71,7 @@ test-engine:   ## tests for run manifests and ingest (offline)
 	$(PY) -m unittest discover -s engine/tests -t .
 
 test-offline:  ## every offline test suite, then the offline chain
-	$(MAKE) test test-generation test-backend test-engine test-extraction test-retrieval test-offline-chain
+	$(MAKE) test test-generation test-backend test-engine test-extraction test-retrieval test-vector test-offline-chain
 
 # Extraction pilot (engine/extraction/pilot.py). IDS is a file of passage ids; MAX_USD is a hard cap.
 MODEL ?= claude-sonnet-5-5
@@ -104,6 +104,13 @@ retrieve-offline: ## all three arms on the 90 tuning questions over STANDIN_GRAP
 
 test-retrieval: ## tests for engine/graph and engine/hybrid (offline)
 	uv run --with pytest python -m pytest engine/graph engine/hybrid -q
+
+.PHONY: vector-index test-vector
+vector-index:  ## build the dense + BM25 index for DATASET with a local embedding model (no API call, no spend)
+	$(PY) -c "from engine.vector import build; build('$(DATASET)')"
+
+test-vector:   ## tests for engine/vector and engine/reranker (offline, fake embedder)
+	uv run --with pytest python -m pytest engine/vector -q
 
 .PHONY: test-offline-chain
 test-offline-chain:  ## dev-only, temporary Kuzu graph. FULL=1 uses the full local corpus.

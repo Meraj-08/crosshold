@@ -144,6 +144,10 @@ class Ingest(Case):
         super().setUp()
         self.freeze()
         self.commands = []
+        # the real vector build embeds the whole repository corpus; these tests cover the graph step and the manifest
+        env = mock.patch.dict(os.environ, {"CROSSHOLD_VECTOR_BUILD": "none"})
+        env.start()
+        self.addCleanup(env.stop)
 
     def runner(self, report=None, code=0):
         def run(command, **options):
