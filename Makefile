@@ -7,6 +7,12 @@ PY ?= python
 freeze:        ## rebuild the frozen slice and corpus for DATASET
 	$(PY) datasets/$(DATASET)/freeze_slice.py data/$(DATASET)/test.parquet
 
+.PHONY: setup
+setup:
+	uv sync
+	infrastructure/hydradb.sh up finmultihopqa
+	infrastructure/hydradb.sh up finrate
+
 ingest:        ## build the vector index and the graph for DATASET (not written yet)
 	@echo "ingest for $(DATASET): not implemented yet" && exit 1
 
