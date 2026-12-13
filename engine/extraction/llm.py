@@ -44,6 +44,7 @@ class CachedAnthropic:
         max_tokens: int = 8000,
         concurrency: int = 8,
         fresh: bool = False,
+        client=None,
     ) -> None:
         self.model = model
         self.effort = effort
@@ -52,7 +53,7 @@ class CachedAnthropic:
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.usage_log = self.cache_dir / "usage.jsonl"
-        self._client = anthropic.AsyncAnthropic(max_retries=0)
+        self._client = client if client is not None else anthropic.AsyncAnthropic(max_retries=0)
         self._budgeted = False
         self._usage_unknown = False
         self._gate = asyncio.Semaphore(concurrency)

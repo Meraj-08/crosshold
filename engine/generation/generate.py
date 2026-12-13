@@ -11,8 +11,7 @@ Three clients, all with llm.py's interface:
 The generator reads the question, the retrieved passages and nothing else. It never opens the gold
 passages, the reference answers or any mapping from questions to passages.
 """
-import asyncio, json, math, re
-from pathlib import Path
+import json, math, re
 from types import SimpleNamespace
 
 from engine.extraction.llm import PRICES, CachedAnthropic
@@ -57,17 +56,11 @@ class Budget:
 # ---- clients ----
 
 class _Offline(CachedAnthropic):
-    """llm.py's client with the Anthropic SDK client replaced by `transport`. Its caching, usage log and
-    reply checks all run, with no network. CachedAnthropic.__init__ is skipped on purpose: it creates
-    the SDK client, and creating that looks up credentials."""
+    """Use the shared cache and accounting without constructing an SDK client."""
 
     def __init__(self, model, cache_dir, transport, *, effort=DEFAULT_EFFORT, max_tokens=DEFAULT_MAX_TOKENS, fresh=False):
-        self.model, self.effort, self.max_tokens, self.fresh = model, effort, max_tokens, fresh
-        self.cache_dir = Path(cache_dir)
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        self.usage_log = self.cache_dir / "usage.jsonl"
-        self._client = SimpleNamespace(messages=SimpleNamespace(parse=transport))
-        self._gate, self._log_lock = asyncio.Semaphore(8), asyncio.Lock()
+        client = SimpleNamespace(messages=SimpleNamespace(parse=transport))
+        super().__init__(model, cache_dir, effort=effort, max_tokens=max_tokens, fresh=fresh, client=client)
 
 
 async def _stand_in_reply(*, system, messages, max_tokens, **request):

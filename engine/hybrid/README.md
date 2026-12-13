@@ -46,7 +46,7 @@ arms give identical output when the walk finds nothing.
 ## Shared rules (all three arms)
 
 - **Text**: generation header and original passage with outer whitespace stripped. Table padding is preserved.
-- **Tokens**: sum of `ceil(characters / 4)` per passage, including the generation rank label and header. The provisional default is 6,000.
+- **Tokens**: sum of `ceil(characters / 4)` per passage, including the rank label, header and two preceding newlines after the first passage. The provisional default is 6,000.
 - **Budget**: best first; take a passage if fewer than `top_k` are taken and it fits in what is
   left of `token_budget`; otherwise skip it and try the next. Passages are never cut.
 - **passage_ids**: benchmark ids; pieces (`<passage_id>#n`) map back to their passage.
@@ -99,3 +99,17 @@ The arm names are `standin_selfgraph_stock`, `standin_hybrid` and
 standalone retrieval command writes to `.cache/retrieval/offline/<dataset>/`
 by default. Pass `--corpus` for a sample graph. Use a separate root for each
 graph build to keep prior results and caches available.
+
+## Local dev integration check
+
+Run `make test-offline-chain` from the repository root with the locked dependencies
+available locally and `data/finmultihopqa/{corpus.jsonl,test.parquet}` in place.
+Use `make test-offline-chain FULL=1` for the entire corpus. Both commands use
+only the 90 dev questions. The default regenerates the seeded 50-passage sample
+in a temporary directory and checks the corpus hash against the frozen manifest.
+
+The check builds a temporary SelfGraph graph in Kuzu, runs all three retrieval
+callables, and verifies that generation sees every selected passage intact.
+It uses offline extraction, lexical vectors, fake answer transport and an offline
+judge. It checks all 270 exported records and backend readback, then removes
+the temporary directory. These runs measure pipeline behavior only.

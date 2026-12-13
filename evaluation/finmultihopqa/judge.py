@@ -180,6 +180,7 @@ def run(args, provider, source=SOURCE, root=PRIVATE):
             save(directory / arm / (args.split + ".json"),
                  {"judge": metadata, "arm": arm, "answers_sha256": checksum, "labels": labels})
     print(f"--labels-dir {directory}")
+    return directory
 
 
 def main():

@@ -92,3 +92,7 @@ retrieve-offline: ## all three arms on the 90 tuning questions over STANDIN_GRAP
 
 test-retrieval: ## tests for engine/graph and engine/hybrid (offline)
 	uv run --with pytest python -m pytest engine/graph engine/hybrid -q
+
+.PHONY: test-offline-chain
+test-offline-chain:  ## dev-only, temporary Kuzu graph. FULL=1 uses the full local corpus.
+	env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u OPENAI_API_KEY UV_OFFLINE=1 $(PY) -m evaluation.finmultihopqa.offline_chain $(if $(filter 1,$(FULL)),--full,)

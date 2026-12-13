@@ -30,6 +30,7 @@ answer the parts you can.
 not cite a passage merely because it is on the topic."""
 
 USER_TEMPLATE = "<passages>\n{passages}\n</passages>\n\nQuestion: {question}"
+PASSAGE_SEPARATOR = "\n\n"
 RANK_PREFIX = "[P{rank}] "
 PASSAGE_TEMPLATE = RANK_PREFIX + "{header}\n{text}"
 HEADER_TEMPLATE = "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]"  # contracts/README.md section 1
@@ -38,7 +39,7 @@ DEFAULT_CONTEXT_BUDGET = 6000  # provisional passage budget
 CHARS_PER_TOKEN = 4          # the offline token estimate: one token per four characters, rounded up
 MIN_TRUNCATED_TOKENS = 100   # a cut passage shorter than this is dropped instead of shown
 CUT_MARKER = "\n[passage cut here to fit the context budget]"
-CONTEXT_RULE = "ranked order; whole passages while they fit; cut the first that does not fit; stop"
+CONTEXT_RULE = "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop"
 
 
 class Answer(BaseModel):
@@ -64,7 +65,7 @@ def passage_text(passage):
 
 
 def ranked_text(rank, text):
-    return RANK_PREFIX.format(rank=rank) + text
+    return (PASSAGE_SEPARATOR if rank > 1 else "") + RANK_PREFIX.format(rank=rank) + text
 
 
 def resolve_passages(retrieval, corpus=None):
@@ -116,12 +117,12 @@ def build_context(question, passages, budget, count=estimate_tokens):
         blocks.append(block)
         shown[f"P{rank}"] = passage["passage_id"]
         used += cost
-    text = USER_TEMPLATE.format(passages="\n\n".join(blocks) if blocks else NO_PASSAGES, question=question.strip())
+    text = USER_TEMPLATE.format(passages="".join(blocks) if blocks else NO_PASSAGES, question=question.strip())
     return text, shown
 
 
 def prompt_checksum():
     """sha256 over everything in this file that decides what the model is asked."""
-    parts = [SYSTEM_PROMPT, USER_TEMPLATE, PASSAGE_TEMPLATE, HEADER_TEMPLATE, NO_PASSAGES, CUT_MARKER, CHARS_PER_TOKEN,
+    parts = [SYSTEM_PROMPT, USER_TEMPLATE, PASSAGE_SEPARATOR, PASSAGE_TEMPLATE, HEADER_TEMPLATE, NO_PASSAGES, CUT_MARKER, CHARS_PER_TOKEN,
              MIN_TRUNCATED_TOKENS, CONTEXT_RULE, Answer.model_json_schema()]
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()

@@ -155,7 +155,7 @@ def test_budget_is_applied_and_reported(corpus_file):
     assert len(res["passage_ids"]) == 2
     texts = [passage_text(rows()[p]) for p in res["passage_ids"]]
     assert res["passages"] == texts
-    assert res["tokens"] == sum(estimate_tokens(f"[P{i}] {t}") for i, t in enumerate(texts, 1))
+    assert res["tokens"] == sum(estimate_tokens(("\n\n" if i > 1 else "") + f"[P{i}] {t}") for i, t in enumerate(texts, 1))
     tight = retriever("hybrid", corpus_file)(Q_WALK, DS, 10, estimate_tokens("[P1] " + texts[0]))
     assert tight["tokens"] <= estimate_tokens("[P1] " + texts[0]) and len(tight["passage_ids"]) == 1
     assert res["retrieval_ms"] > 0
@@ -239,6 +239,8 @@ def test_offline_callables_feed_generation_and_reject_mislabelling(corpus_file, 
     methods = offline_retrievers("memory", DS, corpus_file)
     assert set(methods) == {"standin_selfgraph_stock", "standin_hybrid", "standin_hybrid_no_walk"}
     for arm, retrieve in methods.items():
+        with pytest.raises(Refused, match="matching graph callable"):
+            run(split="dev", arm=arm, retrieve=lambda *args: {}, dataset=DS, root=tmp_path)
         kwargs = dict(dataset=DS, root=tmp_path, retrieve=retrieve)
         with pytest.raises(Refused, match="requires arm"):
             run(split="dev", arm=arm.removeprefix("standin_"), **kwargs)
@@ -264,3 +266,18 @@ def test_table_budget_matches_generation():
     assert apply_budget([P6], {P6: text}, 1, tokens) == ([P6], tokens)
     prompt, shown = build_context("Q", [passage], tokens)
     assert shown == {"P1": P6} and "[P1] " + text in prompt
+
+
+def test_separator_can_push_second_passage_over_budget():
+    from engine.generation.context import build_context
+
+    first, second = rows()[P1], dict(rows()[P6])
+    while len("[P2] " + passage_text(second)) % 4:
+        second["text"] += "x"
+    texts = {P1: passage_text(first), P6: passage_text(second)}
+    limit = estimate_tokens("[P1] " + texts[P1]) + estimate_tokens("[P2] " + texts[P6])
+    assert apply_budget([P1, P6], texts, 2, limit)[0] == [P1]
+    assert apply_budget([P1, P6], texts, 2, limit + 1) == ([P1, P6], limit + 1)
+    prompt, shown = build_context("Q", [first, second], limit + 1)
+    assert list(shown.values()) == [P1, P6]
+    assert "[P1] " + texts[P1] + "\n\n[P2] " + texts[P6] in prompt

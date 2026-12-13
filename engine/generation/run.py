@@ -74,7 +74,7 @@ def cached_retrieve(retrieve, cache_dir, fresh):
     """`retrieve`, with each result saved on disk the first time and read from there afterwards.
     The passage texts are not saved: the generator takes them from the corpus."""
     def call(question, dataset, top_k, token_budget):
-        key = hashlib.sha256(json.dumps([question, dataset, top_k, token_budget]).encode()).hexdigest()
+        key = hashlib.sha256(json.dumps([question, dataset, top_k, token_budget, CONTEXT_RULE]).encode()).hexdigest()
         path = cache_dir / f"{key}.json"
         if path.exists() and not fresh:
             return json.loads(path.read_text())
@@ -109,7 +109,7 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
         if split != "dev" or allow_api_calls:
             raise Refused("offline graph checks require dev and disabled API calls")
         retrieve = f"engine.hybrid.offline:offline_retrievers[{expected}]"
-    if retrieve == STAND_IN_RETRIEVE and arm in {"standin_selfgraph_stock", "standin_hybrid", "standin_hybrid_no_walk"}:
+    elif arm in {"standin_selfgraph_stock", "standin_hybrid", "standin_hybrid_no_walk"}:
         raise Refused("use the matching graph callable from offline_retrievers for this arm")
 
     stand_in = model == STAND_IN_MODEL or bool(getattr(retrieve_fn, "stand_in", False))
