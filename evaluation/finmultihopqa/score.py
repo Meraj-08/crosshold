@@ -9,7 +9,7 @@ Definitions, options and the choices still to be confirmed are in evaluation/fin
 This module loads the gold passages. Nothing that retrieves or answers may import it, and nothing
 it writes contains a gold passage id.
 """
-import argparse, hashlib, json, math, re, sys
+import argparse, hashlib, json, math, random, re, sys
 from collections import Counter
 from pathlib import Path
 from statistics import mean, stdev
@@ -47,6 +47,13 @@ COST_FIELDS = ["cost_usd", "input_tokens", "output_tokens", "latency_ms"]
 BUILD_FIELDS = {"cost_usd": "cost_usd", "input_tokens": "input_tokens", "output_tokens": "output_tokens",
                 "seconds": "latency_ms"}  # graph build totals -> the per-question field they are spread into
 Z = 1.959963984540054  # 97.5th percentile of the normal distribution: every interval is 95%
+BOOTSTRAP_REPS, BOOTSTRAP_SEED = 2000, 20261213   # paired bootstrap between arms: resamples of the questions, and its fixed seed
+DISCRETE_MAX = 64      # up to this many distinct differences, a resample is drawn as counts per value instead of question by question
+# Failure causes that can be read off retrieval, in the order they are reported, and the two that need a judge's reading
+# of the answer. "wrong_year" is outcome_wrong_fiscal_year: the right company, another filing.
+FAILURE_CAUSES = {"wrong_company": "wrong_company", "wrong_fiscal_year": "wrong_year", "missing_evidence": "missing_evidence",
+                  "incomplete_chain": "incomplete_chain"}
+JUDGE_DEPENDENT_CAUSES = ("incompatible_definition", "calculation_error")
 EXACT_MAX = 15         # the paired test enumerates sign flips exactly up to this many non-zero differences
 
 
@@ -159,13 +166,40 @@ def sign_flip_p(d):
         sums = nxt
     return sum(count for s, count in sums.items() if abs(s) >= observed - 1e-9) / 2 ** len(d)
 
-def paired(a, b):
-    """Arm a minus arm b on the same questions, in the same order."""
+def bootstrap_ci(d, reps, seed):
+    """95% percentile interval for the mean of the paired differences `d`, from `reps` resamples of the
+    questions with replacement. `seed` fixes the resamples, so the interval is the same on every run.
+    With few distinct differences a resample is drawn as how many times each value comes up, which is
+    the same distribution as drawing question by question and far cheaper. None with fewer than two."""
+    n = len(d)
+    if n < 2 or reps < 1:
+        return None
+    rng, values = random.Random(seed), sorted(Counter(d).items())
+    if len(values) == 1:
+        return [rnd(d[0]), rnd(d[0])]
+    means = []
+    for _ in range(reps):
+        if len(values) <= DISCRETE_MAX:
+            total, left, mass = 0.0, n, n
+            for value, count in values[:-1]:   # a multinomial draw, one conditional binomial at a time
+                drawn = rng.binomialvariate(left, count / mass) if left else 0
+                total, left, mass = total + value * drawn, left - drawn, mass - count
+            means.append((total + values[-1][0] * left) / n)
+        else:
+            means.append(sum(rng.choices(d, k=n)) / n)
+    means.sort()
+    return [rnd(quantile(means, 0.025)), rnd(quantile(means, 0.975))]
+
+def paired(a, b, reps=0, seed=None):
+    """Arm a minus arm b on the same questions, in the same order. With `reps`, also a paired bootstrap interval."""
     d = [x - y for x, y in zip(a, b)]
     p = sign_flip_p(d)
-    return {"mean_diff": rnd(mean(d)), "ci95": mean_ci(d), "p": p,
-            "a_higher": sum(x > 0 for x in d), "tied": sum(x == 0 for x in d), "b_higher": sum(x < 0 for x in d),
-            "verdict": "tie" if p >= 0.05 else "a_higher" if sum(d) > 0 else "b_higher"}
+    out = {"mean_diff": rnd(mean(d)), "ci95": mean_ci(d), "p": p,
+           "a_higher": sum(x > 0 for x in d), "tied": sum(x == 0 for x in d), "b_higher": sum(x < 0 for x in d),
+           "verdict": "tie" if p >= 0.05 else "a_higher" if sum(d) > 0 else "b_higher"}
+    if reps:
+        out["bootstrap_ci95"] = bootstrap_ci(d, reps, seed)
+    return out
 
 
 # ---- frozen population and answers ----
@@ -336,28 +370,60 @@ def summarize(rows, kinds, share=None):
             out["cost"][field] = s
     return out
 
-def compare(rows_a, rows_b, kinds):
-    """Arm a against arm b on one group of questions. Cost is compared where both arms answered."""
-    out = {"n": len(rows_a), "metrics": {m: paired([r["values"][m] for r in rows_a], [r["values"][m] for r in rows_b])
-                                         for m in kinds}}
+def compare(rows_a, rows_b, kinds, reps=0, seed=""):
+    """Arm a against arm b on one group of questions. Cost is compared where both arms answered.
+    `seed` names the pair and the group; each figure gets its own resamples from it."""
+    out = {"n": len(rows_a), "metrics": {m: paired([r["values"][m] for r in rows_a], [r["values"][m] for r in rows_b],
+                                                   reps, f"{seed}|{m}") for m in kinds}}
     both = [(a["cost"], b["cost"]) for a, b in zip(rows_a, rows_b) if a["cost"] and b["cost"]]
     if both:
-        out["cost"] = {"n": len(both), **{f: paired([a[f] for a, _ in both], [b[f] for _, b in both])
+        out["cost"] = {"n": len(both), **{f: paired([a[f] for a, _ in both], [b[f] for _, b in both], reps, f"{seed}|{f}")
                                           for f in COST_FIELDS}}
     return out
 
 def by_group(ids, feats, fn):
-    """Apply fn to all the questions, then to each group along every breakdown dimension."""
-    out = {"overall": fn(ids), "by": {}}
+    """Apply fn(questions, group name) to all the questions, then to each group along every breakdown dimension."""
+    out = {"overall": fn(ids, "overall"), "by": {}}
     for dim in DIMENSIONS:
         groups = {}
         for q in ids:
             groups.setdefault(feats[q][dim], []).append(q)
-        out["by"][dim] = {value: fn(groups[value]) for value in sorted(groups)}
+        out["by"][dim] = {value: fn(groups[value], f"{dim}={value}") for value in sorted(groups)}
+    return out
+
+def failures(rows, feats, ids, judged):
+    """Where one arm fails, by cause and by question type, as counts.
+
+    retrieval: a question fails when its whole evidence chain is not in the first k. The cause is its
+               outcome: wrong company, wrong year (right company, another filing), missing evidence, or
+               an incomplete chain.
+    answers:   only with judge labels. A question fails when its answer is not Correct. The cause is the
+               retrieval cause, or "evidence_complete" when the whole chain was retrieved and the answer
+               is still not correct.
+    Incompatible definition and calculation error are causes of an answer failing with its evidence in
+    hand. Telling them apart needs a judge that names the cause; the labels carry a verdict, a score and
+    a reason only. They are listed as judge-dependent and not counted."""
+    def table(cause_of, causes):
+        def count(questions):
+            found = Counter(c for c in map(cause_of, questions) if c)
+            return {"questions": len(questions), "failed": sum(found.values()), "by_cause": {c: found.get(c, 0) for c in causes}}
+        types = sorted({feats[q]["question_type"] for q in ids})
+        return {**count(ids), "by_question_type": {t: count([q for q in ids if feats[q]["question_type"] == t]) for t in types}}
+    retrieval = lambda q: FAILURE_CAUSES.get(rows[q]["outcome"])
+    out = {"retrieval": table(retrieval, list(FAILURE_CAUSES.values()))}
+    if judged:
+        answer = lambda q: None if rows[q]["values"]["answer_correct"] else retrieval(q) or "evidence_complete"
+        out["answers"] = table(answer, [*FAILURE_CAUSES.values(), "evidence_complete"])
+    else:
+        out["answers"] = {"status": "not judged: score with --labels-dir to count answer failures"}
+    out["judge_dependent"] = {**{cause: None for cause in JUDGE_DEPENDENT_CAUSES},
+                              "status": "judge-dependent: these split the evidence_complete answer failures and need a judge that "
+                                        "names the cause; not counted"}
     return out
 
 def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_only=False, build=None,
-          spread_over=None, pairs=None, require_complete=False, twins_path=TWINS, labels_dir=None):
+          spread_over=None, pairs=None, require_complete=False, twins_path=TWINS, labels_dir=None,
+          bootstrap_reps=BOOTSTRAP_REPS, seed=BOOTSTRAP_SEED):
     """Score `arms` on one split. Returns (result, rows): the summary, and the per-question values
     as rows[arm][question_id].
 
@@ -366,6 +432,7 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
            (default: the number of questions in the split).
     pairs: [(a, b), ...] to compare. Default: every pair of `arms`, in the order given.
     twins_path: the twin map behind recall_twin and chain_twin. The strict figures never use it.
+    bootstrap_reps, seed: the paired bootstrap between arms. 0 reps leaves it out.
     """
     if not arms or len(set(arms)) != len(arms):
         raise ScoreError("name each arm once")
@@ -389,7 +456,9 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
               "retrieval_only": retrieval_only,
               "ids_sha256": sha(Path(frozen_dir) / SPLITS[split][0]),
               "gold_sha256": sha(Path(frozen_dir) / "gold_passages.json"),
-              "twins": {"pairs": len(twins) // 2, "sha256": sha(twins_path)}, "arms": {}, "paired": []}
+              "twins": {"pairs": len(twins) // 2, "sha256": sha(twins_path)},
+              "bootstrap": {"method": "paired percentile bootstrap over questions", "reps": bootstrap_reps, "seed": seed},
+              "arms": {}, "paired": []}
     rows = {}
     for arm in arms:
         path = Path(results_dir) / arm / "answers.jsonl"
@@ -406,13 +475,14 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
         share = {BUILD_FIELDS[f]: v * (1000 if f == "seconds" else 1) / spread for f, v in build.get(arm, {}).items()}
         result["arms"][arm] = {"answers": portable(path), "records": len(records), "missing": missing,
                                "ignored_outside_split": ignored, "complete": not missing,
-                               **by_group(ids, feats, lambda qs: summarize([rows[arm][q] for q in qs], kinds, share))}
+                               **by_group(ids, feats, lambda qs, group: summarize([rows[arm][q] for q in qs], kinds, share)),
+                               "failures": failures(rows[arm], feats, ids, bool(labels_dir))}
         if arm in build:
             result["arms"][arm]["build"] = {**build[arm], "spread_over": spread,
                                             "per_question": {f: rnd(v) for f, v in share.items()}}
     for a, b in pairs:
-        result["paired"].append({"a": a, "b": b, **by_group(ids, feats, lambda qs: compare(
-            [rows[a][q] for q in qs], [rows[b][q] for q in qs], kinds))})
+        result["paired"].append({"a": a, "b": b, **by_group(ids, feats, lambda qs, group: compare(
+            [rows[a][q] for q in qs], [rows[b][q] for q in qs], kinds, bootstrap_reps, f"{seed}|{a}|{b}|{group}"))})
     return result, {arm: {q: {**feats[q], **rows[arm][q]} for q in ids} for arm in arms}
 
 
@@ -455,6 +525,18 @@ def render(result):
         if not result["retrieval_only"]:
             lines.append(f"  citations: recall {est(m['citation_recall'])}, precision {est(m['citation_precision'])}, "
                          f"whole chain {pct(m['citation_chain'])}, cites an unretrieved passage {pct(m['citation_unretrieved'])}")
+        f = r["failures"]
+        said = {"wrong_year": "wrong year (right company, another filing)", "evidence_complete": "evidence complete"}
+        tally = lambda t: f"{t['failed']} of {t['questions']} (" + ", ".join(
+            f"{said.get(cause, cause.replace('_', ' '))} {n}" for cause, n in t["by_cause"].items()) + ")"
+        lines.append(f"  failures, retrieval (the whole chain is not in the first {k}): {tally(f['retrieval'])}")
+        lines += [f"    {kind}: {tally(t)}" for kind, t in f["retrieval"]["by_question_type"].items()]
+        if "by_cause" in f["answers"]:
+            lines.append(f"  failures, answers (not judged Correct): {tally(f['answers'])}")
+            lines += [f"    {kind}: {tally(t)}" for kind, t in f["answers"]["by_question_type"].items()]
+        else:
+            lines.append("  failures, answers: not judged")
+        lines.append("    judge-dependent, not counted: " + ", ".join(c.replace("_", " ") for c in JUDGE_DEPENDENT_CAUSES))
         c = r["overall"].get("cost")
         if c:
             lat = c["latency_ms"]
@@ -469,19 +551,25 @@ def render(result):
         a, b, o = cmp["a"], cmp["b"], cmp["overall"]
         lines.append("")
         lines.append(f"{a} minus {b}, same {o['n']:,} questions (higher is not always better: see the metric)")
+        if result["bootstrap"]["reps"]:
+            lines.append(f"  {'':32s}{'difference':>10s} {'95% interval (t)':24s} {'paired bootstrap 95%':24s}")
         items = list(o["metrics"].items()) + [(f, v) for f, v in o.get("cost", {}).items() if f != "n"]
         for name, m in items:
             ci = f"[{m['ci95'][0]:+.4g}, {m['ci95'][1]:+.4g}]" if m["ci95"] else "[n/a]"
             verdict = {"tie": "tie", "a_higher": f"{a} higher", "b_higher": f"{b} higher"}[m["verdict"]]
             p_value = "p<0.0001" if m["p"] < 1e-4 else f"p={m['p']:.4f}"
-            lines.append(f"  {name:32s}{m['mean_diff']:+10.4g} {ci:24s} {p_value:9s} "
+            boot = m.get("bootstrap_ci95")
+            boot = (f"[{boot[0]:+.4g}, {boot[1]:+.4g}]" if boot else "[n/a]") if result["bootstrap"]["reps"] else ""
+            lines.append(f"  {name:32s}{m['mean_diff']:+10.4g} {ci:24s} {boot:24s} {p_value:9s} "
                          f"{m['a_higher']:5d} higher {m['tied']:5d} tied {m['b_higher']:5d} lower   {verdict}")
     lines += ["", "Notes",
               f"  Recall@{k}, MRR@{k} and whole chain are strict: scored against the frozen gold passage ids. They are the headline.",
               f"  Twin-aware figures (recall_twin, chain_twin) count a passage for its twin: {result['twins']['pairs']} pairs of passages that "
               f"are the same content of one Disney filing, held under {' and '.join(SAME_FILING)}.",
               "  \"Right company, another filing\" is what the keys outcome_wrong_fiscal_year and miss_wrong_fiscal_year measure. The year is the",
-              "  benchmark's file-name label, which is not the fiscal year for every file; label_status groups the questions it affects."]
+              "  benchmark's file-name label, which is not the fiscal year for every file; label_status groups the questions it affects.",
+              f"  Paired bootstrap: {result['bootstrap']['reps']:,} resamples of the questions, seed {result['bootstrap']['seed']}; the same "
+              "resamples on every run." if result["bootstrap"]["reps"] else "  Paired bootstrap: off."]
     return "\n".join(lines)
 
 def parse_build(specs):
@@ -512,15 +600,19 @@ def main(argv=None):
     ap.add_argument("--results-dir", type=Path, default=RESULTS)
     ap.add_argument("--frozen-dir", type=Path, default=FROZEN)
     ap.add_argument("--labels-dir", type=Path, help="judge output directory for answer metrics")
+    ap.add_argument("--bootstrap-reps", type=int, default=BOOTSTRAP_REPS, help=f"resamples for the paired bootstrap between arms (default {BOOTSTRAP_REPS}; 0 turns it off)")
+    ap.add_argument("--seed", type=int, default=BOOTSTRAP_SEED, help="seed of the paired bootstrap")
     ap.add_argument("--out", type=Path, help="write the full result as JSON")
     ap.add_argument("--per-question", type=Path, help="write per-question values as JSON lines (no gold ids)")
     args = ap.parse_args(argv)
     try:
         if args.spread_over is not None and args.spread_over < 1:
             raise ScoreError("--spread-over must be at least 1")
+        if args.bootstrap_reps < 0:
+            raise ScoreError("--bootstrap-reps cannot be negative")
         result, rows = score(args.split, args.arms, args.results_dir, args.frozen_dir, args.k, args.retrieval_only,
                              parse_build(args.build), args.spread_over, args.pair and [tuple(p) for p in args.pair],
-                             args.require_complete, args.twins, args.labels_dir)
+                             args.require_complete, args.twins, args.labels_dir, args.bootstrap_reps, args.seed)
     except ScoreError as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2

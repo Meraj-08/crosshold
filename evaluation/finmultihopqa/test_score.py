@@ -525,6 +525,136 @@ class Wording(Fixture):
         self.assertIn("miss_wrong_fiscal_year", metrics)
 
 
+class PairedBootstrap(Fixture):
+    """Between two arms, each paired figure also gets a percentile interval from resampling the questions.
+    The seed is fixed, so the interval is the same on every run."""
+
+    def test_every_paired_figure_has_one_and_it_is_the_same_on_every_run(self):
+        first, second = run()[0], run()[0]
+        self.assertEqual(first["bootstrap"], {"method": "paired percentile bootstrap over questions", "reps": 2000, "seed": 20261213})
+        overall = first["paired"][0]["overall"]
+        for name, m in {**overall["metrics"], **{f: overall["cost"][f] for f in S.COST_FIELDS}}.items():
+            low, high = m["bootstrap_ci95"]
+            self.assertLessEqual(low, high, name)
+        self.assertEqual(json.dumps(first["paired"]), json.dumps(second["paired"]))
+        recall = overall["metrics"]["recall"]
+        self.assertTrue(recall["bootstrap_ci95"][0] <= recall["mean_diff"] <= recall["bootstrap_ci95"][1])
+        self.assertIn("bootstrap_ci95", first["paired"][0]["by"]["topology"]["cross_company"]["metrics"]["recall"])
+
+    def test_another_seed_gives_other_resamples_and_no_reps_leaves_it_out(self):
+        default, other = run()[0]["paired"][0]["overall"]["metrics"], run(seed=7)[0]["paired"][0]["overall"]["metrics"]
+        self.assertNotEqual([m["bootstrap_ci95"] for m in default.values()], [m["bootstrap_ci95"] for m in other.values()])
+        self.assertEqual([m["mean_diff"] for m in default.values()], [m["mean_diff"] for m in other.values()])
+        off = run(bootstrap_reps=0)[0]
+        self.assertEqual(off["bootstrap"]["reps"], 0)
+        self.assertNotIn("bootstrap_ci95", off["paired"][0]["overall"]["metrics"]["recall"])
+        self.assertIn("Paired bootstrap: off.", S.render(off))
+
+    def test_interval_properties(self):
+        self.assertEqual(S.bootstrap_ci([0.0] * 30, 500, "s"), [0, 0])                    # identical arms: no spread
+        self.assertEqual(S.bootstrap_ci([0.25] * 30, 500, "s"), [0.25, 0.25])
+        self.assertIsNone(S.bootstrap_ci([1.0], 500, "s"))                                # one question: no interval
+        self.assertIsNone(S.bootstrap_ci([1.0, 0.0], 0, "s"))
+        self.assertEqual(S.bootstrap_ci([1.0, 0.0, 1.0, 1.0], 300, "s"), S.bootstrap_ci([1.0, 0.0, 1.0, 1.0], 300, "s"))
+        low, high = S.bootstrap_ci([1.0] * 30 + [0.0] * 10, 2000, "s")                     # mean 0.75, standard error about 0.068
+        self.assertTrue(0.58 < low < 0.66 and 0.84 < high < 0.92, (low, high))
+        low, high = S.bootstrap_ci([-1.0] * 5 + [0.0] * 30 + [1.0] * 5, 2000, "s")         # centred on zero
+        self.assertTrue(low < 0 < high and abs(low + high) < 0.06, (low, high))
+
+    def test_both_ways_of_drawing_a_resample_agree(self):
+        """Counts per value (few distinct differences) and question by question (many) are one distribution."""
+        d = [-1.0] * 40 + [0.0] * 120 + [0.5] * 30 + [1.0] * 60
+        by_counts = S.bootstrap_ci(d, 4000, "s")
+        original = S.DISCRETE_MAX
+        S.DISCRETE_MAX = 0
+        try:
+            one_by_one = S.bootstrap_ci(d, 4000, "s")
+        finally:
+            S.DISCRETE_MAX = original
+        self.assertNotEqual(by_counts, one_by_one)                                         # different draws ...
+        for a, b in zip(by_counts, one_by_one):
+            self.assertAlmostEqual(a, b, delta=0.012)                                      # ... of the same interval
+        many = [i / 200 for i in range(200)]                                               # 200 distinct values: drawn one by one
+        low, high = S.bootstrap_ci(many, 1000, "s")
+        self.assertTrue(0.44 < low < 0.48 and 0.52 < high < 0.56, (low, high))
+
+    def test_paired_agrees_with_the_t_interval_on_a_large_sample(self):
+        a = [1.0] * 120 + [0.0] * 80
+        b = [1.0] * 90 + [0.0] * 110
+        m = S.paired(a, b, 2000, "s")
+        self.assertAlmostEqual(m["mean_diff"], 0.15)
+        for boot, t in zip(m["bootstrap_ci95"], m["ci95"]):
+            self.assertAlmostEqual(boot, t, delta=0.02)
+        self.assertEqual(S.paired(a, b)["mean_diff"], m["mean_diff"])                      # without reps nothing else changes
+        self.assertNotIn("bootstrap_ci95", S.paired(a, b))
+
+    def test_the_report_shows_it(self):
+        text = S.render(run()[0])
+        self.assertIn("paired bootstrap 95%", text)
+        self.assertIn("Paired bootstrap: 2,000 resamples of the questions, seed 20261213", text)
+
+
+class Failures(Fixture):
+    """Failures by cause and by question type. What needs a judge's reading of the answer is marked, not guessed."""
+
+    CAUSES = ["wrong_company", "wrong_year", "missing_evidence", "incomplete_chain"]
+
+    def test_retrieval_failures_by_cause_and_question_type(self):
+        f = run()[0]["arms"]["alpha"]["failures"]["retrieval"]      # A complete, B incomplete, C empty, D other company, E rank 11
+        self.assertEqual((f["questions"], f["failed"]), (5, 4))
+        self.assertEqual(f["by_cause"], {"wrong_company": 1, "wrong_year": 0, "missing_evidence": 2, "incomplete_chain": 1})
+        self.assertEqual(list(f["by_cause"]), self.CAUSES)
+        self.assertEqual(f["by_question_type"], {
+            "qualitative": {"questions": 2, "failed": 1, "by_cause": {"wrong_company": 0, "wrong_year": 0, "missing_evidence": 1, "incomplete_chain": 0}},
+            "quantitative": {"questions": 3, "failed": 3, "by_cause": {"wrong_company": 1, "wrong_year": 0, "missing_evidence": 1, "incomplete_chain": 1}}})
+        beta = run()[0]["arms"]["beta"]["failures"]["retrieval"]   # C right company another filing; D incomplete; E no record
+        self.assertEqual((beta["failed"], beta["by_cause"]), (3, {"wrong_company": 0, "wrong_year": 1, "missing_evidence": 1, "incomplete_chain": 1}))
+
+    def test_counts_agree_with_the_outcome_shares(self):
+        result, _ = run()
+        for arm in ("alpha", "beta"):
+            metrics, f = result["arms"][arm]["overall"]["metrics"], result["arms"][arm]["failures"]["retrieval"]
+            self.assertAlmostEqual(f["by_cause"]["wrong_year"] / 5, metrics["outcome_wrong_fiscal_year"]["mean"])
+            self.assertAlmostEqual(f["by_cause"]["incomplete_chain"] / 5, metrics["outcome_incomplete_chain"]["mean"])
+            self.assertAlmostEqual(f["failed"] / 5, 1 - metrics["chain"]["mean"])
+
+    def test_what_needs_the_judge_is_marked_and_not_counted(self):
+        f = run()[0]["arms"]["alpha"]["failures"]
+        self.assertEqual(set(f["judge_dependent"]), {"incompatible_definition", "calculation_error", "status"})
+        self.assertIsNone(f["judge_dependent"]["incompatible_definition"])
+        self.assertIsNone(f["judge_dependent"]["calculation_error"])
+        self.assertTrue(f["judge_dependent"]["status"].startswith("judge-dependent"))
+        self.assertTrue(f["answers"]["status"].startswith("not judged"))
+        text = S.render(run()[0])
+        self.assertIn("failures, answers: not judged", text)
+        self.assertIn("judge-dependent, not counted: incompatible definition, calculation error", text)
+        self.assertIn("failures, retrieval (the whole chain is not in the first 10): 4 of 5 (wrong company 1, wrong year (right company, another filing) 0", text)
+
+    def test_answer_failures_use_the_labels_when_there_are_some(self):
+        """Labels: A Correct, B Partial, C Incorrect, D Correct, E Incorrect. A's chain is complete; D's is not."""
+        records = {r["question_id"]: r for r in map(json.loads, (RESULTS / "alpha" / "answers.jsonl").read_text().splitlines())}
+        verdicts = {A: ("Correct", 10), B: ("Partial", 5), C: ("Incorrect", 0), D: ("Correct", 10), E: ("Incorrect", 0)}
+        judge = {"model": "made-up", "prompt_sha256": "0" * 64, "split": "retrieval", "seed": 1, "source_sha256": "1" * 64}
+        labels = self.tmp / "labels" / "alpha"
+        labels.mkdir(parents=True)
+        (labels / "retrieval.json").write_text(json.dumps({"judge": judge, "arm": "alpha", "answers_sha256": S.answers_hash(records),
+                                                           "labels": {q: {"label": l, "score": s} for q, (l, s) in verdicts.items()}}))
+        result, _ = run(arms=["alpha"], labels_dir=self.tmp / "labels")
+        f = result["arms"]["alpha"]["failures"]
+        self.assertEqual((f["answers"]["questions"], f["answers"]["failed"]), (5, 3))
+        self.assertEqual(f["answers"]["by_cause"], {"wrong_company": 0, "wrong_year": 0, "missing_evidence": 2, "incomplete_chain": 1,
+                                                    "evidence_complete": 0})
+        self.assertEqual(f["answers"]["by_question_type"]["qualitative"]["failed"], 1)
+        self.assertEqual(f["retrieval"]["failed"], 4)               # unchanged by the labels
+        self.assertIsNone(f["judge_dependent"]["calculation_error"])   # still not counted: the labels name no cause
+        verdicts[A] = ("Incorrect", 0)                              # a wrong answer with the whole chain in hand
+        (labels / "retrieval.json").write_text(json.dumps({"judge": judge, "arm": "alpha", "answers_sha256": S.answers_hash(records),
+                                                           "labels": {q: {"label": l, "score": s} for q, (l, s) in verdicts.items()}}))
+        f = run(arms=["alpha"], labels_dir=self.tmp / "labels")[0]["arms"]["alpha"]["failures"]["answers"]
+        self.assertEqual((f["failed"], f["by_cause"]["evidence_complete"]), (4, 1))
+        self.assertIn("failures, answers (not judged Correct): 4 of 5", S.render(run(arms=["alpha"], labels_dir=self.tmp / "labels")[0]))
+
+
 class Statistics(unittest.TestCase):
     def test_wilson(self):
         self.assertEqual(S.wilson(0, 10), [0.0, 0.277533])

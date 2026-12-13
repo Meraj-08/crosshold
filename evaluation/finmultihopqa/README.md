@@ -166,6 +166,23 @@ the year is the benchmark's file-name label, not always the fiscal year:
 Gold and retrieved passages use the same label, so the counts are consistent. The label itself is not corrected:
 the questions were written against it.
 
+### Failures by cause and question type
+
+Each arm also gets `failures`: counts, not shares, for all questions and for each question type.
+
+| Block | A question fails when | Causes |
+| --- | --- | --- |
+| `retrieval` | Its whole chain is not in the first `k` | `wrong_company`, `wrong_year`, `missing_evidence`, `incomplete_chain`: the question's outcome above |
+| `answers` | Its answer is not judged Correct. Present only with `--labels-dir` | The retrieval cause, or `evidence_complete` when the whole chain was retrieved and the answer is still not correct |
+| `judge_dependent` | | `incompatible_definition` and `calculation_error`: listed, `null`, not counted |
+
+`wrong_year` is the outcome `wrong_fiscal_year`: right company, another filing.
+
+An incompatible definition or a calculation error is a reason an answer fails with its evidence in hand, so both
+sit inside `evidence_complete`. Telling them apart needs a judge that names the cause. The judge returns a
+verdict, a score and a one-sentence reason, and no cause, so the scorer marks the two as judge-dependent and does
+not guess them from the reason text.
+
 ### Citations, from `citations`
 
 Scored apart from `passage_ids`, as a set with no cutoff.
@@ -246,8 +263,14 @@ retrieves or answers may read them. The script needs the corpus and the question
 - Paired comparison, arm A minus arm B on the same questions: mean difference with its 95% t interval, the count
   of questions where A is higher, tied and lower, and a two-sided paired sign-flip test. The test is exact up to
   15 non-zero differences and uses the normal approximation beyond; on 0 or 1 measures it is McNemar's test.
-- `verdict` is `tie` when p is at least 0.05, otherwise `a_higher` or `b_higher`. Higher is worse for the error
-  measures and for cost. The p-values are not adjusted for the number of comparisons.
+- **Paired bootstrap**, on every paired figure as `bootstrap_ci95`: the questions are resampled with replacement
+  2,000 times, both arms' values moving together, and the interval is the 2.5th to 97.5th percentile of the mean
+  difference. The seed is fixed (20261213, `--seed`), and each figure draws from it by pair, group and name, so the
+  intervals are the same on every run and do not depend on which other arms are scored. `--bootstrap-reps 0` turns
+  it off. It adds about 11 seconds per pair of arms on the 1,948 reported questions.
+- `verdict` is `tie` when p is at least 0.05, otherwise `a_higher` or `b_higher`. It follows the sign-flip test,
+  not the bootstrap. Higher is worse for the error measures and for cost. The p-values are not adjusted for the
+  number of comparisons.
 
 ## Choices to confirm
 
@@ -267,3 +290,7 @@ These are not fixed by the design document. They are what the scorer does until 
 10. Twin-aware figures exist for recall and whole chain only, and the strict figures remain the headline.
 11. `label_status` puts both Disney files in one group, the mislabelled 2023 file and the correctly named 2024 file,
     because the twin problem touches both.
+12. The paired bootstrap: percentile interval, 2,000 resamples, seed 20261213. It sits beside the t interval and
+    the sign-flip test and does not replace them or decide `verdict`.
+13. An answer failure with the whole chain retrieved is counted as `evidence_complete`. Splitting it into
+    incompatible definition and calculation error is left to a judge that names the cause.
