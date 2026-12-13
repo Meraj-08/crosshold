@@ -1,0 +1,10 @@
+# benchmark text is CC-BY-NC and is rebuilt by scripts/freeze_slice.py
+data/
+.hydradb/
+.cache/
+results/
+.venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store

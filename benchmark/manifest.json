@@ -1,0 +1,28 @@
+{
+ "closed_questions": 2038,
+ "companies": [
+  "COP",
+  "CVX",
+  "DIS",
+  "DUK",
+  "GM",
+  "NEE",
+  "SO",
+  "XOM"
+ ],
+ "corpus_chars": 7125911,
+ "corpus_sha256": "625ec243c3ef9805b77291a61bbc41199ba5ea7d9b979772cef9c5de13efa1d5",
+ "dataset": "domyn/FinMultiHopQA",
+ "dev": 90,
+ "filings": 24,
+ "groups": 18,
+ "min_closed_per_group": 52,
+ "passages": 2143,
+ "retrieval": 1948,
+ "seed": 20261213,
+ "source_rows": 15600,
+ "source_sha256": "10704224aad8e836ad7b41155efeef13868811df910d260bcee180e10f565e0e",
+ "split": "test",
+ "test": 360,
+ "test_ids_sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+}
