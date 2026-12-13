@@ -89,7 +89,7 @@ and cost and latency per question. The full protocol is in [docs/DESIGN.md](docs
 
 Most of these folders are empty on day one.
 
-Rebuilding the slice, scoring saved answers and running the API are the only commands that work so far.
+Rebuilding the slice, generating answers offline, scoring saved answers and running the API are the commands that work so far.
 
 ## Set up
 
@@ -122,6 +122,18 @@ nothing else; it is a proposed shared file, described in [backend/README.md](bac
 If a dependency upgrade ever makes `make freeze` change the frozen files, restore them with
 `git checkout datasets/finmultihopqa/frozen` and restore `uv.lock`; do not commit the re-freeze.
 
+## Generate answers
+
+```bash
+make answers SPLIT=dev ARM=standin
+make test-generation
+```
+
+`make answers` writes `results/finmultihopqa/<arm>/answers.jsonl` and a run manifest. By default it asks no model:
+the retrieve function and the model are stand-ins, so the path runs offline and its output is not a result. A real
+model is called only with `--allow-api-calls` and a spending cap. The prompt, the context rule and a cost estimate
+are in [engine/generation/README.md](engine/generation/README.md).
+
 ## Score saved answers
 
 ```bash
@@ -141,7 +153,8 @@ make test-backend
 ```
 
 The API serves companies, passages, saved scores and saved answers from disk. `/ask`, `/graph` and `/history` return
-placeholder data, marked `"placeholder": true`, until the engine exists. Routes and example responses are in
+placeholder data, marked `"placeholder": true`, by default. `CROSSHOLD_ENGINE=generation` switches `/ask` and `/graph`
+to a retrieve function plus answer generation. Routes and example responses are in
 [backend/README.md](backend/README.md).
 
 Planned, not written yet: `make ingest`, `make eval` (reruns from cached model calls) and `make eval-fresh` (no cache),

@@ -1,7 +1,8 @@
 """The one interface between the routes and the retrieval and answer engine.
 
-/ask, /graph and /history call an Engine and nothing else. To connect the real engine, subclass
-Engine, leave `placeholder` False and pass an instance to create_app(engine=...). No route changes.
+/ask, /graph and /history call an Engine and nothing else. To connect an engine, subclass Engine and
+pass an instance to create_app(engine=...), or select one with CROSSHOLD_ENGINE. No route changes.
+backend/generation_engine.py is the engine that calls a retrieve function plus answer generation.
 
 PlaceholderEngine is what runs until then. It retrieves nothing and answers nothing: it returns
 contract-shaped records filled with the first passages of the corpus, zero cost and zero time, and
@@ -17,8 +18,16 @@ class Engine:
     name = "engine"
     placeholder = False
 
+    def is_placeholder(self, route):
+        """Whether this engine's response for a route ("ask", "graph" or "history") is placeholder data."""
+        return self.placeholder
+
+    def describe(self):
+        """What /health reports about the engine."""
+        return {"name": self.name, "placeholder": self.placeholder}
+
     def ask(self, dataset, question, arm, top_k, token_budget, question_id=None):
-        """Answer a question. Returns an answer record (contracts/README.md section 4)."""
+        """Answer a question. Returns an answer record (contracts/README.md section 4). May be a coroutine."""
         raise NotImplementedError
 
     def graph(self, dataset, question, top_k, token_budget):
