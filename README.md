@@ -35,7 +35,9 @@ make freeze DATASET=finmultihopqa
 
 The output must match the checksums in `datasets/finmultihopqa/frozen/manifest.json`. Needs `pandas` and `pyarrow`.
 
-## Data licence
+## Licence
+
+The code is MIT licensed; see [LICENSE](LICENSE). The benchmark data is not ours and keeps its own terms.
 
 FinMultiHopQA is CC-BY-NC-4.0. This repository holds question ids and passage ids only;
 the passage text is rebuilt locally and is not redistributed here.
