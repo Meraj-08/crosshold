@@ -7,6 +7,9 @@ Environment, read by from_environment():
   CROSSHOLD_MODEL=<model id>        the answer model (default: "stand-in", which asks no model)
   CROSSHOLD_ALLOW_API_CALLS=1       permit paid calls to that model; needs CROSSHOLD_MAX_USD
   CROSSHOLD_MAX_USD=<dollars>       hard cap on what this server process may spend
+  CROSSHOLD_ARMS=contract           route /ask by its `arm`: the five contract arms, each with its own retrieve
+                                    function (vector arms from engine.hybrid.vector_arms, graph arms from
+                                    engine.hybrid.arms on CROSSHOLD_STORE). Unset: every arm uses CROSSHOLD_RETRIEVE
   CROSSHOLD_HISTORY=vector          serve /history from the vector index (engine/vector/history.py): each filing's
                                     passages ranked for the topic, with a verbatim best-matching sentence. No model call
 Without CROSSHOLD_ALLOW_API_CALLS a real model is served from saved replies only, and a question with
@@ -26,15 +29,22 @@ from .engine import Engine, PlaceholderEngine
 from .store import ApiError
 
 
+CONTRACT_ARMS = {"vector": "engine.hybrid.vector_arms:vector", "vector_filtered": "engine.hybrid.vector_arms:vector_filtered",
+                 "selfgraph_stock": "engine.hybrid.arms:selfgraph_stock", "hybrid": "engine.hybrid.arms:hybrid",
+                 "hybrid_no_walk": "engine.hybrid.arms:hybrid_no_walk"}
+
+
 class GenerationEngine(Engine):
     name = "generation"
 
-    def __init__(self, store, retrieve, client_for, *, model, budget=None, mode="stand-in", retrieve_name=None, history=None):
+    def __init__(self, store, retrieve, client_for, *, model, budget=None, mode="stand-in", retrieve_name=None, history=None,
+                 retrievers=None):
         """client_for(dataset) returns an llm.py-style client for that dataset's reply cache."""
         self.store, self.retrieve, self.client_for, self.model, self.budget = store, retrieve, client_for, model, budget
         self.mode, self.retrieve_name = mode, retrieve_name or getattr(retrieve, "__name__", "retrieve")
         self.placeholder = model == STAND_IN_MODEL or bool(getattr(retrieve, "stand_in", False))
         self._clients, self._history, self._real_history = {}, PlaceholderEngine(store), history
+        self.retrievers = dict(retrievers or {})  # arm -> retrieve function; arms not here use `retrieve`
 
     def is_placeholder(self, route):
         if route == "history":
@@ -43,16 +53,18 @@ class GenerationEngine(Engine):
 
     def describe(self):
         return {**super().describe(), "model": self.model, "retrieve": self.retrieve_name, "mode": self.mode,
+                "arms": sorted(self.retrievers),
                 "placeholder_routes": [r for r in ("ask", "graph", "history") if self.is_placeholder(r)]}
 
-    def graph(self, dataset, question, top_k, token_budget):
-        if getattr(self.retrieve, "dataset", dataset) != dataset:
+    def graph(self, dataset, question, top_k, token_budget, arm=None):
+        retrieve = self.retrievers.get(arm, self.retrieve)
+        if getattr(retrieve, "dataset", dataset) != dataset:
             raise ApiError(422, "invalid_request", "retriever is bound to another dataset")
-        return self.retrieve(question, dataset, top_k, token_budget)
+        return retrieve(question, dataset, top_k, token_budget)
 
     async def ask(self, dataset, question, arm, top_k, token_budget, question_id=None):
         corpus = self.store.require_corpus(dataset)
-        retrieval = await asyncio.to_thread(self.graph, dataset, question, top_k, token_budget)
+        retrieval = await asyncio.to_thread(self.graph, dataset, question, top_k, token_budget, arm)
         if dataset not in self._clients:
             self._clients[dataset] = self.client_for(dataset)
         generator = Generator(self._clients[dataset], corpus, context_budget=token_budget, budget=self.budget)
@@ -105,10 +117,19 @@ def from_environment(store, env=None):
         mode, client_for = "api", lambda dataset: api_client(model, cache / dataset)
     else:
         mode, client_for = "replay", lambda dataset: replay_client(model, cache / dataset)
+    retrievers = {}
+    if env.get("CROSSHOLD_ARMS") == "contract":
+        for name, arm_spec in CONTRACT_ARMS.items():
+            try:
+                retrievers[name] = load_retrieve(arm_spec)
+            except Refused as e:
+                raise ValueError(f"CROSSHOLD_ARMS: {name}: {e}")
+    elif env.get("CROSSHOLD_ARMS") not in (None, ""):
+        raise ValueError(f"CROSSHOLD_ARMS={env['CROSSHOLD_ARMS']!r}: use 'contract' or leave it unset")
     history = None
     if (env.get("CROSSHOLD_HISTORY") or "placeholder") == "vector":
         from engine.vector.history import history  # loads the vector index on first use
     elif env.get("CROSSHOLD_HISTORY") not in (None, "", "placeholder"):
         raise ValueError(f"CROSSHOLD_HISTORY={env['CROSSHOLD_HISTORY']!r}: use 'placeholder' or 'vector'")
     return GenerationEngine(store, retrieve, client_for, model=model, budget=budget, mode=mode, retrieve_name=spec,
-                            history=history)
+                            history=history, retrievers=retrievers)
