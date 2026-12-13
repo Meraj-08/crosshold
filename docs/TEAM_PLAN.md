@@ -235,6 +235,36 @@ Hours are relative to the start of development. The plan assumes 36 productive h
 - [ ] The submission owner has confirmed the deadline, links and required files.
 - [ ] Optional article and OSS contribution follow the core submission work.
 
+## 9. Working rules
+
+### Who has the final say
+
+| Decision | Final say |
+| --- | --- |
+| Graph design and FinMultiHopQA method | Meraj |
+| Vector baseline, Fin-RATE method and product design | Kamran |
+| Evaluation fairness and what is submitted | Both |
+
+### Changing code
+
+- Each owner pushes to their own paths.
+- A change to someone else's path goes through a pull request.
+
+### Fin-RATE corpus rule
+
+Pick the companies first and take every question they cover. Do not sample questions and then build the corpus
+around them. The 300-questions-per-task figure in section 3 is a size estimate, not the selection rule.
+
+### If a checkpoint fails
+
+| Hour | Check | If it fails |
+| --- | --- | --- |
+| 2 | Both datasets emit passages in the contract format | Fix this before anything else |
+| 6 | Both retrieval paths work on small samples, with ingest time and cost measured | Cut the corpus size |
+| 26 | Both reported runs are done | Report what exists |
+
+Hours 10 to 18 are covered by the hour 14 decision in section 7.
+
 ## References
 
 - [FinMultiHopQA dataset and split](https://huggingface.co/datasets/domyn/FinMultiHopQA)
