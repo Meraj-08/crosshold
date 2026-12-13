@@ -113,3 +113,31 @@ callables, and verifies that generation sees every selected passage intact.
 It uses offline extraction, lexical vectors, fake answer transport and an offline
 judge. It checks all 270 exported records and backend readback, then removes
 the temporary directory. These runs measure pipeline behavior only.
+
+## The vector baseline arms
+
+`vector` and `vector_filtered` are Kamran's arms. [vector_arms.py](vector_arms.py) holds no retrieval logic: it
+turns the ranked list his search returns into the contract's retrieval result, so the two arms go through the same
+runner, scorer and backend as the graph arms.
+
+| Arm | Importable as | Calls |
+| --- | --- | --- |
+| `vector` | `engine.hybrid.vector_arms:vector` | `engine.vector.search(query, dataset, k)` |
+| `vector_filtered` | `engine.hybrid.vector_arms:vector_filtered` | `engine.vector.search_filtered(query, dataset, k)` |
+
+Both functions return `[(id, score), ...]`, best first, where `id` is a passage id or a piece id. The adapter maps
+pieces to passages, drops ids outside the corpus, applies the shared budget rule up to `top_k` and returns no graph
+paths. It asks for 50 candidates, the number hybrid takes from the same search.
+
+`search_filtered` is an assumed name: nothing has fixed the filtered arm's entry point yet. To bind another function
+without touching code, set `CROSSHOLD_VECTOR_FILTERED=module:function` (or `CROSSHOLD_VECTOR` for the dense arm).
+
+```bash
+uv run python -m engine.generation.run --split dev --arm vector --retrieve engine.hybrid.vector_arms:vector \
+    --model <id> --allow-api-calls --max-usd 5
+```
+
+Until `engine/vector/` exists that command stops with a message naming the missing function.
+`offline_vector_retrievers()` binds the lexical stand-in under the names `standin_vector` and
+`standin_vector_filtered` to check the path; both use the same stand-in, so they differ in name only and their
+output is not a result.

@@ -108,9 +108,11 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
     if expected and getattr(retrieve_fn, "stand_in", False):
         if split != "dev" or allow_api_calls:
             raise Refused("offline graph checks require dev and disabled API calls")
-        retrieve = f"engine.hybrid.offline:offline_retrievers[{expected}]"
+        retrieve = getattr(retrieve_fn, "spec", None) or f"engine.hybrid.offline:offline_retrievers[{expected}]"
     elif arm in {"standin_selfgraph_stock", "standin_hybrid", "standin_hybrid_no_walk"}:
         raise Refused("use the matching graph callable from offline_retrievers for this arm")
+    elif arm in {"standin_vector", "standin_vector_filtered"}:
+        raise Refused("use the matching callable from offline_vector_retrievers for this arm")
 
     stand_in = model == STAND_IN_MODEL or bool(getattr(retrieve_fn, "stand_in", False))
     if stand_in and arm != STAND_IN_ARM and not arm.startswith(STAND_IN_ARM + "_"):
