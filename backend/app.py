@@ -1,0 +1,153 @@
+"""Crosshold backend API. Run from the repository root: python -m uvicorn backend.app:app --reload
+
+Routes and example responses are in backend/README.md.
+- /companies, /evidence, /benchmarks and /compare serve files on disk through backend/store.py.
+- /ask, /graph and /history go through the Engine in backend/engine.py. Until a real engine is passed
+  to create_app(), they return placeholder data marked "placeholder": true.
+Every route takes the dataset explicitly. Nothing here reads the gold passages or reference answers.
+"""
+import datetime, os
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException
+
+from .engine import PLACEHOLDER_NOTICE, PlaceholderEngine
+from .store import ARM_NAME, DATASETS, ApiError, Store, filing_reference
+
+ROOT = Path(__file__).resolve().parent.parent
+ARMS = ("vector", "vector_filtered", "selfgraph_stock", "hybrid", "hybrid_no_walk")  # contracts/README.md section 5
+TOP_K, TOKEN_BUDGET = 10, 4000  # request defaults only; the benchmark's own settings belong to the runner
+
+
+class AskRequest(BaseModel):
+    dataset: str
+    question: str = Field(min_length=1)
+    arm: str = "hybrid"
+    top_k: int = Field(TOP_K, ge=1, le=50)
+    token_budget: int = Field(TOKEN_BUDGET, ge=1)
+    question_id: Optional[str] = None
+
+
+def create_app(root=None, engine=None):
+    """root: the directory holding datasets/, data/ and results/ (default: the repository, or $CROSSHOLD_ROOT).
+    engine: an Engine from backend/engine.py (default: the placeholder)."""
+    store = Store(root or os.environ.get("CROSSHOLD_ROOT") or ROOT)
+    engine = engine or PlaceholderEngine(store)
+    app = FastAPI(title="Crosshold API", version="0.1.0")
+    app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+                       allow_methods=["GET", "POST"], allow_headers=["*"])
+
+    def error(status, code, message):
+        return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
+
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, exc: ApiError):
+        return error(exc.status, exc.code, exc.message)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        problems = "; ".join(f"{'.'.join(str(part) for part in e['loc'][1:]) or 'body'}: {e['msg']}" for e in exc.errors())
+        return error(422, "invalid_request", problems)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        return error(exc.status_code, "not_found" if exc.status_code == 404 else "http_error", str(exc.detail))
+
+    def reply(dataset, placeholder=False, **payload):
+        """Every response names its dataset and says whether it is placeholder data."""
+        return {"dataset": dataset, "placeholder": placeholder, **({"notice": PLACEHOLDER_NOTICE} if placeholder else {}),
+                **payload}
+
+    # ---- served from files ----
+
+    @app.get("/health")
+    def health():
+        datasets = {}
+        for dataset in DATASETS:
+            corpus = store.corpus(dataset)
+            datasets[dataset] = {"corpus_passages": None if corpus is None else len(corpus),
+                                 "benchmarks": len(store.benchmarks(dataset)), "arms_with_answers": store.arms(dataset)}
+        return {"status": "ok", "engine": {"name": engine.name, "placeholder": engine.placeholder}, "datasets": datasets}
+
+    @app.get("/companies")
+    def companies(dataset: str = Query(...)):
+        store.check_dataset(dataset)
+        return reply(dataset, **store.companies(dataset))
+
+    @app.get("/evidence")
+    def evidence(dataset: str = Query(...), passage_id: str = Query(..., min_length=1)):
+        store.check_dataset(dataset)
+        passage = store.passage(dataset, passage_id)
+        return reply(dataset, passage=passage, filing_reference=filing_reference(passage))
+
+    @app.get("/benchmarks")
+    def benchmarks(dataset: str = Query(...), name: Optional[str] = Query(None)):
+        store.check_dataset(dataset)
+        saved = store.benchmarks(dataset)
+        if name is not None:
+            if name not in saved:
+                raise ApiError(404, "unknown_benchmark", f"no saved result {name!r} for {dataset}")
+            return reply(dataset, name=name, result=saved[name])
+        keys = ("split", "population", "questions", "k", "retrieval_only")
+        return reply(dataset, benchmarks=[
+            {"name": stem, **{k: result.get(k) for k in keys},
+             "arms": {arm: {k: summary.get(k) for k in ("records", "missing", "complete", "overall", "build") if k in summary}
+                      for arm, summary in result["arms"].items()}}
+            for stem, result in saved.items()])
+
+    @app.get("/compare")
+    def compare(dataset: str = Query(...), question_id: str = Query(..., min_length=1),
+                arm: Optional[list[str]] = Query(None)):
+        store.check_dataset(dataset)
+        for name in arm or []:
+            if not ARM_NAME.fullmatch(name):
+                raise ApiError(422, "invalid_request", f"arm: {name!r} is not an arm name")
+        arms = list(dict.fromkeys(arm)) if arm else store.arms(dataset)
+        records = {name: store.answers(dataset, name).get(question_id) for name in arms}
+        if not any(records.values()):
+            raise ApiError(404, "unknown_question", f"no saved answer for question {question_id!r} in {dataset}"
+                           + (f" from {', '.join(arms)}" if arms else ""))
+        return reply(dataset, question_id=question_id, answers=[r for r in records.values() if r],
+                     missing_arms=[name for name, r in records.items() if not r])
+
+    # ---- served by the engine ----
+
+    @app.post("/ask")
+    def ask(body: AskRequest):
+        store.check_dataset(body.dataset)
+        if body.arm not in ARMS:
+            raise ApiError(422, "invalid_request", f"arm: {body.arm!r} is not one of {', '.join(ARMS)}")
+        answer = engine.ask(body.dataset, body.question, body.arm, body.top_k, body.token_budget, body.question_id)
+        return reply(body.dataset, engine.placeholder, request=body.model_dump(), answer=answer)
+
+    @app.get("/graph")
+    def graph(dataset: str = Query(...), question: str = Query(..., min_length=1),
+              top_k: int = Query(TOP_K, ge=1, le=50), token_budget: int = Query(TOKEN_BUDGET, ge=1)):
+        store.check_dataset(dataset)
+        return reply(dataset, engine.placeholder, question=question,
+                     retrieval=engine.graph(dataset, question, top_k, token_budget))
+
+    @app.get("/history")
+    def history(dataset: str = Query(...), company: str = Query(..., min_length=1),
+                topic: Optional[str] = Query(None), as_of: Optional[str] = Query(None)):
+        store.check_dataset(dataset)
+        if company not in {c["company"] for c in store.companies(dataset)["companies"]}:
+            raise ApiError(404, "unknown_company", f"no company {company!r} in {dataset}")
+        if as_of is not None:
+            try:
+                as_of = datetime.date.fromisoformat(as_of).isoformat()
+            except ValueError:
+                raise ApiError(422, "invalid_request", f"as_of: {as_of!r} is not a date in the form YYYY-MM-DD")
+        return reply(dataset, engine.placeholder, company=company, topic=topic, as_of=as_of,
+                     periods=engine.history(dataset, company, topic, as_of))
+
+    return app
+
+
+app = create_app()

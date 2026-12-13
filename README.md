@@ -91,7 +91,7 @@ Most of these folders are empty on day one.
 
 ## Reproduce the frozen slice
 
-Rebuilding the slice and scoring saved answers are the only commands that work so far. The rebuild needs Python
+Rebuilding the slice, scoring saved answers and running the API are the only commands that work so far. The rebuild needs Python
 with the packages pinned in [datasets/finmultihopqa/requirements.txt](datasets/finmultihopqa/requirements.txt).
 
 1. Download `data/test-00000-of-00001.parquet` from the
@@ -118,6 +118,18 @@ make test
 `make score` reads `results/finmultihopqa/<arm>/answers.jsonl` and reports retrieval, citation, error-type, cost and
 latency figures for one population. It needs no packages. Definitions and options are in
 [evaluation/finmultihopqa/README.md](evaluation/finmultihopqa/README.md). Answer accuracy is not judged yet.
+
+## Run the API
+
+```bash
+pip install -r backend/requirements.txt
+make serve
+make test-backend
+```
+
+The API serves companies, passages, saved scores and saved answers from disk. `/ask`, `/graph` and `/history` return
+placeholder data, marked `"placeholder": true`, until the engine exists. Routes and example responses are in
+[backend/README.md](backend/README.md).
 
 Planned, not written yet: `make ingest`, `make eval` (reruns from cached model calls) and `make eval-fresh` (no cache),
 each taking `DATASET=finmultihopqa` or `DATASET=finrate`.
