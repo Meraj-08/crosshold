@@ -15,6 +15,11 @@ check:         ## check the rebuilt corpus against the passage contract and the 
 questions:     ## export question ids and text of the frozen slice to data/DATASET/questions.jsonl
 	$(PY) datasets/$(DATASET)/export_questions.py data/$(DATASET)/test.parquet
 
+.PHONY: judge
+judge:         ## offline by default, one split and one or more arms
+	$(if $(SPLIT),,$(error SPLIT is required: dev, retrieval or test))
+	$(PY) evaluation/$(DATASET)/judge.py --split $(SPLIT) $(ARMS) $(JUDGE_ARGS)
+
 score:         ## score saved answers on one population: make score SPLIT=dev ARMS="vector hybrid"
 	$(if $(SPLIT),,$(error SPLIT is required: dev, retrieval or test))
 	$(PY) evaluation/$(DATASET)/score.py --split $(SPLIT) $(ARMS) $(SCORE_ARGS)

@@ -5,8 +5,61 @@
 section 4 and the files in `datasets/finmultihopqa/frozen/`. It uses the Python standard library only, makes no
 model call and gives the same output on every run.
 
-It does not judge answers yet. The place where answer labels plug in is marked `ANSWER LABELS PLUG IN HERE`
-in `score.py`.
+## Blind answer grading
+
+Run from the repository root after saving the arms' answers and downloading
+`data/finmultihopqa/test.parquet`. Only the separate judge process reads reference
+answers. The default offline stand-in checks exact matches after trimming candidate
+whitespace. Use it to test the pipeline. Its output is marked `offline`.
+
+```sh
+make judge SPLIT=dev ARMS="vector hybrid"
+# Copy the --labels-dir argument printed by the judge into SCORE_ARGS.
+make score SPLIT=dev ARMS="vector hybrid" SCORE_ARGS="--labels-dir PATH_FROM_JUDGE"
+```
+
+The judge reads just id, question and answer for the selected split. Each model
+request contains the rubric and a JSON object with question, reference and
+candidate. Identical triples share one decision. Unique items are sorted by hash
+then shuffled with `--seed` (default 20261213). The prompt lives in
+[`judge.py`](judge.py) as PROMPT. Its UTF-8 SHA-256 is recorded in every label file.
+
+Proposed rubric for both owners to confirm:
+
+- Correct earns 10 for all material parts with equivalent wording or units.
+  After conversion allow half a unit at the requested precision, otherwise the
+  reference precision. Check fiscal period, company, sign, scale, currency,
+  denominator and percentage points.
+- Partial earns 1–9 proportionally for at least one correct substantive part.
+- Incorrect earns 0 for a wrong central result, no correct part or an unsupported
+  claim of missing information. Accept unavailability only where the reference
+  agrees. Absent and blank answers always receive zero without a call.
+
+Labels and short reasons live under the ignored evaluator directory
+`.judge/<model>/<prompt hash>/<arm>/<split>.json`. Keep this directory private.
+Its cache holds each raw reply, latency, token counts and USD cost keyed by a hash
+of the triple. Scoring verifies answer hashes, question coverage and common judge
+settings. It reports strict Correct and Partial separately with Wilson intervals,
+and the 0–10 mean with a bounded t interval. The same breakdowns and paired
+tests apply. Omit `--labels-dir` for the original retrieval and citation report.
+
+For Claude answers the proposed judge is `gpt-5.4-mini-2026-03-17`.
+At an assumed 1,000 uncached input and 100 output tokens per unique item,
+[standard prices](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+of $0.75 and $4.50 per million imply $0.432 for 360 or $2.3376 for 1,948
+per arm before deduplication. These are estimates. A single judge can differ
+from the benchmark ensemble.
+
+Select a snapshot with `JUDGE_ARGS="--model gpt-5.4-mini-2026-03-17"` for
+cache-only replay. The other supported snapshot is
+[`gpt-5.4-2026-03-05`](https://developers.openai.com/api/docs/models/gpt-5.4).
+New requests require OPENAI_API_KEY and both `--live` and `--cap-usd N` in
+JUDGE_ARGS. The cap covers one invocation. Before each call the judge reserves
+the full standard input limit plus 256 output tokens ($0.301152 for mini),
+then charges actual usage at the configured rates. This can stop a run early.
+There are no automatic retries. Completed replies survive interruption.
+Replay with the same settings to reuse them. Provider adapters supply a name,
+maximum request cost and a reply method returning text, token counts and cost.
 
 ## Commands
 

@@ -44,21 +44,41 @@ class ScoreError(Exception):
     """The input cannot be scored as asked. Nothing is reported."""
 
 
-# ------------------------------------------------------------------------------------------------
-# ANSWER LABELS PLUG IN HERE. Not built yet: there is no judge and this module makes no model call.
-# The judge will give every answer a label (Correct, Partial, Incorrect) and a 0 to 10 score.
-# When it exists:
-#   1. list the new per-question metrics in ANSWER_METRICS, for example
-#      {"answer_correct": "binary", "answer_partial_or_better": "binary", "answer_score": "mean"};
-#   2. return their values from answer_metrics(). A question the arm did not answer has to score as
-#      Incorrect and 0, the same way a missing record scores zero recall below.
-# Breakdowns, intervals and paired comparisons then cover them with no further change.
-# ------------------------------------------------------------------------------------------------
-ANSWER_METRICS = {}
+ANSWER_METRICS = {"answer_correct": "binary", "answer_partial": "binary", "answer_score": "mean"}
 
-def answer_metrics(question_id, record):
-    """Per-question answer metrics for one arm. `record` is None when the arm has no answer."""
-    return {}
+
+def answers_hash(records):
+    answers = {q: record.get("answer") for q, record in records.items()}
+    return hashlib.sha256(json.dumps(answers, sort_keys=True).encode()).hexdigest()
+
+
+def answer_metrics(verdict):
+    if not isinstance(verdict, dict):
+        raise ScoreError("Expected a judge verdict")
+    label, value = verdict.get("label"), verdict.get("score")
+    if type(value) is not int or not 0 <= value <= 10:
+        raise ScoreError("Expected integer judge score from 0 to 10")
+    expected = "Correct" if value == 10 else "Incorrect" if value == 0 else "Partial"
+    if label != expected:
+        raise ScoreError("Inconsistent answer label and score")
+    return {"answer_correct": int(label == "Correct"), "answer_partial": int(label == "Partial"),
+            "answer_score": value}
+
+
+def apply_labels(directory, result, arm, records, rows):
+    path = Path(directory) / arm / (result["split"] + ".json")
+    data = read_json(path)
+    judge, labels = data["judge"], data["labels"]
+    if (data["arm"] != arm or judge["split"] != result["split"] or set(labels) != set(rows)
+            or data["answers_sha256"] != answers_hash(records)):
+        raise ScoreError(f"{path}: labels do not match this run")
+    if result.setdefault("judge", judge) != judge:
+        raise ScoreError("Cannot compare arms with different judges, prompts, seeds or sources")
+    for q, row in rows.items():
+        metrics = answer_metrics(labels[q])
+        if not records.get(q, {}).get("answer", "").strip() and metrics["answer_score"]:
+            raise ScoreError(f"{path}: a missing answer must score zero")
+        row["values"].update(metrics)
 
 
 # ---- statistics ----
@@ -252,7 +272,6 @@ def score_question(question_id, gold_ids, record, k=10, retrieval_only=False):
                        "citation_precision": len(gold & cited) / len(cited) if cited else 0.0,
                        "citation_chain": float(gold <= cited),
                        "citation_unretrieved": float(bool(cited - set(record["passage_ids"]))) if record else 0.0})
-        values.update(answer_metrics(question_id, record))
     return {"present": record is not None, "outcome": outcome, "values": values,
             "cost": {f: record[f] for f in COST_FIELDS} if record else None}
 
@@ -264,8 +283,9 @@ def summarize(rows, kinds, share=None):
     out = {"n": len(rows), "metrics": {}}
     for name, kind in kinds.items():
         xs = [r["values"][name] for r in rows]
+        upper = 10.0 if name == "answer_score" else 1.0
         out["metrics"][name] = {"mean": rnd(mean(xs)),
-                                "ci95": wilson(sum(xs), len(xs)) if kind == "binary" else mean_ci(xs, 0.0, 1.0)}
+                                "ci95": wilson(sum(xs), len(xs)) if kind == "binary" else mean_ci(xs, 0.0, upper)}
     costs = [r["cost"] for r in rows if r["cost"]]
     if costs:
         out["cost"] = {"n": len(costs)}
@@ -301,7 +321,7 @@ def by_group(ids, feats, fn):
     return out
 
 def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_only=False, build=None,
-          spread_over=None, pairs=None, require_complete=False):
+          spread_over=None, pairs=None, require_complete=False, labels_dir=None):
     """Score `arms` on one split. Returns (result, rows): the summary, and the per-question values
     as rows[arm][question_id].
 
@@ -316,7 +336,11 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
         raise ScoreError("k must be at least 1")
     ids, gold, other = load_population(split, frozen_dir)
     feats = {q: features(q, gold[q]) for q in ids}
-    kinds = {**RETRIEVAL_METRICS, **({} if retrieval_only else {**CITATION_METRICS, **ANSWER_METRICS})}
+    kinds = {**RETRIEVAL_METRICS, **({} if retrieval_only else CITATION_METRICS)}
+    if labels_dir:
+        if retrieval_only:
+            raise ScoreError("Answer labels cannot be used with retrieval-only scoring")
+        kinds.update(ANSWER_METRICS)
     build, spread = build or {}, spread_over or len(ids)
     pairs = [(a, b) for i, a in enumerate(arms) for b in arms[i + 1:]] if pairs is None else pairs
     unknown = sorted(({a for pair in pairs for a in pair} | set(build)) - set(arms))
@@ -335,6 +359,8 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
         if missing and require_complete:
             raise ScoreError(f"{path}: {missing} of {len(ids)} {split} questions have no record")
         rows[arm] = {q: score_question(q, gold[q], records.get(q), k, retrieval_only) for q in ids}
+        if labels_dir:
+            apply_labels(labels_dir, result, arm, records, rows[arm])
         unknown_fields = sorted(set(build.get(arm, {})) - set(BUILD_FIELDS))
         if unknown_fields:
             raise ScoreError(f"build fields for {arm} must be among {', '.join(BUILD_FIELDS)}; got {', '.join(unknown_fields)}")
@@ -360,16 +386,22 @@ def render(result):
     lines.append(f"FinMultiHopQA scores. Split: {result['split']} ({result['population']}), "
                  f"{result['questions']:,} questions, cutoff k={k}"
                  + (", retrieval only (citations not scored)" if result["retrieval_only"] else ""))
+    if "judge" in result:
+        lines.append(f"Answer judge: {result['judge']['model']} (prompt SHA256 {result['judge']['prompt_sha256']})")
     for arm, r in result["arms"].items():
         lines.append("")
         lines.append(f"{arm}: {r['records']:,} of {result['questions']:,} questions answered"
                      + (f"; {r['missing']:,} MISSING, scored as empty retrievals" if r["missing"] else "")
                      + (f"; {r['ignored_outside_split']:,} records outside the split ignored" if r["ignored_outside_split"] else ""))
         head = [f"Recall@{k}", f"MRR@{k}", f"Whole chain@{k}"]
+        columns = ["recall", "mrr", "chain"]
+        if "judge" in result:
+            head.extend(["Correct", "Partial", "Score / 10"])
+            columns.extend(ANSWER_METRICS)
         lines.append(f"  {'':32s}{'n':>6s}  " + "".join(f"{h:24s}" for h in head))
         groups = [("all questions", r["overall"])] + [(f"{dim}={v}", s) for dim in DIMENSIONS for v, s in r["by"][dim].items()]
         for label, s in groups:
-            lines.append(f"  {label:32s}{s['n']:6d}  " + "".join(f"{est(s['metrics'][m]):24s}" for m in ("recall", "mrr", "chain")))
+            lines.append(f"  {label:32s}{s['n']:6d}  " + "".join(f"{est(s['metrics'][m]):24s}" for m in columns))
         m = r["overall"]["metrics"]
         lines.append("  outcome per question: complete " + pct(m["chain"]) + "".join(
             f", {o.replace('_', ' ')} {pct(m['outcome_' + o])}" for o in OUTCOMES[1:]))
@@ -426,6 +458,7 @@ def main(argv=None):
     ap.add_argument("--spread-over", type=int, help="questions to spread the build over (default: the split's size)")
     ap.add_argument("--results-dir", type=Path, default=RESULTS)
     ap.add_argument("--frozen-dir", type=Path, default=FROZEN)
+    ap.add_argument("--labels-dir", type=Path, help="judge output directory for answer metrics")
     ap.add_argument("--out", type=Path, help="write the full result as JSON")
     ap.add_argument("--per-question", type=Path, help="write per-question values as JSON lines (no gold ids)")
     args = ap.parse_args(argv)
@@ -434,7 +467,7 @@ def main(argv=None):
             raise ScoreError("--spread-over must be at least 1")
         result, rows = score(args.split, args.arms, args.results_dir, args.frozen_dir, args.k, args.retrieval_only,
                              parse_build(args.build), args.spread_over, args.pair and [tuple(p) for p in args.pair],
-                             args.require_complete)
+                             args.require_complete, args.labels_dir)
     except ScoreError as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
