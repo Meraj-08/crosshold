@@ -91,7 +91,8 @@ Most of these folders are empty on day one.
 
 ## Reproduce the frozen slice
 
-This is the only command that works so far. It needs Python with `pandas` and `pyarrow`.
+These are the only commands that work so far. They need Python with the packages pinned in
+[datasets/finmultihopqa/requirements.txt](datasets/finmultihopqa/requirements.txt).
 
 1. Download `data/test-00000-of-00001.parquet` from the
    [dataset page](https://huggingface.co/datasets/domyn/FinMultiHopQA) to `data/finmultihopqa/test.parquet`.
@@ -99,9 +100,13 @@ This is the only command that works so far. It needs Python with `pandas` and `p
 
 ```bash
 make freeze DATASET=finmultihopqa
+make check DATASET=finmultihopqa
 ```
 
-The output must match the checksums in [datasets/finmultihopqa/frozen/manifest.json](datasets/finmultihopqa/frozen/manifest.json).
+`make freeze` writes `data/finmultihopqa/corpus.jsonl` and rewrites the frozen files, which must come out unchanged
+(`git status` stays clean). `make check` compares the corpus with the passage contract, the checksums in
+[datasets/finmultihopqa/frozen/manifest.json](datasets/finmultihopqa/frozen/manifest.json) and the benchmark text.
+Add `PY=path/to/python` if `python` is not the interpreter with the packages.
 
 Planned, not written yet: `make ingest`, `make eval` (reruns from cached model calls) and `make eval-fresh` (no cache),
 each taking `DATASET=finmultihopqa` or `DATASET=finrate`.

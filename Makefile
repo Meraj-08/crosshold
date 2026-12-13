@@ -2,10 +2,13 @@
 DATASET ?= finmultihopqa
 PY ?= python
 
-.PHONY: freeze ingest eval eval-fresh
+.PHONY: freeze check ingest eval eval-fresh
 
 freeze:        ## rebuild the frozen slice and corpus for DATASET
 	$(PY) datasets/$(DATASET)/freeze_slice.py data/$(DATASET)/test.parquet
+
+check:         ## check the rebuilt corpus against the passage contract and the frozen manifest
+	$(PY) datasets/$(DATASET)/check_corpus.py data/$(DATASET)/test.parquet
 
 ingest:        ## build the vector index and the graph for DATASET (not written yet)
 	@echo "ingest for $(DATASET): not implemented yet" && exit 1
