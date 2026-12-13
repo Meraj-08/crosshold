@@ -1,0 +1,88 @@
+"""The Claude Code transport, against a fake `claude` executable: no subscription or network is used."""
+import asyncio
+import json
+import os
+import stat
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+import pytest
+from pydantic import BaseModel
+
+from engine.extraction.claude_code import ClaudeCodeClient, ClaudeCodeError
+from engine.extraction.llm import CachedAnthropic
+
+
+class Facts(BaseModel):
+    owner: str
+    percent: float
+
+
+def fake_claude(tmp: Path, reply: dict, code: int = 0) -> Path:
+    """A `claude` that records its arguments and stdin, then prints `reply`."""
+    log = tmp / "calls.jsonl"
+    script = tmp / "claude"
+    script.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, os, sys\n"
+        f"open({str(log)!r}, 'a').write(json.dumps({{'argv': sys.argv[1:], 'stdin': sys.stdin.read(), 'cwd': os.getcwd()}}) + '\\n')\n"
+        f"print({json.dumps(json.dumps(reply))})\n"
+        f"sys.exit({code})\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    return script
+
+
+OK = {"type": "result", "is_error": False, "stop_reason": "end_turn", "result": "",
+      "structured_output": {"owner": "Chevron", "percent": 36.4},
+      "usage": {"input_tokens": 2, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 50, "output_tokens": 40}}
+
+
+@pytest.fixture
+def tmp():
+    with tempfile.TemporaryDirectory() as d:
+        yield Path(d)
+
+
+def calls(tmp):
+    return [json.loads(line) for line in (tmp / "calls.jsonl").read_text().splitlines()]
+
+
+def test_request_shape_and_reply(tmp):
+    with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(tmp, OK))}):
+        r = asyncio.run(ClaudeCodeClient().messages.parse(
+            model="claude-sonnet-5-5", max_tokens=100, system="SYS", messages=[{"role": "user", "content": "TEXT"}],
+            output_format=Facts, output_config={"effort": "low"}))
+    assert r.parsed_output == Facts(owner="Chevron", percent=36.4)
+    assert (r.usage.input_tokens, r.usage.output_tokens, r.stop_reason) == (1052, 40, "end_turn")
+    [call] = calls(tmp)
+    argv = call["argv"]
+    assert call["stdin"] == "TEXT"
+    for flag, value in (("--model", "claude-sonnet-5-5"), ("--system-prompt", "SYS"), ("--tools", ""), ("--setting-sources", ""),
+                        ("--effort", "low"), ("--output-format", "json")):
+        assert argv[argv.index(flag) + 1] == value
+    assert json.loads(argv[argv.index("--json-schema") + 1]) == Facts.model_json_schema()
+    assert "--strict-mcp-config" in argv and "--no-session-persistence" in argv and "--bare" not in argv
+
+
+def test_errors_are_raised(tmp):
+    with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(tmp, {**OK, "is_error": True, "subtype": "error"}))}):
+        with pytest.raises(ClaudeCodeError):
+            asyncio.run(ClaudeCodeClient().messages.parse(model="m", max_tokens=1, system="s",
+                                                          messages=[{"role": "user", "content": "u"}], output_format=Facts))
+    with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(tmp, {**OK, "structured_output": {"owner": 1}}))}):
+        with pytest.raises(ClaudeCodeError):
+            asyncio.run(ClaudeCodeClient().messages.parse(model="m", max_tokens=1, system="s",
+                                                          messages=[{"role": "user", "content": "u"}], output_format=Facts))
+
+
+def test_selected_by_environment_and_cached_like_the_api(tmp):
+    env = {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(tmp, OK)), "CROSSHOLD_LLM_TRANSPORT": "claude-code"}
+    with mock.patch.dict(os.environ, env), mock.patch("anthropic.AsyncAnthropic", side_effect=AssertionError("API client built")):
+        client = CachedAnthropic("claude-sonnet-5-5", tmp / "cache")
+        first = asyncio.run(client.generate(system="SYS", user="TEXT", output=Facts))
+        second = asyncio.run(client.generate(system="SYS", user="TEXT", output=Facts))
+    assert first == second == Facts(owner="Chevron", percent=36.4)
+    assert len(calls(tmp)) == 1  # the second reply came from the cache
+    rows = [json.loads(line) for line in (tmp / "cache" / "usage.jsonl").read_text().splitlines()]
+    assert [(r["transport"], r["cached"]) for r in rows] == [("claude-code", False), ("claude-code", True)]

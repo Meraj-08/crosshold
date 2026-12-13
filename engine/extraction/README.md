@@ -32,6 +32,18 @@ using the prices in `llm.py`. Replies are cached in `.cache/extraction/<dataset>
 `usage.jsonl`), so rerunning the same ids is free. Reports go to
 `results/<dataset>/pilot/<model>/report.{md,json}`.
 
+**Without an API key.** `CROSSHOLD_LLM_TRANSPORT=claude-code` sends each request through headless Claude Code
+(`claude -p`, [claude_code.py](claude_code.py)) on the signed-in Claude subscription: same model, prompt, output schema,
+cache and cap, no tools, no MCP servers, no settings. The cap and the reports then count list-price equivalents of the
+tokens, not charges; usage rows carry `"transport": "claude-code"`. Without Docker, write the graph to a local file:
+
+```bash
+CROSSHOLD_LLM_TRANSPORT=claude-code uv run python -m engine.extraction.pilot --dataset finmultihopqa --ids all \
+  --max-usd 20 --real-api --model claude-sonnet-5-5 --concurrency 8 --store kuzu:.cache/graph/finmultihopqa-sub.kuzu
+```
+
+The whole FinMultiHopQA corpus measured about $18 at Sonnet list prices (a projection from the 50-passage pilot).
+
 Stand-in runs default to in-memory Kuzu, installed by `uv sync` in the dev group.
 An explicit HydraDB stand-in run requires a separate `--namespace dryrun-<name>`.
 

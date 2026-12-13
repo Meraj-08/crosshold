@@ -6,6 +6,8 @@ saved model responses. This client implements SelfGraph's LLMClient protocol
 request, and appends one usage record per response with known usage.
 
 Credentials come from the environment (`ant auth login` or ANTHROPIC_API_KEY). None are read here.
+With CROSSHOLD_LLM_TRANSPORT=claude-code the requests go through headless Claude Code on the signed-in
+subscription instead (engine/extraction/claude_code.py); usage rows then carry "transport": "claude-code".
 """
 from __future__ import annotations
 
@@ -53,7 +55,12 @@ class CachedAnthropic:
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.usage_log = self.cache_dir / "usage.jsonl"
-        self._client = client if client is not None else anthropic.AsyncAnthropic(max_retries=0)
+        if client is None:
+            from engine.extraction import claude_code
+
+            client = claude_code.ClaudeCodeClient() if claude_code.selected() else anthropic.AsyncAnthropic(max_retries=0)
+        self._client = client
+        self.transport = getattr(client, "transport", "api")
         self._budgeted = False
         self._usage_unknown = False
         self._gate = asyncio.Semaphore(concurrency)
@@ -72,6 +79,7 @@ class CachedAnthropic:
             "task": task,
             "model": self.model,
             "cached": cached,
+            "transport": getattr(self, "transport", "api"),
             "seconds": round(seconds, 3),
             **usage,
             "cost_usd": round(
