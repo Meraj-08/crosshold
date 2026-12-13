@@ -1,8 +1,8 @@
 """Freeze the corpus and question ids BEFORE any model run.
 
-Usage: python scripts/freeze_slice.py data/test.parquet
+Usage: python datasets/finmultihopqa/freeze_slice.py data/finmultihopqa/test.parquet
 Input:  FinMultiHopQA official test split (domyn/FinMultiHopQA, data/test-00000-of-00001.parquet).
-Output: benchmark/{companies,dev_ids,test_ids,retrieval_ids,manifest}.json and data/corpus.jsonl
+Output: datasets/finmultihopqa/frozen/*.json and data/finmultihopqa/corpus.jsonl (contracts/passage.json format)
 
 Rules (fixed here, not tuned on results):
 - Companies: greedy pick of K=8 tickers that maximises the number of "closed" questions,
@@ -11,7 +11,8 @@ Rules (fixed here, not tuned on results):
 - dev  = 5 closed questions per group (tuning only, never reported).
 - test = 20 closed questions per group, disjoint from dev (judged answers).
 - retrieval = every closed question except dev (passage-recall metrics, no model calls).
-- Corpus: every gold passage of every closed question, with one header line. The same text goes to every arm.
+- Corpus: every gold passage of every closed question, text unchanged. The engine adds the same
+  company and year header for every arm.
 Nothing from `answer`, `reasoning_steps`, `nodes`, `pattern` or hop `relationship` enters the corpus.
 """
 import hashlib, json, re, sys
@@ -19,7 +20,8 @@ from pathlib import Path
 import pandas as pd
 
 SEED, K, N_DEV, N_TEST = 20261213, 8, 5, 20
-root = Path(__file__).resolve().parent.parent
+here = Path(__file__).resolve().parent
+root = here.parent.parent
 src = Path(sys.argv[1])
 df = pd.read_parquet(src)
 
@@ -54,10 +56,12 @@ for r in closed.itertuples():
     gold[r.id] = sorted({cid(h) for h in r.hops})
     for h in r.hops:
         t, fy = meta(h["source_file"])
-        corpus[cid(h)] = {"chunk_id": cid(h), "ticker": t, "fiscal_year": fy,
-                          "text": f"[Company: {t} | Fiscal year: FY{fy} | Form 10-K]\n{h['chunk_text']}"}
+        corpus[cid(h)] = {"passage_id": cid(h), "dataset": "finmultihopqa", "company": t, "fiscal_year": fy,
+                          "filing_type": "10-K", "filing_date": None, "section": None,
+                          "text": h["chunk_text"], "source_url": None}
 
-bench = root / "benchmark"; bench.mkdir(exist_ok=True); (root / "data").mkdir(exist_ok=True)
+bench = here / "frozen"; bench.mkdir(exist_ok=True)
+data = root / "data" / "finmultihopqa"; data.mkdir(parents=True, exist_ok=True)
 def dump(name, obj):
     (bench / name).write_text(json.dumps(obj, indent=1, sort_keys=True) + "\n")
 dump("companies.json", sorted(chosen))
@@ -65,7 +69,7 @@ dump("dev_ids.json", sorted(dev.id))
 dump("test_ids.json", sorted(test.id))
 dump("retrieval_ids.json", sorted(rest.id))
 dump("gold_passages.json", gold)
-with open(root / "data" / "corpus.jsonl", "w") as f:
+with open(data / "corpus.jsonl", "w") as f:
     for k in sorted(corpus):
         f.write(json.dumps(corpus[k], ensure_ascii=False) + "\n")
 sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
@@ -74,9 +78,9 @@ dump("manifest.json", {
     "seed": SEED, "companies": sorted(chosen), "closed_questions": len(closed),
     "dev": len(dev), "test": len(test), "retrieval": len(rest), "groups": closed.group.nunique(),
     "min_closed_per_group": int(closed.group.value_counts().min()),
-    "passages": len(corpus), "filings": len({(c["ticker"], c["fiscal_year"]) for c in corpus.values()}),
+    "passages": len(corpus), "filings": len({(c["company"], c["fiscal_year"]) for c in corpus.values()}),
     "corpus_chars": sum(len(c["text"]) for c in corpus.values()),
-    "corpus_sha256": sha(root / "data" / "corpus.jsonl"),
+    "corpus_sha256": sha(data / "corpus.jsonl"),
     "test_ids_sha256": sha(bench / "test_ids.json"),
 })
 print((bench / "manifest.json").read_text())

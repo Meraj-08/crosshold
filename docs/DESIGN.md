@@ -10,7 +10,7 @@ On questions that name their linking concept outright, a tie is expected and wil
 
 ## Frozen slice
 
-Produced by `scripts/freeze_slice.py` with seed 20261213. Checksums are in `benchmark/manifest.json`.
+Produced by `datasets/finmultihopqa/freeze_slice.py` with seed 20261213. Checksums are in `datasets/finmultihopqa/frozen/manifest.json`.
 
 | Item | Value |
 | --- | --- |
@@ -30,7 +30,7 @@ Known limits of this slice:
 - Six of the eight companies are energy or utility companies. Results are reported by sector as well as by question type.
 - Of the answerable questions, 532 span companies, 856 span years of one company, and 650 sit within one filing.
 
-Every passage carries the same header line (`[Company | Fiscal year | Form 10-K]`) in every system.
+The engine adds the same header line (`[Company | Fiscal year | Form 10-K]`) to every passage for every system.
 The systems see only the question text. Gold answers, reasoning steps, graph patterns and hop
 relations never enter the corpus, the graph or any prompt except the judge's.
 
@@ -57,7 +57,8 @@ All use the same passages, answer model, prompt and passage budget.
 - Tuning uses the 90 tuning questions only.
 - The reported set is run once per system.
 - `make eval` reruns from cached model calls. `make eval-fresh` reruns without the cache.
-- Files under `benchmark/` do not change after the first run.
+- Files under `datasets/<dataset>/frozen/` do not change after the first run.
+- The same protocol applies to Fin-RATE once its slice is frozen. FinMultiHopQA is the primary result.
 
 ## Graph shape
 

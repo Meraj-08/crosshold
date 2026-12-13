@@ -2,7 +2,8 @@
 data/
 .hydradb/
 .cache/
-results/
+results/*/*/
+!results/*/.gitkeep
 .venv/
 __pycache__/
 *.pyc

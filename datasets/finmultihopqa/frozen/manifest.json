@@ -10,8 +10,8 @@
   "SO",
   "XOM"
  ],
- "corpus_chars": 7125911,
- "corpus_sha256": "625ec243c3ef9805b77291a61bbc41199ba5ea7d9b979772cef9c5de13efa1d5",
+ "corpus_chars": 7021529,
+ "corpus_sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf",
  "dataset": "domyn/FinMultiHopQA",
  "dev": 90,
  "filings": 24,
