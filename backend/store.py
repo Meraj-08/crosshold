@@ -1,8 +1,9 @@
 """Read-only access to the files the API serves.
 
-Per dataset it reads four things and nothing else:
+Per dataset it reads five things and nothing else:
   datasets/<dataset>/frozen/companies.json   the companies in the corpus
   data/<dataset>/corpus.jsonl                the passages (contracts/README.md section 1)
+  data/<dataset>/questions.jsonl             question ids and text, when it has been exported (proposed)
   results/<dataset>/*.json                   saved scorer output
   results/<dataset>/<arm>/answers.jsonl      saved answer records (contracts/README.md section 4)
 
@@ -96,6 +97,21 @@ class Store:
                               "filings": [{"fiscal_year": k[1], "filing_type": k[2], "filing_date": k[3], "passages": n}
                                           for k, n in own]})
         return {"corpus_available": corpus is not None, "companies": companies}
+
+    def questions(self, dataset):
+        """{question_id: question text}, or None when the questions file has not been exported.
+        Only the two named fields are taken from each line; anything else in the file is ignored."""
+        def parse(text):
+            found = {}
+            for line in text.splitlines():
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(record, dict) and isinstance(record.get("question_id"), str) and isinstance(record.get("question"), str):
+                    found[record["question_id"]] = record["question"]
+            return found
+        return self._read(self.root / "data" / dataset / "questions.jsonl", parse)
 
     # ---- saved results ----
 

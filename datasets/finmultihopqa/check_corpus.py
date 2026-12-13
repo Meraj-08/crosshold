@@ -6,6 +6,8 @@ Reads data/finmultihopqa/corpus.jsonl and datasets/finmultihopqa/frozen/*.json. 
 - Without the parquet argument: contract, manifest, split and gold checks (standard library only).
 - With it (needs pyarrow): also the source checksum, that every passage text is the benchmark's
   chunk_text unchanged, and that the frozen questions are every question the companies cover.
+- If data/finmultihopqa/questions.jsonl exists (export_questions.py), it is checked too: question id
+  and question text only, for exactly the frozen questions.
 Exit status is 0 if every check passes and 1 otherwise.
 """
 import hashlib, json, re, sys
@@ -16,6 +18,7 @@ here = Path(__file__).resolve().parent
 root = here.parent.parent
 frozen = here / "frozen"
 corpus_path = root / "data" / "finmultihopqa" / "corpus.jsonl"
+questions_path = root / "data" / "finmultihopqa" / "questions.jsonl"
 src = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
 FIELDS = ["passage_id", "dataset", "company", "fiscal_year", "filing_type", "filing_date", "section",
@@ -113,6 +116,18 @@ check("every question has gold passages", [q for q, v in gold.items() if not v])
 check("every gold id resolves to a corpus passage", sorted(gold_ids - set(ids)))
 check("every corpus passage is gold evidence for some question", sorted(set(ids) - gold_ids))
 
+questions = [json.loads(line) for line in questions_path.read_text().splitlines()] if questions_path.exists() else None
+if questions is None:
+    print("Question text checks skipped: run `make questions` to export data/finmultihopqa/questions.jsonl.")
+else:
+    print("Question text (data/finmultihopqa/questions.jsonl)")
+    check("every line holds question_id and question, and nothing else",
+          [q.get("question_id") for q in questions
+           if sorted(q) != ["question", "question_id"] or not all(isinstance(v, str) and v.strip() for v in q.values())])
+    asked_ids, frozen_ids = [q.get("question_id") for q in questions], sorted(set(dev) | set(retrieval))
+    check("the questions are the frozen slice, each once, sorted by id",
+          sorted(set(asked_ids) ^ set(frozen_ids), key=str) + ([] if asked_ids == frozen_ids else ["wrong order or count"]))
+
 if src:
     import pyarrow.parquet as pq
     print(f"Source ({src})")
@@ -133,6 +148,11 @@ if src:
     check("gold ids are the benchmark's hop ids for every question",
           [q for q in gold if gold[q] != hop_ids.get(q)])
     check("the closed questions are every question the eight companies cover", sorted(covered ^ set(gold)))
+    if questions is not None:
+        asked = pq.read_table(src, columns=["id", "question"])
+        asked = dict(zip(asked.column("id").to_pylist(), asked.column("question").to_pylist()))
+        check("question text is the benchmark's, unchanged",
+              [q.get("question_id") for q in questions if asked.get(q.get("question_id")) != q.get("question")])
 else:
     print("Source checks skipped: pass the test split parquet to compare passage text with the benchmark.")
 

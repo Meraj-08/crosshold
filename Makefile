@@ -4,7 +4,7 @@ DATASET ?= finmultihopqa
 PY ?= uv run python
 PORT ?= 8000
 
-.PHONY: freeze check score test serve test-backend ingest eval eval-fresh
+.PHONY: freeze check questions score test serve test-backend ingest eval eval-fresh
 
 freeze:        ## rebuild the frozen slice and corpus for DATASET
 	$(PY) datasets/$(DATASET)/freeze_slice.py data/$(DATASET)/test.parquet
@@ -12,12 +12,16 @@ freeze:        ## rebuild the frozen slice and corpus for DATASET
 check:         ## check the rebuilt corpus against the passage contract and the frozen manifest
 	$(PY) datasets/$(DATASET)/check_corpus.py data/$(DATASET)/test.parquet
 
+questions:     ## export question ids and text of the frozen slice to data/DATASET/questions.jsonl
+	$(PY) datasets/$(DATASET)/export_questions.py data/$(DATASET)/test.parquet
+
 score:         ## score saved answers on one population: make score SPLIT=dev ARMS="vector hybrid"
 	$(if $(SPLIT),,$(error SPLIT is required: dev, retrieval or test))
 	$(PY) evaluation/$(DATASET)/score.py --split $(SPLIT) $(ARMS) $(SCORE_ARGS)
 
-test:          ## unit tests of the scorer for DATASET, on synthetic answers
+test:          ## unit tests for DATASET on synthetic data: the scorer, then the question export
 	$(PY) -m unittest discover -s evaluation/$(DATASET)
+	$(PY) -m unittest discover -s datasets/$(DATASET)
 
 serve:         ## run the backend API on http://127.0.0.1:$(PORT) (reloads on change)
 	$(PY) -m uvicorn backend.app:app --reload --port $(PORT)

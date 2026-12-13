@@ -1,9 +1,11 @@
 """Tests for the backend API. Run from the repository root: uv run python -m unittest discover -s backend -t .
 
 Each test gets a small made-up data root in a temporary directory:
-  finmultihopqa  companies DIS and GM, five passages, one saved scorer result, answers from two arms
-  finrate        company AAPL, one passage with a filing date, answers from one arm
-The root also holds a gold_passages.json and a reference answer that no response may ever contain.
+  finmultihopqa  companies DIS and GM, five passages, one saved scorer result, answers from two arms,
+                 and a questions file with the text of q1 and of q5 (which no arm answered)
+  finrate        company AAPL, one passage with a filing date, answers from one arm, no questions file
+The root also holds a gold_passages.json and a reference answer that no response may ever contain, and
+the questions file carries extra fields with that same secret, which must never be served.
 """
 import json, shutil, tempfile, unittest
 from pathlib import Path
@@ -15,6 +17,7 @@ from backend.engine import PLACEHOLDER_NOTICE, Engine
 
 FM, FR = "finmultihopqa", "finrate"
 SECRET = "SECRET_GOLD"
+QUESTION = "What links Disney and GM?"
 ANSWER_FIELDS = {"question_id", "dataset", "arm", "answer", "explanation", "citations", "passage_ids", "graph_paths",
                  "cost_usd", "latency_ms", "input_tokens", "output_tokens"}
 RETRIEVAL_FIELDS = {"passage_ids", "passages", "graph_paths", "retrieval_ms", "tokens"}
@@ -60,6 +63,10 @@ def build_root(root):
     for dataset, passages in CORPUS.items():
         write(root / "data" / dataset / "corpus.jsonl", jsonl(passages))
     write(root / "data" / FM / "reference_answers.jsonl", jsonl([{"question_id": "q1", "answer": SECRET}]))
+    write(root / "data" / FM / "questions.jsonl", jsonl([
+        {"question_id": "q1", "question": QUESTION, "answer": SECRET, "reasoning_steps": [SECRET],
+         "hops": [{"passage_id": f"{SECRET}|page_1|chunk_1"}]},
+        {"question_id": "q5", "question": "A question no arm has answered."}]) + "not json\n")
     write(root / "results" / FM / "scores_dev.json", SCORES)
     write(root / "results" / FM / "notes.json", {"hello": 1})                      # not scorer output
     write(root / "results" / FM / "scores_other.json", {**SCORES, "dataset": FR})  # another dataset's result
@@ -98,8 +105,10 @@ class Health(Api):
     def test_health(self):
         body = self.get("/health")
         self.assertEqual(body["engine"], {"name": "placeholder", "placeholder": True})
-        self.assertEqual(body["datasets"][FM], {"corpus_passages": 5, "benchmarks": 1, "arms_with_answers": ["hybrid", "vector"]})
-        self.assertEqual(body["datasets"][FR], {"corpus_passages": 1, "benchmarks": 0, "arms_with_answers": ["vector"]})
+        self.assertEqual(body["datasets"][FM], {"corpus_passages": 5, "questions": 2, "benchmarks": 1,
+                                                "arms_with_answers": ["hybrid", "vector"]})
+        self.assertEqual(body["datasets"][FR], {"corpus_passages": 1, "questions": None, "benchmarks": 0,
+                                                "arms_with_answers": ["vector"]})
 
 
 class Companies(Api):
@@ -200,6 +209,28 @@ class Compare(Api):
         self.assertEqual([a["arm"] for a in body["answers"]], ["hybrid", "vector"])
         self.assertEqual(body["answers"][1], answer(FM, "vector", "q1", [p["passage_id"] for p in CORPUS[FM][:2]]))
         self.assertEqual(body["missing_arms"], [])
+
+    def test_question_text_when_the_questions_file_exists(self):
+        body = self.get("/compare", dataset=FM, question_id="q1")
+        self.assertEqual(body["question"], QUESTION)
+        self.assertEqual(set(body), {"dataset", "placeholder", "question_id", "question", "answers", "missing_arms"})
+        self.assertIsNone(self.get("/compare", dataset=FM, question_id="q2")["question"])  # answered, but no text exported
+
+    def test_as_before_when_there_is_no_questions_file(self):
+        body = self.get("/compare", dataset=FR, question_id="q1")
+        self.assertEqual(set(body), {"dataset", "placeholder", "question_id", "answers", "missing_arms"})
+        (self.root / "data" / FM / "questions.jsonl").unlink()
+        body = self.get("/compare", dataset=FM, question_id="q1")
+        self.assertEqual(set(body), {"dataset", "placeholder", "question_id", "answers", "missing_arms"})
+        self.assertEqual([a["arm"] for a in body["answers"]], ["hybrid", "vector"])
+
+    def test_question_text_is_per_dataset(self):
+        write(self.root / "data" / FR / "questions.jsonl", jsonl([{"question_id": "q1", "question": "An Apple question."}]))
+        self.assertEqual(self.get("/compare", dataset=FR, question_id="q1")["question"], "An Apple question.")
+        self.assertEqual(self.get("/compare", dataset=FM, question_id="q1")["question"], QUESTION)
+
+    def test_a_question_with_text_but_no_saved_answer_is_still_unknown(self):
+        self.assertError(self.get("/compare", 404, dataset=FM, question_id="q5"), "unknown_question")
 
     def test_an_arm_without_this_question(self):
         body = self.get("/compare", dataset=FM, question_id="q2")
@@ -361,6 +392,15 @@ class GoldStaysOut(Api):
         text = json.dumps(bodies)
         self.assertGreater(len(bodies), 20)
         self.assertNotIn(SECRET, text.replace(json.dumps(f"{SECRET}|page_1|chunk_1")[1:-1], ""))  # an echoed probe is not a leak
+
+    def test_only_the_question_text_is_taken_from_the_questions_file(self):
+        """The fixture's questions file also holds an answer, reasoning steps and evidence for q1."""
+        self.assertIn(SECRET, (self.root / "data" / FM / "questions.jsonl").read_text())
+        body = self.get("/compare", dataset=FM, question_id="q1")
+        self.assertEqual(body["question"], QUESTION)
+        self.assertNotIn(SECRET, json.dumps([body, self.get("/health")]))
+        for field in ("answer", "reasoning_steps", "hops"):
+            self.assertNotIn(field, set(body) - {"answers"})
 
     def test_the_service_never_names_the_gold_files(self):
         for source in Path(__file__).resolve().parent.parent.glob("*.py"):

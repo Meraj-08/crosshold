@@ -71,7 +71,9 @@ def create_app(root=None, engine=None):
         datasets = {}
         for dataset in DATASETS:
             corpus = store.corpus(dataset)
+            questions = store.questions(dataset)
             datasets[dataset] = {"corpus_passages": None if corpus is None else len(corpus),
+                                 "questions": None if questions is None else len(questions),
                                  "benchmarks": len(store.benchmarks(dataset)), "arms_with_answers": store.arms(dataset)}
         return {"status": "ok", "engine": {"name": engine.name, "placeholder": engine.placeholder}, "datasets": datasets}
 
@@ -113,7 +115,9 @@ def create_app(root=None, engine=None):
         if not any(records.values()):
             raise ApiError(404, "unknown_question", f"no saved answer for question {question_id!r} in {dataset}"
                            + (f" from {', '.join(arms)}" if arms else ""))
-        return reply(dataset, question_id=question_id, answers=[r for r in records.values() if r],
+        questions = store.questions(dataset)  # proposed shared file; the key is left out until it exists
+        text = {} if questions is None else {"question": questions.get(question_id)}
+        return reply(dataset, question_id=question_id, **text, answers=[r for r in records.values() if r],
                      missing_arms=[name for name, r in records.items() if not r])
 
     # ---- served by the engine ----

@@ -29,6 +29,7 @@ Requests from a page on `localhost` or `127.0.0.1`, any port, are allowed by COR
 | --- | --- |
 | `datasets/<dataset>/frozen/companies.json` | `/companies`, `/history` |
 | `data/<dataset>/corpus.jsonl` | `/companies`, `/evidence`, and the placeholders |
+| `data/<dataset>/questions.jsonl`, if present (**proposed**, see below) | `/compare` |
 | `results/<dataset>/*.json` (output of `evaluation/<dataset>/score.py --out`) | `/benchmarks` |
 | `results/<dataset>/<arm>/answers.jsonl` | `/compare` |
 
@@ -158,6 +159,10 @@ saved answers is used.
 Each item of `answers` is a record from `answers.jsonl`, unchanged. `missing_arms` lists arms that have no record
 for the question. `unknown_question` means no arm has one; `unknown_arm` means a requested arm has no saved answers.
 
+When the dataset has a questions file (see the proposed addition below), the response also carries
+`"question"`: the question text, or `null` if the file has no text for that id. Without the file the key is absent
+and the response is exactly as shown above.
+
 ## Routes served by the engine (placeholder for now)
 
 These three call one interface, `Engine` in [engine.py](engine.py). The real engine is connected with
@@ -253,6 +258,28 @@ the choice of passages and the summaries are not.
 ### `GET /health`
 
 The engine in use and what is on disk for each dataset.
+
+## Proposed addition, awaiting Kamran's agreement: `data/<dataset>/questions.jsonl`
+
+The answer record has no question text, and the only other source is the benchmark file, which also holds the
+reference answers and so must not be read by this service. Without the text, `/compare` can name a question only by
+its id.
+
+The proposal is a new shared file per dataset, one JSON object per line, with exactly two fields:
+
+```json
+{"question_id": "qualitative_2hop_cross_company-00008", "question": "How does Chevron's ... ?"}
+```
+
+- For FinMultiHopQA it is written by `make questions` (`datasets/finmultihopqa/export_questions.py`), which reads only
+  the `id` and `question` columns of the benchmark file and covers the 2,038 questions of the frozen slice. It is
+  not committed, like the corpus. `make check` verifies it when it exists.
+- The service takes `question_id` and `question` from each line and ignores any other field.
+- It is used by `/compare` only. `/benchmarks` serves aggregate scores, which name no question, so it is unchanged.
+  `/health` reports how many questions are available per dataset (`null` without the file).
+- It is a new shared file, so it is not in [contracts/README.md](../contracts/README.md) and nothing depends on it:
+  every route works without it. If Kamran agrees, the file belongs in the contract and Fin-RATE needs the same
+  export.
 
 ## Choices to confirm
 

@@ -110,12 +110,15 @@ The `make` targets run through `uv run`, so they use this environment. The lock 
 
 ```bash
 make freeze DATASET=finmultihopqa
+make questions DATASET=finmultihopqa   # optional: question text for the API
 make check DATASET=finmultihopqa
 ```
 
 `make freeze` writes `data/finmultihopqa/corpus.jsonl` and rewrites the frozen files, which must come out unchanged
 (`git status` stays clean). `make check` compares the corpus with the passage contract, the checksums in
 [datasets/finmultihopqa/frozen/manifest.json](datasets/finmultihopqa/frozen/manifest.json) and the benchmark text.
+`make questions` writes `data/finmultihopqa/questions.jsonl` with the id and text of each frozen question and
+nothing else; it is a proposed shared file, described in [backend/README.md](backend/README.md).
 If a dependency upgrade ever makes `make freeze` change the frozen files, restore them with
 `git checkout datasets/finmultihopqa/frozen` and restore `uv.lock`; do not commit the re-freeze.
 
