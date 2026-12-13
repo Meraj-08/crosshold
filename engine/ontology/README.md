@@ -1,6 +1,6 @@
 # Ontology (shared: Meraj and Kamran)
 
-**Status: draft 0.1, needs Kamran's agreement before the full ingestion.** The code is
+**Status: draft 0.2, needs Kamran's agreement before the full ingestion.** The code is
 `schema.py`; this page is the version to review.
 
 The graph has two layers. The **spine** comes from corpus metadata with no model call, so
@@ -36,16 +36,23 @@ are not extracted (DESIGN, "Graph shape").
 | PRECEDES | FiscalYear | FiscalYear | spine, consecutive years only |
 | MENTIONS | Passage | any concept | pipeline, one per extracted entity (the filing's own company is skipped to avoid a hub) |
 | HAS_SEGMENT | Company | Segment | model |
-| HOLDS_STAKE_IN | Company | JointVenture, Company | model |
+| HOLDS_STAKE_IN | Company, Segment | JointVenture, Company | model |
 | REPORTS_METRIC | Company, Segment | FinancialMetric | model |
 | HAS_INSTRUMENT | Company | FinancialInstrument | model |
-| SUBJECT_TO | Company | Regulation | model |
-| EXPOSED_TO | Company | Risk | model |
+| SUBJECT_TO | Company, Segment | Regulation | model |
+| EXPOSED_TO | Company, Segment | Risk | model |
 | OPERATES_IN | Company, Segment, JointVenture | Place | model |
 | AFFECTS | Risk, Regulation | Company, Segment, FinancialMetric | model |
 
-Every model-written relation carries evidence: the source piece it came from and, when the
-model's quote is found verbatim in the text, that quote.
+Segment stakes, regulatory obligations and risks stay attached to the named segment.
+A company cannot be inferred to be a segment from ownership alone. Unsupported endpoint
+pairs are counted by type in the extraction checks. Unresolved references and merged
+duplicates have separate counts.
+
+Each model relation cites its source piece. Matching tolerates OCR spacing, Unicode variants,
+HTML entities and alphabetic hyphenation, but the citation is an exact source span. For
+REPORTS_METRIC the evidence keeps the whole matching statement, including adjustments,
+exclusions and periods. Unverified quotes are counted and leave only a source reference.
 
 ## What is deliberately left out
 
