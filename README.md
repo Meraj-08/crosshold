@@ -89,7 +89,7 @@ and cost and latency per question. The full protocol is in [docs/DESIGN.md](docs
 
 Most of these folders are empty on day one.
 
-Rebuilding the slice, scoring saved answers and running the API are the only commands that work so far.
+Rebuilding the slice, generating answers offline, scoring saved answers and running the API are the commands that work so far.
 
 ## Set up
 
@@ -122,6 +122,18 @@ nothing else; it is a proposed shared file, described in [backend/README.md](bac
 If a dependency upgrade ever makes `make freeze` change the frozen files, restore them with
 `git checkout datasets/finmultihopqa/frozen` and restore `uv.lock`; do not commit the re-freeze.
 
+## Generate answers
+
+```bash
+make answers SPLIT=dev ARM=standin
+make test-generation
+```
+
+`make answers` writes `results/finmultihopqa/<arm>/answers.jsonl` and a run manifest. By default it asks no model:
+the retrieve function and the model are stand-ins, so the path runs offline and its output is not a result. A real
+model is called only with `--allow-api-calls` and a spending cap. The prompt, the context rule and a cost estimate
+are in [engine/generation/README.md](engine/generation/README.md).
+
 ## Score saved answers
 
 ```bash
@@ -141,11 +153,41 @@ make test-backend
 ```
 
 The API serves companies, passages, saved scores and saved answers from disk. `/ask`, `/graph` and `/history` return
-placeholder data, marked `"placeholder": true`, until the engine exists. Routes and example responses are in
+placeholder data, marked `"placeholder": true`, by default. `CROSSHOLD_ENGINE=generation` switches `/ask` and `/graph`
+to a retrieve function plus answer generation. Routes and example responses are in
 [backend/README.md](backend/README.md).
 
-Planned, not written yet: `make ingest`, `make eval` (reruns from cached model calls) and `make eval-fresh` (no cache),
-each taking `DATASET=finmultihopqa` or `DATASET=finrate`.
+## Ingest and evaluate
+
+```bash
+make ingest                      # build the graph with the stand-in model, offline, and write a manifest
+make eval SPLIT=dev              # recompute scores from saved responses only: no API call is possible
+make test-offline                # every offline test suite, then the offline chain
+```
+
+| Command | What it does | Can it spend money |
+| --- | --- | --- |
+| `make ingest` | Checks the corpus against the frozen manifest, builds the graph through the extraction pilot, and builds the vector index once `engine/vector/` exists | Only with `REAL_API=1 MAX_USD=N` |
+| `make eval` | Reruns every saved run of a split from its saved retrievals and model replies, checks the answers come out byte for byte the same, and scores them | No |
+| `make eval-fresh` | Makes every response again with an empty cache of its own, in a new directory, leaving saved runs alone | Yes, for runs that use a real model: it is refused without `REAL_API=1 MAX_USD=N` |
+
+`make eval` takes its settings from the manifest each saved run wrote, so it needs no configuration. Without
+`SPLIT` it covers the reported splits (`retrieval`, `test`) that have saved runs. `ARMS="a b"` limits it, and
+`JUDGE_MODEL=...` also replays the judge from its saved verdicts.
+
+**Cost and time are reported in two places that are never added together.** `measured` is what the responses
+cost and how long they took when they were first made. `replay` is how long the command took to read them back,
+which says nothing about the system.
+
+**Credentials and spend for a fresh run.** The answer and extraction models use the Anthropic SDK: sign in with
+`ant auth login` or set `ANTHROPIC_API_KEY`. The judge reads `OPENAI_API_KEY`. `MAX_USD` is one hard cap for the
+whole command. Before starting, `make eval-fresh` without the two switches prints what the saved answers cost when
+they were first made, which is the best estimate of what regenerating them costs; a first-time estimate is in
+[engine/generation/README.md](engine/generation/README.md).
+
+Every run writes a manifest beside its output ([engine/manifest.py](engine/manifest.py)): the engine commit, each
+prompt in full with its checksum, the model ids, the checksum of every input, the frozen id files, and the settings.
+Commands take `DATASET=finmultihopqa`; Fin-RATE has no ingest or evaluation yet.
 
 ## Team
 

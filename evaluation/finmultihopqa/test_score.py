@@ -11,6 +11,7 @@ D quantitative_2hop_cross_company-00004  2     another company only             
 E quantitative_3hop_intra_doc_type2-..   3     right filing, first gold at rank 11     no record
 """
 import contextlib, io, json, shutil, sys, tempfile, unittest
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -170,7 +171,8 @@ class Breakdowns(Fixture):
                          {"question_type": {"qualitative": 2, "quantitative": 3},
                           "hop_count": {"2": 3, "3": 2},
                           "topology": {"cross_company": 2, "cross_year": 1, "intra_doc": 2},
-                          "sector": {"Consumer Discretionary": 1, "Energy": 1, "Mixed": 1, "Utilities": 2}})
+                          "sector": {"Consumer Discretionary": 1, "Energy": 1, "Mixed": 1, "Utilities": 2},
+                          "label_status": {"correct": 3, "disney_2023_2024": 1, "seven_2022": 1}})
         self.assertMean(by["topology"]["cross_company"], "recall", 0.5)
         self.assertMean(by["hop_count"]["3"], "mrr", 0.25)
         self.assertMean(by["sector"]["Utilities"], "miss_wrong_fiscal_year", 1 / 3)
@@ -307,6 +309,350 @@ class Populations(Fixture):
             run(split="all")
         with self.assertRaisesRegex(S.ScoreError, "name each arm once"):
             run(arms=["alpha", "alpha"])
+
+
+class LineBreaks(Fixture):
+    """A record ends at a newline and nowhere else. str.splitlines() would also end it at U+2028, U+2029,
+    U+0085 and form feed, which a writer using ensure_ascii=False leaves unescaped inside a string."""
+
+    ODD = "\u2028 line separator, \u2029 paragraph separator, \x85 next line, \x0c form feed"
+
+    def write_raw(self, arm, records):
+        (self.tmp / arm).mkdir(exist_ok=True)
+        (self.tmp / arm / "answers.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
+        text = (self.tmp / arm / "answers.jsonl").read_text()
+        self.assertGreater(len(text.splitlines()), text.count("\n"))      # the file really would be cut by splitlines()
+        return self.tmp
+
+    def test_an_answer_with_those_characters_is_one_record(self):
+        gold = json.loads((FROZEN / "gold_passages.json").read_text())
+        records = [record("alpha", q, answer=f"Text with {self.ODD}.", explanation=self.ODD, passage_ids=gold[q], citations=gold[q])
+                   for q in (A, B, C, D, E)]
+        result, _ = run(arms=["alpha"], results=self.write_raw("alpha", records))
+        alpha = result["arms"]["alpha"]
+        self.assertEqual((alpha["records"], alpha["missing"]), (5, 0))
+        self.assertMean(alpha["overall"], "recall", 1.0)
+        self.assertMean(alpha["overall"], "citation_recall", 1.0)
+
+    def test_a_refusal_names_the_line_counted_by_newlines(self):
+        records = [record("alpha", A, answer=self.ODD), record("alpha", B, answer=self.ODD), record("alpha", F)]
+        with self.assertRaisesRegex(S.ScoreError, r"answers\.jsonl:3: .*refusing to mix dev questions"):
+            run(arms=["alpha"], results=self.write_raw("alpha", records))
+
+
+def differences(expected, actual, path=""):
+    """Paths at which `actual` lacks or changes something `expected` holds. Additions in `actual` are fine."""
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return [path]
+        return [d for key in expected for d in (differences(expected[key], actual[key], f"{path}/{key}") if key in actual else [f"{path}/{key} missing"])]
+    if isinstance(expected, list):
+        if not isinstance(actual, list) or len(actual) != len(expected):
+            return [path]
+        return [d for i, (e, a) in enumerate(zip(expected, actual)) for d in differences(e, a, f"{path}[{i}]")]
+    return [] if type(expected) is type(actual) and expected == actual else [f"{path}: {expected!r} -> {actual!r}"]
+
+
+class StrictFiguresUnchanged(Fixture):
+    """fixtures/expected holds the scorer's whole output on the fixtures from before the twin-aware figures
+    and the label-status breakdown were added. Everything in those files must still come out the same, to
+    the last digit: later additions may add keys, never change one."""
+
+    EXPECTED = HERE / "fixtures" / "expected"
+
+    def check(self, name, *args, **kwargs):
+        expected = json.loads((self.EXPECTED / name).read_text())
+        result, _ = run(*args, **kwargs)
+        actual = json.loads(json.dumps(result))
+        self.assertEqual(differences(expected, actual), [])
+        return expected, actual
+
+    def test_reported_split_two_arms(self):
+        expected, actual = self.check("strict_retrieval.json")
+        self.assertEqual(expected["arms"]["alpha"]["overall"]["metrics"]["recall"], actual["arms"]["alpha"]["overall"]["metrics"]["recall"])
+        self.assertGreater(len(json.dumps(expected)), 40_000)             # the comparison covers every breakdown and paired figure
+
+    def test_test_split(self):
+        self.check("strict_test.json", split="test", arms=["alpha"])
+
+    def test_retrieval_only_other_cutoff_build_and_pair(self):
+        self.check("strict_retrieval_only_k5.json", k=5, retrieval_only=True, build={"beta": {"cost_usd": 10.0, "seconds": 50.0}},
+                   pairs=[("beta", "alpha")])
+
+    def test_the_check_itself_notices_a_change(self):
+        expected = json.loads((self.EXPECTED / "strict_test.json").read_text())
+        changed = json.loads(json.dumps(expected))
+        changed["arms"]["alpha"]["overall"]["metrics"]["recall"]["mean"] += 1e-6
+        self.assertEqual(len(differences(expected, changed)), 1)
+        del changed["arms"]["alpha"]["overall"]["metrics"]["mrr"]
+        self.assertEqual(len(differences(expected, changed)), 2)
+        self.assertEqual(differences(expected, {**expected, "something_new": 1}), [])
+
+    def test_strict_figures_ignore_the_twin_map(self):
+        """With a twin map that does pair fixture passages, every strict figure is still the same."""
+        twins = self.tmp / "twins.json"
+        twins.write_text(json.dumps({"pairs": [["DIS_10k_2023.pdf|page_3|chunk_1", "DIS_10k_2024.pdf|page_3|chunk_1"]]}))
+        expected = json.loads((self.EXPECTED / "strict_retrieval.json").read_text())
+        result, _ = run(twins_path=twins)
+        self.assertEqual(differences(expected, json.loads(json.dumps(result))), [])
+
+
+class TwinAware(Fixture):
+    """Twin-aware recall and whole chain sit beside the strict figures. A passage counts for its twin, and
+    nothing else is a twin: not a near-empty passage, not the same words in another filing."""
+
+    FIRST, SECOND = "DIS_10k_2023.pdf|page_3|chunk_1", "DIS_10k_2024.pdf|page_3|chunk_1"
+    GM = "GM_10k_2023.pdf|page_4|chunk_1"      # D's gold is FIRST and GM
+
+    def setUp(self):
+        super().setUp()
+        self.twins = self.tmp / "twins.json"
+        self.twins.write_text(json.dumps({"pairs": [[self.FIRST, self.SECOND]]}))
+
+    def values(self, question, passage_ids, gold=None, twins=True):
+        gold = gold or json.loads((FROZEN / "gold_passages.json").read_text())[question]
+        return S.score_question(question, gold, record("x", question, passage_ids=passage_ids),
+                                twins=S.load_twins(self.twins) if twins else None)["values"]
+
+    def test_a_retrieved_twin_counts_for_the_gold_passage(self):
+        v = self.values(D, [self.SECOND, self.GM])
+        self.assertEqual((v["recall"], v["chain"]), (0.5, 0.0))             # strict: the gold id itself was not retrieved
+        self.assertEqual((v["recall_twin"], v["chain_twin"]), (1.0, 1.0))
+        self.assertEqual(v["outcome_incomplete_chain"], 1.0)                # outcomes stay strict
+
+    def test_gold_holding_both_twins_needs_only_one(self):
+        v = self.values(C, [self.SECOND], gold=[self.FIRST, self.SECOND])
+        self.assertEqual((v["recall"], v["chain"]), (0.5, 0.0))
+        self.assertEqual((v["recall_twin"], v["chain_twin"]), (1.0, 1.0))
+        v = self.values(C, [], gold=[self.FIRST, self.SECOND])
+        self.assertEqual((v["recall_twin"], v["chain_twin"]), (0.0, 0.0))
+
+    def test_without_twins_in_play_the_two_agree(self):
+        _, rows = run()                                                     # the real map: no fixture passage is in it
+        for arm in rows:
+            for q, row in rows[arm].items():
+                self.assertEqual((row["values"]["recall_twin"], row["values"]["chain_twin"]), (row["values"]["recall"], row["values"]["chain"]), (arm, q))
+        v = self.values(D, [self.SECOND, self.GM], twins=False)
+        self.assertEqual((v["recall_twin"], v["chain_twin"]), (0.5, 0.0))
+
+    def test_the_same_position_in_another_year_is_not_a_twin(self):
+        v = self.values(D, ["DIS_10k_2022.pdf|page_3|chunk_1", self.GM])
+        self.assertEqual((v["recall_twin"], v["chain_twin"]), (0.5, 0.0))
+
+    def test_twin_aware_is_never_below_strict(self):
+        result, rows = run(twins_path=self.twins)
+        for arm in rows:
+            for row in rows[arm].values():
+                self.assertGreaterEqual(row["values"]["recall_twin"], row["values"]["recall"])
+                self.assertGreaterEqual(row["values"]["chain_twin"], row["values"]["chain"])
+        self.assertEqual(result["twins"]["pairs"], 1)
+
+    def test_summaries_breakdowns_and_paired_comparisons_carry_them(self):
+        answers = [record("gamma", D, passage_ids=[self.SECOND, self.GM], citations=[self.GM])]
+        shutil.copytree(RESULTS / "alpha", self.tmp / "alpha")
+        result, _ = run(arms=["gamma", "alpha"], results=self.write("gamma", answers), twins_path=self.twins)
+        gamma = result["arms"]["gamma"]
+        self.assertMean(gamma["overall"], "recall", 0.5 / 5)
+        self.assertMean(gamma["overall"], "recall_twin", 1.0 / 5)
+        self.assertEqual(gamma["overall"]["metrics"]["chain_twin"], {"mean": 0.2, "ci95": S.wilson(1, 5)})
+        disney = gamma["by"]["label_status"]["disney_2023_2024"]
+        self.assertEqual((disney["n"], disney["metrics"]["recall"]["mean"], disney["metrics"]["recall_twin"]["mean"]), (1, 0.5, 1.0))
+        paired = result["paired"][0]
+        self.assertEqual(paired["overall"]["metrics"]["chain_twin"]["a_higher"], 1)      # gamma completes D twin-aware; alpha does not
+        self.assertEqual(paired["by"]["label_status"]["disney_2023_2024"]["metrics"]["recall_twin"]["mean_diff"], 1.0)
+        self.assertEqual(set(paired["by"]["label_status"]), {"correct", "disney_2023_2024", "seven_2022"})
+
+    def test_only_same_filing_pairs_are_accepted(self):
+        bad = {"another filing of the company": [["COP_10k_2023.pdf|page_1|chunk_1", "COP_10k_2024.pdf|page_1|chunk_1"]],
+               "two passages of one file": [[self.FIRST, "DIS_10k_2023.pdf|page_9|chunk_1"]],
+               "a passage in two pairs": [[self.FIRST, self.SECOND], [self.FIRST, "DIS_10k_2024.pdf|page_9|chunk_1"]],
+               "three in a group": [[self.FIRST, self.SECOND, "DIS_10k_2024.pdf|page_9|chunk_1"]],
+               "not a list": "DIS"}
+        for why, pairs in bad.items():
+            self.twins.write_text(json.dumps({"pairs": pairs}))
+            with self.assertRaisesRegex(S.ScoreError, "not a twin map", msg=why):
+                S.load_twins(self.twins)
+        with self.assertRaisesRegex(S.ScoreError, "cannot read"):
+            run(twins_path=self.tmp / "no_such_file.json")
+
+    def test_the_committed_map(self):
+        stands_for = S.load_twins()
+        self.assertEqual(len(stands_for), 50)                               # 25 pairs
+        self.assertEqual({p.split("|")[0] for p in stands_for}, set(S.SAME_FILING))
+        self.assertTrue(all(p.split("|", 1)[1] == stands_for[p].split("|", 1)[1] for p in stands_for))   # same page and chunk
+
+
+class LabelStatus(Fixture):
+    def test_groups(self):
+        status = lambda *files: S.label_status([f"{f}|page_1|chunk_1" for f in files])
+        self.assertEqual(status("COP_10k_2023.pdf", "XOM_10k_2024.pdf", "DIS_10k_2022.pdf"), "correct")
+        for ticker in S.SHIFTED_2022:
+            self.assertEqual(status(f"{ticker}_10k_2022.pdf", f"{ticker}_10k_2023.pdf"), "seven_2022")
+        self.assertEqual((status("DIS_10k_2023.pdf"), status("DIS_10k_2024.pdf", "DIS_10k_2022.pdf")), ("disney_2023_2024",) * 2)
+        self.assertEqual(status("DIS_10k_2024.pdf", "GM_10k_2022.pdf"), "both")
+
+    def test_breakdown_has_intervals_like_the_others(self):
+        by = run()[0]["arms"]["alpha"]["by"]["label_status"]
+        self.assertEqual({g: s["n"] for g, s in by.items()}, {"correct": 3, "disney_2023_2024": 1, "seven_2022": 1})
+        self.assertMean(by["correct"], "recall", 1 / 3)                      # A complete, C and E nothing
+        self.assertMean(by["seven_2022"], "miss_wrong_fiscal_year", 2 / 3)   # B: two of three gold in other filings of the company
+        self.assertEqual(by["correct"]["metrics"]["chain"]["ci95"], S.wilson(1, 3))
+        self.assertIn("cost", by["seven_2022"])
+
+    def test_the_frozen_slice(self):
+        counts = {}
+        for split in S.SPLITS:
+            ids, gold, _ = S.load_population(split)
+            counts[split] = dict(sorted(Counter(S.label_status(gold[q]) for q in ids).items()))
+        self.assertEqual(counts, {"dev": {"correct": 50, "disney_2023_2024": 4, "seven_2022": 36},
+                                  "retrieval": {"correct": 941, "disney_2023_2024": 133, "seven_2022": 874},
+                                  "test": {"correct": 186, "disney_2023_2024": 14, "seven_2022": 160}})
+
+
+class Wording(Fixture):
+    def test_report_says_another_filing_not_wrong_fiscal_year(self):
+        text = S.render(run()[0])
+        self.assertIn("right company, another filing 0.0%", text)            # alpha's outcome line
+        self.assertIn("right company, another filing 13.3%", text)           # alpha's missed-passage line
+        self.assertNotIn("wrong fiscal year", text)
+        self.assertIn("twin-aware, beside the strict figures above", text)
+        self.assertIn("label_status=seven_2022", text)
+        self.assertIn("are strict: scored against the frozen gold passage ids. They are the headline.", text)
+
+    def test_keys_keep_their_names(self):
+        metrics = run()[0]["arms"]["alpha"]["overall"]["metrics"]
+        self.assertIn("outcome_wrong_fiscal_year", metrics)
+        self.assertIn("miss_wrong_fiscal_year", metrics)
+
+
+class PairedBootstrap(Fixture):
+    """Between two arms, each paired figure also gets a percentile interval from resampling the questions.
+    The seed is fixed, so the interval is the same on every run."""
+
+    def test_every_paired_figure_has_one_and_it_is_the_same_on_every_run(self):
+        first, second = run()[0], run()[0]
+        self.assertEqual(first["bootstrap"], {"method": "paired percentile bootstrap over questions", "reps": 2000, "seed": 20261213})
+        overall = first["paired"][0]["overall"]
+        for name, m in {**overall["metrics"], **{f: overall["cost"][f] for f in S.COST_FIELDS}}.items():
+            low, high = m["bootstrap_ci95"]
+            self.assertLessEqual(low, high, name)
+        self.assertEqual(json.dumps(first["paired"]), json.dumps(second["paired"]))
+        recall = overall["metrics"]["recall"]
+        self.assertTrue(recall["bootstrap_ci95"][0] <= recall["mean_diff"] <= recall["bootstrap_ci95"][1])
+        self.assertIn("bootstrap_ci95", first["paired"][0]["by"]["topology"]["cross_company"]["metrics"]["recall"])
+
+    def test_another_seed_gives_other_resamples_and_no_reps_leaves_it_out(self):
+        default, other = run()[0]["paired"][0]["overall"]["metrics"], run(seed=7)[0]["paired"][0]["overall"]["metrics"]
+        self.assertNotEqual([m["bootstrap_ci95"] for m in default.values()], [m["bootstrap_ci95"] for m in other.values()])
+        self.assertEqual([m["mean_diff"] for m in default.values()], [m["mean_diff"] for m in other.values()])
+        off = run(bootstrap_reps=0)[0]
+        self.assertEqual(off["bootstrap"]["reps"], 0)
+        self.assertNotIn("bootstrap_ci95", off["paired"][0]["overall"]["metrics"]["recall"])
+        self.assertIn("Paired bootstrap: off.", S.render(off))
+
+    def test_interval_properties(self):
+        self.assertEqual(S.bootstrap_ci([0.0] * 30, 500, "s"), [0, 0])                    # identical arms: no spread
+        self.assertEqual(S.bootstrap_ci([0.25] * 30, 500, "s"), [0.25, 0.25])
+        self.assertIsNone(S.bootstrap_ci([1.0], 500, "s"))                                # one question: no interval
+        self.assertIsNone(S.bootstrap_ci([1.0, 0.0], 0, "s"))
+        self.assertEqual(S.bootstrap_ci([1.0, 0.0, 1.0, 1.0], 300, "s"), S.bootstrap_ci([1.0, 0.0, 1.0, 1.0], 300, "s"))
+        low, high = S.bootstrap_ci([1.0] * 30 + [0.0] * 10, 2000, "s")                     # mean 0.75, standard error about 0.068
+        self.assertTrue(0.58 < low < 0.66 and 0.84 < high < 0.92, (low, high))
+        low, high = S.bootstrap_ci([-1.0] * 5 + [0.0] * 30 + [1.0] * 5, 2000, "s")         # centred on zero
+        self.assertTrue(low < 0 < high and abs(low + high) < 0.06, (low, high))
+
+    def test_both_ways_of_drawing_a_resample_agree(self):
+        """Counts per value (few distinct differences) and question by question (many) are one distribution."""
+        d = [-1.0] * 40 + [0.0] * 120 + [0.5] * 30 + [1.0] * 60
+        by_counts = S.bootstrap_ci(d, 4000, "s")
+        original = S.DISCRETE_MAX
+        S.DISCRETE_MAX = 0
+        try:
+            one_by_one = S.bootstrap_ci(d, 4000, "s")
+        finally:
+            S.DISCRETE_MAX = original
+        self.assertNotEqual(by_counts, one_by_one)                                         # different draws ...
+        for a, b in zip(by_counts, one_by_one):
+            self.assertAlmostEqual(a, b, delta=0.012)                                      # ... of the same interval
+        many = [i / 200 for i in range(200)]                                               # 200 distinct values: drawn one by one
+        low, high = S.bootstrap_ci(many, 1000, "s")
+        self.assertTrue(0.44 < low < 0.48 and 0.52 < high < 0.56, (low, high))
+
+    def test_paired_agrees_with_the_t_interval_on_a_large_sample(self):
+        a = [1.0] * 120 + [0.0] * 80
+        b = [1.0] * 90 + [0.0] * 110
+        m = S.paired(a, b, 2000, "s")
+        self.assertAlmostEqual(m["mean_diff"], 0.15)
+        for boot, t in zip(m["bootstrap_ci95"], m["ci95"]):
+            self.assertAlmostEqual(boot, t, delta=0.02)
+        self.assertEqual(S.paired(a, b)["mean_diff"], m["mean_diff"])                      # without reps nothing else changes
+        self.assertNotIn("bootstrap_ci95", S.paired(a, b))
+
+    def test_the_report_shows_it(self):
+        text = S.render(run()[0])
+        self.assertIn("paired bootstrap 95%", text)
+        self.assertIn("Paired bootstrap: 2,000 resamples of the questions, seed 20261213", text)
+
+
+class Failures(Fixture):
+    """Failures by cause and by question type. What needs a judge's reading of the answer is marked, not guessed."""
+
+    CAUSES = ["wrong_company", "wrong_year", "missing_evidence", "incomplete_chain"]
+
+    def test_retrieval_failures_by_cause_and_question_type(self):
+        f = run()[0]["arms"]["alpha"]["failures"]["retrieval"]      # A complete, B incomplete, C empty, D other company, E rank 11
+        self.assertEqual((f["questions"], f["failed"]), (5, 4))
+        self.assertEqual(f["by_cause"], {"wrong_company": 1, "wrong_year": 0, "missing_evidence": 2, "incomplete_chain": 1})
+        self.assertEqual(list(f["by_cause"]), self.CAUSES)
+        self.assertEqual(f["by_question_type"], {
+            "qualitative": {"questions": 2, "failed": 1, "by_cause": {"wrong_company": 0, "wrong_year": 0, "missing_evidence": 1, "incomplete_chain": 0}},
+            "quantitative": {"questions": 3, "failed": 3, "by_cause": {"wrong_company": 1, "wrong_year": 0, "missing_evidence": 1, "incomplete_chain": 1}}})
+        beta = run()[0]["arms"]["beta"]["failures"]["retrieval"]   # C right company another filing; D incomplete; E no record
+        self.assertEqual((beta["failed"], beta["by_cause"]), (3, {"wrong_company": 0, "wrong_year": 1, "missing_evidence": 1, "incomplete_chain": 1}))
+
+    def test_counts_agree_with_the_outcome_shares(self):
+        result, _ = run()
+        for arm in ("alpha", "beta"):
+            metrics, f = result["arms"][arm]["overall"]["metrics"], result["arms"][arm]["failures"]["retrieval"]
+            self.assertAlmostEqual(f["by_cause"]["wrong_year"] / 5, metrics["outcome_wrong_fiscal_year"]["mean"])
+            self.assertAlmostEqual(f["by_cause"]["incomplete_chain"] / 5, metrics["outcome_incomplete_chain"]["mean"])
+            self.assertAlmostEqual(f["failed"] / 5, 1 - metrics["chain"]["mean"])
+
+    def test_what_needs_the_judge_is_marked_and_not_counted(self):
+        f = run()[0]["arms"]["alpha"]["failures"]
+        self.assertEqual(set(f["judge_dependent"]), {"incompatible_definition", "calculation_error", "status"})
+        self.assertIsNone(f["judge_dependent"]["incompatible_definition"])
+        self.assertIsNone(f["judge_dependent"]["calculation_error"])
+        self.assertTrue(f["judge_dependent"]["status"].startswith("judge-dependent"))
+        self.assertTrue(f["answers"]["status"].startswith("not judged"))
+        text = S.render(run()[0])
+        self.assertIn("failures, answers: not judged", text)
+        self.assertIn("judge-dependent, not counted: incompatible definition, calculation error", text)
+        self.assertIn("failures, retrieval (the whole chain is not in the first 10): 4 of 5 (wrong company 1, wrong year (right company, another filing) 0", text)
+
+    def test_answer_failures_use_the_labels_when_there_are_some(self):
+        """Labels: A Correct, B Partial, C Incorrect, D Correct, E Incorrect. A's chain is complete; D's is not."""
+        records = {r["question_id"]: r for r in map(json.loads, (RESULTS / "alpha" / "answers.jsonl").read_text().splitlines())}
+        verdicts = {A: ("Correct", 10), B: ("Partial", 5), C: ("Incorrect", 0), D: ("Correct", 10), E: ("Incorrect", 0)}
+        judge = {"model": "made-up", "prompt_sha256": "0" * 64, "split": "retrieval", "seed": 1, "source_sha256": "1" * 64}
+        labels = self.tmp / "labels" / "alpha"
+        labels.mkdir(parents=True)
+        (labels / "retrieval.json").write_text(json.dumps({"judge": judge, "arm": "alpha", "answers_sha256": S.answers_hash(records),
+                                                           "labels": {q: {"label": l, "score": s} for q, (l, s) in verdicts.items()}}))
+        result, _ = run(arms=["alpha"], labels_dir=self.tmp / "labels")
+        f = result["arms"]["alpha"]["failures"]
+        self.assertEqual((f["answers"]["questions"], f["answers"]["failed"]), (5, 3))
+        self.assertEqual(f["answers"]["by_cause"], {"wrong_company": 0, "wrong_year": 0, "missing_evidence": 2, "incomplete_chain": 1,
+                                                    "evidence_complete": 0})
+        self.assertEqual(f["answers"]["by_question_type"]["qualitative"]["failed"], 1)
+        self.assertEqual(f["retrieval"]["failed"], 4)               # unchanged by the labels
+        self.assertIsNone(f["judge_dependent"]["calculation_error"])   # still not counted: the labels name no cause
+        verdicts[A] = ("Incorrect", 0)                              # a wrong answer with the whole chain in hand
+        (labels / "retrieval.json").write_text(json.dumps({"judge": judge, "arm": "alpha", "answers_sha256": S.answers_hash(records),
+                                                           "labels": {q: {"label": l, "score": s} for q, (l, s) in verdicts.items()}}))
+        f = run(arms=["alpha"], labels_dir=self.tmp / "labels")[0]["arms"]["alpha"]["failures"]["answers"]
+        self.assertEqual((f["failed"], f["by_cause"]["evidence_complete"]), (4, 1))
+        self.assertIn("failures, answers (not judged Correct): 4 of 5", S.render(run(arms=["alpha"], labels_dir=self.tmp / "labels")[0]))
 
 
 class Statistics(unittest.TestCase):

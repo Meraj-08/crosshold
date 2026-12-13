@@ -1,0 +1,1718 @@
+{
+ "about": "Questions whose named year disagrees with the fiscal period of their evidence. Derived from the gold passages by label_audit.py. Evaluator only: for showing answer accuracy with and without these questions. Nothing that retrieves or answers may read it.",
+ "tags": {
+  "asks_2022_evidence_fiscal_2021": "The question names 2022 and not 2021, and a gold passage is in a 2022-named file of COP, CVX, DUK, GM, NEE, SO or XOM, whose content is fiscal 2021.",
+  "asks_2023_evidence_disney_fiscal_2024": "The question names 2023 and not 2024, and a gold passage is in DIS_10k_2023.pdf, whose content is Disney's fiscal 2024 10-K."
+ },
+ "questions_sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a",
+ "gold_sha256": "3f30868942a40dacb12e5e7412725f0b677c729d608f8eed42d0430b240389da",
+ "questions": {
+  "qualitative_2hop_cross_company-00143": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_company-00943": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_company-01011": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00001": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00003": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00004": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00041": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00042": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00048": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00056": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00065": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00070": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00077": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00082": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00085": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00089": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00093": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00096": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00103": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00107": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00114": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00148": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00160": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00174": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00176": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00180": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00182": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00186": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00191": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00203": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00207": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00218": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00224": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00234": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00240": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00247": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00251": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00374": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "qualitative_2hop_cross_year-00384": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00388": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00394": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00398": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00611": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00612": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00620": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00623": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00632": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00643": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00646": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00655": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00658": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00660": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00663": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00700": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00706": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00712": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00714": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00724": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00730": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00735": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00741": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00754": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00762": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00770": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00774": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00776": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00787": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00793": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_cross_year-00887": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "qualitative_2hop_cross_year-00892": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "qualitative_2hop_cross_year-00903": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_intra_doc-00000": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_intra_doc-00307": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_2hop_intra_doc-00735": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_company_type1-00155": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_company_type2-00289": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_company_type2-00312": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_company_type2-00349": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_company_type2-00508": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00000": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00021": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00025": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00026": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "qualitative_3hop_cross_year_type1-00031": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00034": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00035": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00042": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00043": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00055": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00058": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00082": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00084": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00087": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00102": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00106": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00114": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00119": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00121": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00122": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00129": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00134": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00137": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00142": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00152": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00155": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00170": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00182": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00194": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00200": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00211": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00212": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "qualitative_3hop_cross_year_type1-00222": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00223": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00226": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00231": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00236": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00251": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00265": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00274": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00275": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00281": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00284": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00290": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00297": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00304": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00308": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00314": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00316": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00320": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "qualitative_3hop_cross_year_type1-00328": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00333": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00340": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00344": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00350": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00360": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00368": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00371": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00372": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00382": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00384": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00394": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00401": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00413": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00422": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00435": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00436": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00439": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00443": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00447": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00450": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00451": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00453": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00454": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00468": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00473": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00474": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00479": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00480": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00482": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00486": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00487": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00490": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00491": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00496": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00505": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00508": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00509": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00515": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00519": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00522": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00523": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00524": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00532": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00538": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00541": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00546": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00554": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00562": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00578": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00587": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00588": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00593": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00597": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00608": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00613": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00615": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00616": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00621": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00629": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00639": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "qualitative_3hop_cross_year_type1-00647": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00655": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00664": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00678": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00688": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00690": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00692": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00705": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00713": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00717": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00727": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00733": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00744": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00745": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "qualitative_3hop_cross_year_type1-00747": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00748": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00750": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00761": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00765": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00775": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00789": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00796": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type1-00798": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00002": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00012": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00019": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00054": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00055": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00063": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00071": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00072": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00080": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00087": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00092": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00093": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00101": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00109": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00119": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00127": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00133": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00141": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00143": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00146": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00147": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00154": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00155": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00156": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00161": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00163": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00168": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00169": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00177": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00192": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00198": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00214": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00215": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00220": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00229": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00231": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00236": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00241": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00242": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00250": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00251": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00252": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00256": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00261": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00272": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00277": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00282": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00287": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00305": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_cross_year_type2-00307": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "qualitative_3hop_intra_doc_type1-00042": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_company-00250": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_company-00262": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_company-00409": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_company-00474": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_company-00492": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_company-00513": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00007": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00080": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00081": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00090": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00091": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00099": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00106": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00107": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00113": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00117": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00144": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00151": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00174": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00177": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00195": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00205": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00213": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00227": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00245": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00256": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00270": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00292": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00306": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00316": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00319": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00333": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00340": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00342": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00353": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00356": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00360": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00365": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00370": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00395": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00402": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00423": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00426": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00436": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00490": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00497": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00527": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_2hop_cross_year-00531": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_2hop_cross_year-00594": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00601": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00623": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00641": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00700": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00788": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00799": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00807": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00811": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00819": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00828": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_cross_year-00831": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_2hop_cross_year-00841": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_2hop_cross_year-00847": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_intra_doc-00498": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_intra_doc-00544": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_2hop_intra_doc-00556": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type1-00022": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type1-00127": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type1-00131": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type2-00159": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type2-00209": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type2-00216": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type2-00256": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type2-00383": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type2-00468": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_company_type2-00594": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00002": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00007": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_cross_year_type1-00008": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00013": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_cross_year_type1-00034": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00040": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00053": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00055": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00067": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00072": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00075": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00078": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00080": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00083": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00094": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00098": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00106": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00109": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00111": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00113": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00115": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00122": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00127": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_cross_year_type1-00140": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00142": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00149": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00156": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00166": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00168": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00177": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00179": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00182": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00185": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00188": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00194": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00198": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00199": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00201": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00210": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00227": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00228": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00229": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00230": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00233": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00234": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00236": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00240": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_cross_year_type1-00247": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00253": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_cross_year_type1-00254": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00265": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00281": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00284": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_cross_year_type1-00288": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00289": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00296": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00300": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00303": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00307": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00308": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00311": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00315": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00318": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00325": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00327": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00329": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00335": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00339": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00345": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00352": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00354": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00360": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00365": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00372": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00377": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00379": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00403": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00404": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00407": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00415": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00423": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00436": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00442": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00443": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00445": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00446": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00448": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00456": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00464": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00473": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00476": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00480": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00482": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00484": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00486": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00487": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00488": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00489": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_cross_year_type1-00490": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00493": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00498": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00499": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00503": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00506": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00509": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00522": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00524": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00532": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00554": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00556": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00558": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00564": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00565": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00574": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00576": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00579": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00580": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00581": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_cross_year_type1-00583": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00597": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00598": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00599": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00602": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00622": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00624": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00628": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00639": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00644": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00646": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00648": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00661": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00670": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00673": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00678": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00680": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00686": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00700": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00702": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00705": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00708": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00713": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00720": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00721": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00723": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00729": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00736": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00737": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00740": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00742": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00745": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00750": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00754": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00759": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00765": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00778": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00779": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00783": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00787": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00791": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type1-00793": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00041": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00045": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00053": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00056": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00061": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00062": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00065": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00067": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00094": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00142": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00174": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00177": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00182": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00184": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00192": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00199": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00208": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00223": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00226": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00233": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00239": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00242": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00251": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00253": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00260": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00276": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00279": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00284": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00286": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00288": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00291": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00296": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00298": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00305": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00309": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00315": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00317": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00323": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00325": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00338": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00340": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00350": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00359": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00363": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00378": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00382": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00390": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00395": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00396": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00402": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00407": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00409": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00414": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00419": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00424": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00426": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00433": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00459": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00468": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00472": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00474": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00481": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00574": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00590": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00596": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00794": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_cross_year_type2-00799": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_intra_doc_type1-00481": [
+   "asks_2023_evidence_disney_fiscal_2024"
+  ],
+  "quantitative_3hop_intra_doc_type2-00053": [
+   "asks_2022_evidence_fiscal_2021"
+  ],
+  "quantitative_3hop_intra_doc_type2-00098": [
+   "asks_2022_evidence_fiscal_2021"
+  ]
+ }
+}

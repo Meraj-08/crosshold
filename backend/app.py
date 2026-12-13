@@ -2,11 +2,12 @@
 
 Routes and example responses are in backend/README.md.
 - /companies, /evidence, /benchmarks and /compare serve files on disk through backend/store.py.
-- /ask, /graph and /history go through the Engine in backend/engine.py. Until a real engine is passed
-  to create_app(), they return placeholder data marked "placeholder": true.
+- /ask, /graph and /history go through the Engine in backend/engine.py. By default that is the
+  placeholder, whose data is marked "placeholder": true. CROSSHOLD_ENGINE=generation selects
+  backend/generation_engine.py instead.
 Every route takes the dataset explicitly. Nothing here reads the gold passages or reference answers.
 """
-import datetime, os
+import datetime, inspect, os
 from pathlib import Path
 from typing import Optional
 
@@ -17,12 +18,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException
 
+from engine.generation.context import DEFAULT_CONTEXT_BUDGET
+
 from .engine import PLACEHOLDER_NOTICE, PlaceholderEngine
 from .store import ARM_NAME, DATASETS, ApiError, Store, filing_reference
 
 ROOT = Path(__file__).resolve().parent.parent
 ARMS = ("vector", "vector_filtered", "selfgraph_stock", "hybrid", "hybrid_no_walk")  # contracts/README.md section 5
-TOP_K, TOKEN_BUDGET = 10, 4000  # request defaults only; the benchmark's own settings belong to the runner
+TOP_K, TOKEN_BUDGET = 10, DEFAULT_CONTEXT_BUDGET
 
 
 class AskRequest(BaseModel):
@@ -36,8 +39,11 @@ class AskRequest(BaseModel):
 
 def create_app(root=None, engine=None):
     """root: the directory holding datasets/, data/ and results/ (default: the repository, or $CROSSHOLD_ROOT).
-    engine: an Engine from backend/engine.py (default: the placeholder)."""
+    engine: an Engine from backend/engine.py (default: what $CROSSHOLD_ENGINE selects, else the placeholder)."""
     store = Store(root or os.environ.get("CROSSHOLD_ROOT") or ROOT)
+    if engine is None and (os.environ.get("CROSSHOLD_ENGINE") or "placeholder") != "placeholder":
+        from .generation_engine import from_environment  # imported only when asked for: it loads the model client
+        engine = from_environment(store)
     engine = engine or PlaceholderEngine(store)
     app = FastAPI(title="Crosshold API", version="0.1.0")
     app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
@@ -75,7 +81,7 @@ def create_app(root=None, engine=None):
             datasets[dataset] = {"corpus_passages": None if corpus is None else len(corpus),
                                  "questions": None if questions is None else len(questions),
                                  "benchmarks": len(store.benchmarks(dataset)), "arms_with_answers": store.arms(dataset)}
-        return {"status": "ok", "engine": {"name": engine.name, "placeholder": engine.placeholder}, "datasets": datasets}
+        return {"status": "ok", "engine": engine.describe(), "datasets": datasets}
 
     @app.get("/companies")
     def companies(dataset: str = Query(...)):
@@ -88,6 +94,17 @@ def create_app(root=None, engine=None):
         passage = store.passage(dataset, passage_id)
         return reply(dataset, passage=passage, filing_reference=filing_reference(passage))
 
+    def has_standin(arms):
+        return any(name == "standin" or name.startswith("standin_") for name in arms)
+
+    def offline_result(result):
+        return has_standin(result["arms"]) or result.get("judge", {}).get("model") == "offline"
+
+    def saved_reply(dataset, offline, **payload):
+        if offline:
+            return reply(dataset, True, notice="Includes offline stand-in output for pipeline testing.", **payload)
+        return reply(dataset, **payload)
+
     @app.get("/benchmarks")
     def benchmarks(dataset: str = Query(...), name: Optional[str] = Query(None)):
         store.check_dataset(dataset)
@@ -95,10 +112,10 @@ def create_app(root=None, engine=None):
         if name is not None:
             if name not in saved:
                 raise ApiError(404, "unknown_benchmark", f"no saved result {name!r} for {dataset}")
-            return reply(dataset, name=name, result=saved[name])
-        keys = ("split", "population", "questions", "k", "retrieval_only")
-        return reply(dataset, benchmarks=[
-            {"name": stem, **{k: result.get(k) for k in keys},
+            return saved_reply(dataset, offline_result(saved[name]), name=name, result=saved[name])
+        keys = ("split", "population", "questions", "k", "retrieval_only", "judge")
+        return saved_reply(dataset, any(map(offline_result, saved.values())), benchmarks=[
+            {"name": stem, **{k: result[k] for k in keys if k in result},
              "arms": {arm: {k: summary.get(k) for k in ("records", "missing", "complete", "overall", "build") if k in summary}
                       for arm, summary in result["arms"].items()}}
             for stem, result in saved.items()])
@@ -117,24 +134,28 @@ def create_app(root=None, engine=None):
                            + (f" from {', '.join(arms)}" if arms else ""))
         questions = store.questions(dataset)  # proposed shared file; the key is left out until it exists
         text = {} if questions is None else {"question": questions.get(question_id)}
-        return reply(dataset, question_id=question_id, **text, answers=[r for r in records.values() if r],
-                     missing_arms=[name for name, r in records.items() if not r])
+        answered = [name for name, row in records.items() if row]
+        return saved_reply(dataset, has_standin(answered), question_id=question_id, **text,
+                           answers=[records[name] for name in answered],
+                           missing_arms=[name for name, r in records.items() if not r])
 
     # ---- served by the engine ----
 
     @app.post("/ask")
-    def ask(body: AskRequest):
+    async def ask(body: AskRequest):
         store.check_dataset(body.dataset)
         if body.arm not in ARMS:
             raise ApiError(422, "invalid_request", f"arm: {body.arm!r} is not one of {', '.join(ARMS)}")
         answer = engine.ask(body.dataset, body.question, body.arm, body.top_k, body.token_budget, body.question_id)
-        return reply(body.dataset, engine.placeholder, request=body.model_dump(), answer=answer)
+        if inspect.isawaitable(answer):
+            answer = await answer
+        return reply(body.dataset, engine.is_placeholder("ask"), request=body.model_dump(), answer=answer)
 
     @app.get("/graph")
     def graph(dataset: str = Query(...), question: str = Query(..., min_length=1),
               top_k: int = Query(TOP_K, ge=1, le=50), token_budget: int = Query(TOKEN_BUDGET, ge=1)):
         store.check_dataset(dataset)
-        return reply(dataset, engine.placeholder, question=question,
+        return reply(dataset, engine.is_placeholder("graph"), question=question,
                      retrieval=engine.graph(dataset, question, top_k, token_budget))
 
     @app.get("/history")
@@ -148,7 +169,7 @@ def create_app(root=None, engine=None):
                 as_of = datetime.date.fromisoformat(as_of).isoformat()
             except ValueError:
                 raise ApiError(422, "invalid_request", f"as_of: {as_of!r} is not a date in the form YYYY-MM-DD")
-        return reply(dataset, engine.placeholder, company=company, topic=topic, as_of=as_of,
+        return reply(dataset, engine.is_placeholder("history"), company=company, topic=topic, as_of=as_of,
                      periods=engine.history(dataset, company, topic, as_of))
 
     return app

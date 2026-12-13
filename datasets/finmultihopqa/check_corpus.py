@@ -55,7 +55,9 @@ for p in [corpus_path] + ([src] if src else []):
 
 manifest, companies, gold = load("manifest.json"), load("companies.json"), load("gold_passages.json")
 dev, test, retrieval = load("dev_ids.json"), load("test_ids.json"), load("retrieval_ids.json")
-passages = [json.loads(line) for line in corpus_path.read_text().splitlines()]
+# Lines are split on "\n" only: str.splitlines() would also break on U+2028, U+2029, U+0085 and form feed
+# inside a text, which the freeze writes unescaped.
+passages = [json.loads(line) for line in corpus_path.read_text().split("\n") if line]
 ids = [p.get("passage_id") for p in passages]
 by_id = {p.get("passage_id"): p for p in passages}
 
@@ -116,7 +118,7 @@ check("every question has gold passages", [q for q, v in gold.items() if not v])
 check("every gold id resolves to a corpus passage", sorted(gold_ids - set(ids)))
 check("every corpus passage is gold evidence for some question", sorted(set(ids) - gold_ids))
 
-questions = [json.loads(line) for line in questions_path.read_text().splitlines()] if questions_path.exists() else None
+questions = [json.loads(line) for line in questions_path.read_text().split("\n") if line] if questions_path.exists() else None
 if questions is None:
     print("Question text checks skipped: run `make questions` to export data/finmultihopqa/questions.jsonl.")
 else:

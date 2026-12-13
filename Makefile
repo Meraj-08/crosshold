@@ -4,7 +4,8 @@ DATASET ?= finmultihopqa
 PY ?= uv run python
 PORT ?= 8000
 
-.PHONY: freeze check questions score test serve test-backend ingest eval eval-fresh
+.PHONY: freeze check questions answers score audit test test-generation serve test-backend ingest eval eval-fresh
+.PHONY: pilot pilot-dryrun test-extraction graph-standin retrieve-offline test-retrieval
 
 freeze:        ## rebuild the frozen slice and corpus for DATASET
 	$(PY) datasets/$(DATASET)/freeze_slice.py data/$(DATASET)/test.parquet
@@ -15,13 +16,29 @@ check:         ## check the rebuilt corpus against the passage contract and the 
 questions:     ## export question ids and text of the frozen slice to data/DATASET/questions.jsonl
 	$(PY) datasets/$(DATASET)/export_questions.py data/$(DATASET)/test.parquet
 
+.PHONY: judge
+judge:         ## offline by default, one split and one or more arms
+	$(if $(SPLIT),,$(error SPLIT is required: dev, retrieval or test))
+	$(PY) evaluation/$(DATASET)/judge.py --split $(SPLIT) $(ARMS) $(JUDGE_ARGS)
+
+answers:       ## answer one split with one arm, offline by default: make answers SPLIT=dev ARM=standin
+	$(if $(SPLIT),,$(error SPLIT is required: dev, retrieval or test))
+	$(if $(ARM),,$(error ARM is required, for example ARM=standin))
+	$(PY) -m engine.generation.run --dataset $(DATASET) --split $(SPLIT) --arm $(ARM) $(RUN_ARGS)
+
 score:         ## score saved answers on one population: make score SPLIT=dev ARMS="vector hybrid"
 	$(if $(SPLIT),,$(error SPLIT is required: dev, retrieval or test))
 	$(PY) evaluation/$(DATASET)/score.py --split $(SPLIT) $(ARMS) $(SCORE_ARGS)
 
+audit:         ## evaluator only: count year-label and duplicate-filing effects; check twins.json and question_tags.json
+	$(PY) evaluation/$(DATASET)/label_audit.py
+
 test:          ## unit tests for DATASET on synthetic data: the scorer, then the question export
 	$(PY) -m unittest discover -s evaluation/$(DATASET)
 	$(PY) -m unittest discover -s datasets/$(DATASET)
+
+test-generation: ## tests of answer generation, with no network
+	$(PY) -m unittest discover -s engine/generation -t .
 
 serve:         ## run the backend API on http://127.0.0.1:$(PORT) (reloads on change)
 	$(PY) -m uvicorn backend.app:app --reload --port $(PORT)
@@ -29,11 +46,65 @@ serve:         ## run the backend API on http://127.0.0.1:$(PORT) (reloads on ch
 test-backend:  ## tests of the backend API
 	$(PY) -m unittest discover -s backend -t .
 
-ingest:        ## build the vector index and the graph for DATASET (not written yet)
-	@echo "ingest for $(DATASET): not implemented yet" && exit 1
+.PHONY: setup
+setup:
+	uv sync
+	infrastructure/hydradb.sh up finmultihopqa
+	infrastructure/hydradb.sh up finrate
 
-eval:          ## rerun reported numbers from cached model calls (not written yet)
-	@echo "eval for $(DATASET): not implemented yet" && exit 1
+# Ingest and evaluation. Offline unless REAL_API=1 is given together with MAX_USD, a hard cap in dollars.
+REAL := $(if $(filter 1,$(REAL_API)),--real-api,) $(if $(MAX_USD),--max-usd $(MAX_USD),)
 
-eval-fresh:    ## rerun reported numbers with no cache (not written yet)
-	@echo "eval-fresh for $(DATASET): not implemented yet" && exit 1
+ingest:        ## build the graph (and the vector index when it exists) for DATASET, with a manifest. Stand-in model unless REAL_API=1 MAX_USD=N
+	$(PY) -m engine.ingest --dataset $(DATASET) $(REAL) $(INGEST_ARGS)
+
+eval:          ## recompute scores from saved responses only, no API call: make eval [SPLIT=test] [ARMS="a b"] [JUDGE_MODEL=...]
+	$(PY) -m evaluation.$(DATASET).evaluate $(if $(SPLIT),--split $(SPLIT),) $(if $(ARMS),--arms $(ARMS),) \
+		$(if $(JUDGE_MODEL),--judge-model $(JUDGE_MODEL),) $(EVAL_ARGS)
+
+eval-fresh:    ## make every response again with an empty cache. Real models need REAL_API=1 MAX_USD=N and SPEND MONEY
+	$(PY) -m evaluation.$(DATASET).evaluate --fresh $(REAL) $(if $(SPLIT),--split $(SPLIT),) $(if $(ARMS),--arms $(ARMS),) \
+		$(if $(JUDGE_MODEL),--judge-model $(JUDGE_MODEL),) $(EVAL_ARGS)
+
+.PHONY: test-engine test-offline
+test-engine:   ## tests for run manifests and ingest (offline)
+	$(PY) -m unittest discover -s engine/tests -t .
+
+test-offline:  ## every offline test suite, then the offline chain
+	$(MAKE) test test-generation test-backend test-engine test-extraction test-retrieval test-offline-chain
+
+# Extraction pilot (engine/extraction/pilot.py). IDS is a file of passage ids; MAX_USD is a hard cap.
+MODEL ?= claude-sonnet-5-5
+MAX_USD ?=
+IDS ?=
+
+pilot-dryrun:  ## extraction pilot with the offline stand-in model and an in-memory graph; no network
+	@test -n "$(IDS)" -a -n "$(MAX_USD)" || { echo "usage: make pilot-dryrun IDS=<ids file> MAX_USD=<cap>"; exit 2; }
+	uv run python -m engine.extraction.pilot --dataset $(DATASET) --ids "$(IDS)" \
+		--max-usd $(MAX_USD) --model $(MODEL) --stand-in --store memory
+
+pilot:         ## REAL extraction pilot: calls the model API (needs REAL_API=1) and writes to HydraDB
+	@test -n "$(IDS)" -a -n "$(MAX_USD)" || { echo "usage: make pilot IDS=<ids file> MAX_USD=<cap> REAL_API=1"; exit 2; }
+	uv run python -m engine.extraction.pilot --dataset $(DATASET) --ids "$(IDS)" \
+		--max-usd $(MAX_USD) --model $(MODEL) --store hydradb $(if $(filter 1,$(REAL_API)),--real-api,)
+
+test-extraction: ## tests for engine/extraction and engine/ontology (offline)
+	uv run --with pytest python -m pytest engine/extraction engine/ontology -q
+
+# Graph retrieval (engine/graph, engine/hybrid). Offline: stand-in graph and lexical stand-in vector.
+STANDIN_GRAPH ?= .cache/graph/$(DATASET)-standin.kuzu
+
+graph-standin: ## build a stand-in graph of the whole corpus (stand-in model, no network) in STANDIN_GRAPH
+	@test ! -e "$(STANDIN_GRAPH)" || { echo "Graph exists. Choose a new STANDIN_GRAPH path."; exit 2; }
+	uv run python -m engine.extraction.pilot --dataset $(DATASET) --ids all --max-usd 1000 \
+		--model $(MODEL) --stand-in --store kuzu:$(STANDIN_GRAPH) --out .cache/graph/$(DATASET)-standin-report
+
+retrieve-offline: ## all three arms on the 90 tuning questions over STANDIN_GRAPH (pipeline check, not results)
+	uv run python -m engine.hybrid.offline --dataset $(DATASET) --store kuzu:$(STANDIN_GRAPH)
+
+test-retrieval: ## tests for engine/graph and engine/hybrid (offline)
+	uv run --with pytest python -m pytest engine/graph engine/hybrid -q
+
+.PHONY: test-offline-chain
+test-offline-chain:  ## dev-only, temporary Kuzu graph. FULL=1 uses the full local corpus.
+	env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u OPENAI_API_KEY UV_OFFLINE=1 $(PY) -m evaluation.finmultihopqa.offline_chain $(if $(filter 1,$(FULL)),--full,)

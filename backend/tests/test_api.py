@@ -171,6 +171,12 @@ class Evidence(Api):
 
 
 class Benchmarks(Api):
+    def test_offline_judge_flags_saved_scores(self):
+        write(self.root / "results" / FM / "offline.json", {**SCORES, "judge": {"model": "offline"}})
+        self.assertTrue(self.get("/benchmarks", dataset=FM)["placeholder"])
+        self.assertTrue(self.get("/benchmarks", dataset=FM, name="offline")["placeholder"])
+        self.assertFalse(self.get("/benchmarks", dataset=FM, name="scores_dev")["placeholder"])
+
     def test_list(self):
         body = self.get("/benchmarks", dataset=FM)
         self.assertEqual((body["dataset"], body["placeholder"]), (FM, False))
@@ -270,7 +276,7 @@ class Ask(Api):
         self.assertEqual(record["passage_ids"], [p["passage_id"] for p in CORPUS[FM][:3]])
         self.assertTrue(set(record["citations"]) <= set(record["passage_ids"]))
         self.assertEqual(body["request"], {"dataset": FM, "question": "What links DIS and GM?", "arm": "hybrid", "top_k": 3,
-                                           "token_budget": 4000, "question_id": None})
+                                           "token_budget": 6000, "question_id": None})
 
     def test_cited_passages_open_in_evidence(self):
         for passage_id in self.ask(dataset=FM, question="x")["answer"]["citations"]:
@@ -374,6 +380,85 @@ class EngineSwap(Api):
     def test_requests_are_still_checked(self):
         self.assertError(self.ask(404, dataset="nasdaq", question="why"), "unknown_dataset")
         self.assertError(self.get("/history", 404, dataset=FM, company="AAPL"), "unknown_company")
+
+
+ODD = "\u2028 line separator, \u2029 paragraph separator, \x85 next line, \x0c form feed"   # str.splitlines() breaks on all four
+
+
+class OddCharacters(Api):
+    """Files written with ensure_ascii=False keep these characters unescaped inside a string. Only the
+    newline ends a record."""
+
+    def setUp(self):
+        super().setUp()
+        self.passage = passage(FM, "GM_10k_2022.pdf|page_1|chunk_1", "GM", 2022, f"GM 2022 text with {ODD}.")
+        self.question = f"A question with {ODD}?"
+        self.answer = {**answer(FM, "vector", "q7", [self.passage["passage_id"]]), "answer": f"An answer with {ODD}."}
+        raw = lambda records: "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records)
+        write(self.root / "data" / FM / "corpus.jsonl", raw(CORPUS[FM] + [self.passage]))
+        write(self.root / "data" / FM / "questions.jsonl", raw([{"question_id": "q7", "question": self.question},
+                                                              {"question_id": "q1", "question": QUESTION}]))
+        write(self.root / "results" / FM / "vector" / "answers.jsonl", raw([self.answer, answer(FM, "vector", "q1", [])]))
+        for name in ("corpus.jsonl", "questions.jsonl"):
+            text = (self.root / "data" / FM / name).read_text()
+            self.assertIn("\u2028", text)                                  # really unescaped in the file
+            self.assertGreater(len(text.splitlines()), text.count("\n"))   # so splitlines() would cut a record in two
+
+    def test_a_passage_with_them_is_one_passage(self):
+        self.assertEqual(self.get("/evidence", dataset=FM, passage_id=self.passage["passage_id"])["passage"], self.passage)
+        self.assertEqual(self.get("/health")["datasets"][FM]["corpus_passages"], 6)
+        gm = self.get("/companies", dataset=FM)["companies"][1]
+        self.assertEqual((gm["company"], gm["passages"], gm["fiscal_years"]), ("GM", 3, [2022, 2023, 2024]))
+
+    def test_a_question_and_an_answer_with_them_are_whole(self):
+        body = self.get("/compare", dataset=FM, question_id="q7")
+        self.assertEqual((body["question"], body["answers"]), (self.question, [self.answer]))
+        self.assertEqual(self.get("/health")["datasets"][FM]["questions"], 2)
+        self.assertEqual(self.get("/compare", dataset=FM, question_id="q1")["question"], QUESTION)   # the record after it is intact
+
+    def test_the_placeholder_engine_reads_the_same_corpus(self):
+        ids = self.ask(dataset=FM, question="x", top_k=50)["answer"]["passage_ids"]
+        self.assertEqual((len(ids), self.passage["passage_id"] in ids), (6, True))
+
+
+class NullFields(Api):
+    """The contract lets unknown fields be null. Ordering must not fail on them: nulls sort last."""
+
+    def setUp(self):
+        super().setUp()
+        extra = [passage(FM, "GM-undated-a", "GM", None, "GM, year unknown."),
+                 passage(FM, "GM-2023-dated", "GM", 2023, "GM 2023, filed on a known date.", filing_date="2024-01-30"),
+                 {**passage(FM, "GM-2023-no-form", "GM", 2023, "GM 2023, form unknown."), "filing_type": None},
+                 passage(FM, "DIS-undated", "DIS", None, "Disney, year unknown.", filing_date="2021-11-24")]
+        write(self.root / "data" / FM / "corpus.jsonl", jsonl(CORPUS[FM] + extra))
+
+    def test_companies_orders_filings_with_nulls_last(self):
+        gm = self.get("/companies", dataset=FM)["companies"][1]
+        self.assertEqual(gm["fiscal_years"], [2023, 2024, None])
+        self.assertEqual([(f["fiscal_year"], f["filing_type"], f["filing_date"], f["passages"]) for f in gm["filings"]],
+                         [(2023, "10-K", "2024-01-30", 1), (2023, "10-K", None, 1), (2023, None, None, 1),
+                          (2024, "10-K", None, 1), (None, "10-K", None, 1)])
+        self.assertEqual(gm["passages"], 5)
+
+    def test_history_orders_periods_with_nulls_last(self):
+        periods = self.get("/history", dataset=FM, company="GM", as_of="2024-06-30")["periods"]
+        self.assertEqual([(p["fiscal_year"], p["filing_date"], p["filing_type"], p["public_as_of"]) for p in periods],
+                         [(2023, "2024-01-30", "10-K", True), (2023, None, "10-K", None), (2023, None, None, None),
+                          (2024, None, "10-K", None), (None, None, "10-K", None)])
+        dis = self.get("/history", dataset=FM, company="DIS")["periods"]
+        self.assertEqual([(p["fiscal_year"], p["filing_date"]) for p in dis], [(2022, None), (2023, None), (None, "2021-11-24")])
+
+    def test_a_company_missing_from_a_passage_does_not_break_the_list(self):
+        (self.root / "datasets" / FM / "frozen" / "companies.json").unlink()
+        write(self.root / "data" / FM / "corpus.jsonl", jsonl(CORPUS[FM] + [passage(FM, "nobody-1", None, None, "No company.")]))
+        self.assertEqual([c["company"] for c in self.get("/companies", dataset=FM)["companies"]], ["DIS", "GM", None])
+
+    def test_the_sort_key_never_compares_a_null_with_a_value(self):
+        from backend.store import nulls_last
+        rows = [(2023, None), (None, "b"), (2022, "a"), (None, None), (2023, "a")]
+        self.assertEqual(sorted(rows, key=nulls_last), [(2022, "a"), (2023, "a"), (2023, None), (None, "b"), (None, None)])
+        with self.assertRaises(TypeError):
+            sorted(rows)                                                   # what the plain sort did
 
 
 class GoldStaysOut(Api):
