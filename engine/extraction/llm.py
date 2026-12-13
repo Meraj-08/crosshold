@@ -130,6 +130,6 @@ def usage_summary(cache_dir: str | Path, *, cached: bool | None = False) -> dict
         total["calls"] += 1
         for k in ("input_tokens", "output_tokens", "cost_usd", "seconds"):
             total[k] += row[k]
-    total["cost_usd"] = round(total["cost_usd"], 4)
+    total["cost_usd"] = round(total["cost_usd"], 6)
     total["seconds"] = round(total["seconds"], 1)
     return total
