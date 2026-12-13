@@ -1,0 +1,41 @@
+# Extraction
+
+Builds the graph for one dataset: a deterministic spine from metadata, then concepts
+extracted from passage prose. The schema is in `engine/ontology/`.
+
+| Module | Does |
+| --- | --- |
+| `prepare.py` | Header line, splitting rule (≤ 6,000 effective characters, pieces keep `passage_id`), prose view without tables |
+| `spine.py` | Sector, Company, FiscalYear, Filing, Passage facts from metadata, no model |
+| `extractor.py` | One model call per piece with prose, typed reply, deterministic conversion to SelfGraph facts |
+| `budget.py` | Hard USD cap around the cached client |
+| `llm.py` | Cached, token-counted Anthropic client (SelfGraph's LLMClient protocol) |
+| `standin.py` | Offline stand-in model for dry runs and tests |
+| `store.py` | HydraDB for the dataset (namespace = dataset), or embedded Kuzu |
+| `pilot.py` | Runs spine + extraction on a file of passage ids and writes a report |
+
+## Commands
+
+```bash
+make test-extraction                                         # offline tests
+make pilot-dryrun IDS=<ids file> MAX_USD=2                   # stand-in model, in-memory graph, no network
+make pilot IDS=<ids file> MAX_USD=3 REAL_API=1 MODEL=claude-sonnet-5-5   # real API, HydraDB; spends money
+```
+
+The real target refuses to run without `REAL_API=1`, and stops before any call that could take
+spend past `MAX_USD`. Replies are cached in `.cache/extraction/<dataset>/<model>/` (with
+`usage.jsonl`), so rerunning the same ids is free. Reports go to
+`results/<dataset>/pilot/<model>/report.{md,json}`.
+
+The in-memory store needs the `kuzu` package, in the dev dependency group (`uv sync`).
+
+## Reading a pilot report
+
+- `completion.extraction_complete` is true only when every piece is `extracted` or `no_prose`
+  (under 200 characters of prose, so by rule no model call). `budget` (blocked by the cap),
+  `refused` and `failed` pieces make the run incomplete; `completion.passages_incomplete` lists them.
+- The runner writes both reports first, then exits 3 for an incomplete run (cap stop, refusal or
+  failure) and 0 for a complete one. A fully cached replay is complete at any cap, including 0.
+- `usage.real_spend_usd` and `usage.real_calls` are actual model spend. Stand-in runs report
+  `simulated_calls` and `simulated_cost_usd` (stand-in tokens priced as `--model`, never spent).
+- `projection_full_corpus` is an estimate; its `basis` says whether the tokens were real.

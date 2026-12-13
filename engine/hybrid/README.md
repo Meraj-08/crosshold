@@ -1,0 +1,75 @@
+# Graph retrieval arms
+
+Three arms behind the contract signature (contracts section 3):
+
+```python
+retrieve(question: str, dataset: str, top_k: int, token_budget: int) -> dict
+# {"passage_ids", "passages", "graph_paths", "retrieval_ms", "tokens"}
+```
+
+| Import | Arm |
+| --- | --- |
+| `engine.hybrid.arms:selfgraph_stock` | SelfGraph retrieval as shipped |
+| `engine.hybrid.arms:hybrid` | entry nodes + graph walk + vector, fused |
+| `engine.hybrid.arms:hybrid_no_walk` | `hybrid` with the walk switched off |
+
+Store: `CROSSHOLD_STORE` (default `hydradb`; `memory` or `kuzu:<path>` offline), namespace = dataset.
+Corpus: `data/<dataset>/corpus.jsonl`. Vector: `engine.vector.search` (below). Other bindings:
+`engine.hybrid.arms.make_retriever(arm, store=..., vector=..., corpus_file=...)`.
+
+## What each arm does
+
+**selfgraph_stock.** `graph.retrieve(question, budget_tokens=token_budget)`, everything else at
+SelfGraph 0.3.0's defaults (level `balanced`: BM25 seeds, BFS, depth 3, 20 seeds, 200 nodes, no
+rerank), on the same graph and namespace. Its passage records, in its order, are mapped from chunk
+ids to benchmark passage ids; then the shared budget rule. `graph_paths`: relations SelfGraph put
+in its context whose evidence is a returned passage, one hop each.
+
+**hybrid.**
+1. Entry nodes from the question text (`engine/graph/entry.py`): our companies by name, alias or
+   ticker; any other entity by idf-weighted name overlap; years (Y targets labels FY Y and FY Y+1);
+   intent words that point at relation types.
+2. Graph candidates (`engine/graph/walk.py`), all through SelfGraph store calls:
+   level 0, passages mentioning entry concepts and evidence of relations between entry nodes;
+   then the walk, up to 2 hops from entry nodes to nodes the question does not name, ordered by
+   relevance, bounded per node and per hop, with bridge nodes (reached from two entries) doubled.
+   Company and year named in the question are a preference (x0.5, x0.7), never a filter.
+3. Vector candidates: top 50 from `engine.vector.search`.
+4. Reciprocal rank fusion (k = 60) of the top 50 graph and top 50 vector passages.
+5. Shared budget rule.
+
+**hybrid_no_walk.** The same with `WalkParams.walk = False`: same entry nodes, same level-0 facts,
+same vector list, fusion and budget. Only steps c and d of the walk are skipped. `HYBRID_NO_WALK`
+is `HYBRID` with that one field replaced; a test checks nothing else differs and that the two
+arms give identical output when the walk finds nothing.
+
+## Shared rules (all three arms)
+
+- **Text**: header line + stored text with runs of spaces/tabs collapsed (`budget.passage_text`).
+- **Tokens**: `ceil(characters / 4)` of that text (estimate; no tokenizer offline).
+- **Budget**: best first; take a passage if fewer than `top_k` are taken and it fits in what is
+  left of `token_budget`; otherwise skip it and try the next. Passages are never cut.
+- **passage_ids**: benchmark ids; pieces (`<passage_id>#n`) map back to their passage.
+- **graph_paths**: for each returned passage, its strongest supporting path, cut to the longest
+  tail whose every hop cites a returned passage. Hops: `{from, relation, to, passage_id}`.
+- **retrieval_ms**: the per-question work (entry nodes, store calls, vector search, fusion,
+  budget). One-time setup (opening the store, loading corpus and entity catalog) is not included.
+
+## Vector interface (for Kamran, engine/vector/)
+
+```python
+engine.vector.search(query: str, dataset: str, k: int) -> list[tuple[str, float]]
+```
+
+Up to `k` `(id, score)` pairs, best first; `id` is a passage_id or a piece id `<passage_id>#n`;
+question text only, no filters; synchronous. Until it exists, the hybrid arms raise a clear error.
+`engine/hybrid/standin_vector.py` is a lexical BM25 **stand-in** for offline runs and tests; the arm
+factory refuses it unless `allow_stand_in=True`, and offline output goes to `.cache/`, not `results/`.
+
+## Commands
+
+```bash
+make test-retrieval      # offline tests
+make graph-standin       # stand-in graph of the whole corpus (no network), .cache/graph/
+make retrieve-offline    # all three arms on the 90 tuning questions over that graph
+```
