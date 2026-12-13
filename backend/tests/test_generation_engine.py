@@ -48,6 +48,15 @@ class Case(unittest.TestCase):
 
 
 class RealParts(Case):
+    def test_bound_offline_retriever_keeps_its_stand_in_name(self):
+        retrieve = CountingRetrieve(PATHS)
+        retrieve.stand_in = True
+        retrieve.arm = "standin_hybrid_no_walk"
+        retrieve.dataset = FM
+        body = self.ask(self.app(retrieve=retrieve))
+        self.assertTrue(body["placeholder"])
+        self.assertEqual(body["answer"]["arm"], retrieve.arm)
+
     def test_ask_returns_a_generated_answer_record(self):
         body = self.ask(self.app(), arm="vector", top_k=4, question_id="q1")
         self.assertEqual((body["dataset"], body["placeholder"], "notice" in body), (FM, False, False))
@@ -178,6 +187,7 @@ class RunnerOutput(Case):
         self.assertEqual(client.get("/health").json()["datasets"][FM]["arms_with_answers"], ["standin"])
         for record in written:
             body = client.get("/compare", params={"dataset": FM, "question_id": record["question_id"]}).json()
+            self.assertTrue(body["placeholder"])
             self.assertEqual((body["answers"], body["missing_arms"], body["question"]), ([record], [], QUESTIONS[record["question_id"]]))
         for passage_id in written[0]["citations"]:
             self.assertEqual(client.get("/evidence", params={"dataset": FM, "passage_id": passage_id}).json()["passage"], CORPUS[passage_id])

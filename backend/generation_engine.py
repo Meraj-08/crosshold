@@ -41,16 +41,21 @@ class GenerationEngine(Engine):
                 "placeholder_routes": ["ask", "graph", "history"] if self.placeholder else ["history"]}
 
     def graph(self, dataset, question, top_k, token_budget):
+        if getattr(self.retrieve, "dataset", dataset) != dataset:
+            raise ApiError(422, "invalid_request", "retriever is bound to another dataset")
         return self.retrieve(question, dataset, top_k, token_budget)
 
     async def ask(self, dataset, question, arm, top_k, token_budget, question_id=None):
         corpus = self.store.require_corpus(dataset)
-        retrieval = await asyncio.to_thread(self.retrieve, question, dataset, top_k, token_budget)
+        retrieval = await asyncio.to_thread(self.graph, dataset, question, top_k, token_budget)
         if dataset not in self._clients:
             self._clients[dataset] = self.client_for(dataset)
         generator = Generator(self._clients[dataset], corpus, context_budget=token_budget, budget=self.budget)
         try:
-            return await generator.answer(question, retrieval, STAND_IN_ARM if self.placeholder else arm,
+            if self.placeholder:
+                bound = getattr(self.retrieve, "arm", "")
+                arm = bound if bound.startswith(STAND_IN_ARM + "_") else STAND_IN_ARM
+            return await generator.answer(question, retrieval, arm,
                                           dataset=dataset, question_id=question_id)
         except NotCached:
             raise ApiError(503, "model_unavailable", "there is no saved reply for this question and this server may not call the model")

@@ -77,7 +77,7 @@ test-extraction: ## tests for engine/extraction and engine/ontology (offline)
 STANDIN_GRAPH ?= .cache/graph/$(DATASET)-standin.kuzu
 
 graph-standin: ## build a stand-in graph of the whole corpus (stand-in model, no network) in STANDIN_GRAPH
-	rm -rf "$(STANDIN_GRAPH)"
+	@test ! -e "$(STANDIN_GRAPH)" || { echo "Graph exists. Choose a new STANDIN_GRAPH path."; exit 2; }
 	uv run python -m engine.extraction.pilot --dataset $(DATASET) --ids all --max-usd 1000 \
 		--model $(MODEL) --stand-in --store kuzu:$(STANDIN_GRAPH) --out .cache/graph/$(DATASET)-standin-report
 

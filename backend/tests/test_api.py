@@ -171,6 +171,12 @@ class Evidence(Api):
 
 
 class Benchmarks(Api):
+    def test_offline_judge_flags_saved_scores(self):
+        write(self.root / "results" / FM / "offline.json", {**SCORES, "judge": {"model": "offline"}})
+        self.assertTrue(self.get("/benchmarks", dataset=FM)["placeholder"])
+        self.assertTrue(self.get("/benchmarks", dataset=FM, name="offline")["placeholder"])
+        self.assertFalse(self.get("/benchmarks", dataset=FM, name="scores_dev")["placeholder"])
+
     def test_list(self):
         body = self.get("/benchmarks", dataset=FM)
         self.assertEqual((body["dataset"], body["placeholder"]), (FM, False))
@@ -270,7 +276,7 @@ class Ask(Api):
         self.assertEqual(record["passage_ids"], [p["passage_id"] for p in CORPUS[FM][:3]])
         self.assertTrue(set(record["citations"]) <= set(record["passage_ids"]))
         self.assertEqual(body["request"], {"dataset": FM, "question": "What links DIS and GM?", "arm": "hybrid", "top_k": 3,
-                                           "token_budget": 4000, "question_id": None})
+                                           "token_budget": 6000, "question_id": None})
 
     def test_cited_passages_open_in_evidence(self):
         for passage_id in self.ask(dataset=FM, question="x")["answer"]["citations"]:

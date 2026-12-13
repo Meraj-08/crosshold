@@ -30,9 +30,11 @@ answer the parts you can.
 not cite a passage merely because it is on the topic."""
 
 USER_TEMPLATE = "<passages>\n{passages}\n</passages>\n\nQuestion: {question}"
-PASSAGE_TEMPLATE = "[P{rank}] {header}\n{text}"
+RANK_PREFIX = "[P{rank}] "
+PASSAGE_TEMPLATE = RANK_PREFIX + "{header}\n{text}"
 HEADER_TEMPLATE = "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]"  # contracts/README.md section 1
 NO_PASSAGES = "(no passages were retrieved)"
+DEFAULT_CONTEXT_BUDGET = 6000  # provisional passage budget
 CHARS_PER_TOKEN = 4          # the offline token estimate: one token per four characters, rounded up
 MIN_TRUNCATED_TOKENS = 100   # a cut passage shorter than this is dropped instead of shown
 CUT_MARKER = "\n[passage cut here to fit the context budget]"
@@ -55,6 +57,14 @@ def estimate_tokens(text):
 def header(passage):
     return HEADER_TEMPLATE.format(company=passage["company"], fiscal_year=passage["fiscal_year"],
                                   filing_type=passage["filing_type"])
+
+
+def passage_text(passage):
+    return f"{header(passage)}\n{passage['text'].strip()}"
+
+
+def ranked_text(rank, text):
+    return RANK_PREFIX.format(rank=rank) + text
 
 
 def resolve_passages(retrieval, corpus=None):
@@ -90,7 +100,7 @@ def build_context(question, passages, budget, count=estimate_tokens):
             continue
         seen.add(passage["passage_id"])
         rank = len(shown) + 1
-        block = PASSAGE_TEMPLATE.format(rank=rank, header=header(passage), text=passage["text"].strip())
+        block = ranked_text(rank, passage_text(passage))
         cost = count(block)
         if used + cost > budget:
             room = budget - used - count(CUT_MARKER)

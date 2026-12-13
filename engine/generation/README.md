@@ -25,14 +25,14 @@ make test-generation
 
 # A real arm, replayed from saved replies only. No API call is possible.
 uv run python -m engine.generation.run --split dev --arm hybrid \
-    --retrieve engine.hybrid:retrieve --model claude-opus-5-5
+    --retrieve engine.hybrid.arms:hybrid --model claude-opus-5-5
 
 # A real arm with paid calls. Both flags are required; --max-usd is a hard cap.
 uv run python -m engine.generation.run --split dev --arm hybrid \
-    --retrieve engine.hybrid:retrieve --model claude-opus-5-5 --allow-api-calls --max-usd 5
+    --retrieve engine.hybrid.arms:hybrid --model claude-opus-5-5 --allow-api-calls --max-usd 5
 ```
 
-`engine.hybrid:retrieve` is an example: no real retrieve function exists yet. Any importable
+The hybrid function requires a populated graph and the vector index. Any importable
 `retrieve(question, dataset, top_k, token_budget)` that returns the contract's retrieval result works. Extra
 options go in `RUN_ARGS` with `make answers`.
 

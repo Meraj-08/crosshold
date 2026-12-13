@@ -11,17 +11,16 @@ Three clients, all with llm.py's interface:
 The generator reads the question, the retrieved passages and nothing else. It never opens the gold
 passages, the reference answers or any mapping from questions to passages.
 """
-import asyncio, json, re
+import asyncio, json, math, re
 from pathlib import Path
 from types import SimpleNamespace
 
 from engine.extraction.llm import PRICES, CachedAnthropic
 
-from .context import SYSTEM_PROMPT, Answer, build_context, estimate_tokens, resolve_passages
+from .context import DEFAULT_CONTEXT_BUDGET, SYSTEM_PROMPT, Answer, build_context, estimate_tokens, resolve_passages
 
 STAND_IN_MODEL = "stand-in"
 STAND_IN_ARM = "standin"       # results of a run that used a stand-in must go under an arm with this prefix
-DEFAULT_CONTEXT_BUDGET = 6000  # estimated tokens of passages shown to the model; a proposal, see README.md
 DEFAULT_EFFORT, DEFAULT_MAX_TOKENS = "low", 8000  # llm.py's own defaults
 PROMPT_OVERHEAD_TOKENS = 2000  # allowance, in the worst-case estimate, for what the API adds to a request
 
@@ -39,6 +38,8 @@ class Budget:
     and settles to its real cost afterwards, so spending cannot pass the cap even with calls in flight."""
 
     def __init__(self, max_usd):
+        if not math.isfinite(max_usd) or max_usd < 0:
+            raise ValueError("cap must be finite and nonnegative")
         self.max_usd, self.spent, self.reserved, self.paid_calls = float(max_usd), 0.0, 0.0, 0
 
     def reserve(self, usd):

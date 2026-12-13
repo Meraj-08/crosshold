@@ -45,8 +45,8 @@ arms give identical output when the walk finds nothing.
 
 ## Shared rules (all three arms)
 
-- **Text**: header line + stored text with runs of spaces/tabs collapsed (`budget.passage_text`).
-- **Tokens**: `ceil(characters / 4)` of that text (estimate; no tokenizer offline).
+- **Text**: generation header and original passage with outer whitespace stripped. Table padding is preserved.
+- **Tokens**: sum of `ceil(characters / 4)` per passage, including the generation rank label and header. The provisional default is 6,000.
 - **Budget**: best first; take a passage if fewer than `top_k` are taken and it fits in what is
   left of `token_budget`; otherwise skip it and try the next. Passages are never cut.
 - **passage_ids**: benchmark ids; pieces (`<passage_id>#n`) map back to their passage.
@@ -73,3 +73,29 @@ make test-retrieval      # offline tests
 make graph-standin       # stand-in graph of the whole corpus (no network), .cache/graph/
 make retrieve-offline    # all three arms on the 90 tuning questions over that graph
 ```
+
+
+## Offline generation handoff
+
+Use a fresh root containing the dev IDs, dev-only questions and the corpus used
+to build the Kuzu graph. The runner accepts the actual retrieval functions.
+Its default answer client uses a fake transport.
+
+```python
+from pathlib import Path
+from engine.generation.run import run
+from engine.hybrid.offline import offline_retrievers
+
+root = Path("scratch")
+dataset = "finmultihopqa"
+corpus = root / "data" / dataset / "corpus.jsonl"
+methods = offline_retrievers(f"kuzu:{root}/graph.kuzu", dataset, str(corpus))
+for arm, retrieve in methods.items():
+    run(root=root, dataset=dataset, split="dev", arm=arm, retrieve=retrieve)
+```
+
+The arm names are `standin_selfgraph_stock`, `standin_hybrid` and
+`standin_hybrid_no_walk`. Their manifests record the stand-in status. The
+standalone retrieval command writes to `.cache/retrieval/offline/<dataset>/`
+by default. Pass `--corpus` for a sample graph. Use a separate root for each
+graph build to keep prior results and caches available.

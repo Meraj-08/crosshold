@@ -18,12 +18,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException
 
+from engine.generation.context import DEFAULT_CONTEXT_BUDGET
+
 from .engine import PLACEHOLDER_NOTICE, PlaceholderEngine
 from .store import ARM_NAME, DATASETS, ApiError, Store, filing_reference
 
 ROOT = Path(__file__).resolve().parent.parent
 ARMS = ("vector", "vector_filtered", "selfgraph_stock", "hybrid", "hybrid_no_walk")  # contracts/README.md section 5
-TOP_K, TOKEN_BUDGET = 10, 4000  # request defaults only; the benchmark's own settings belong to the runner
+TOP_K, TOKEN_BUDGET = 10, DEFAULT_CONTEXT_BUDGET
 
 
 class AskRequest(BaseModel):
@@ -92,6 +94,17 @@ def create_app(root=None, engine=None):
         passage = store.passage(dataset, passage_id)
         return reply(dataset, passage=passage, filing_reference=filing_reference(passage))
 
+    def has_standin(arms):
+        return any(name == "standin" or name.startswith("standin_") for name in arms)
+
+    def offline_result(result):
+        return has_standin(result["arms"]) or result.get("judge", {}).get("model") == "offline"
+
+    def saved_reply(dataset, offline, **payload):
+        if offline:
+            return reply(dataset, True, notice="Includes offline stand-in output for pipeline testing.", **payload)
+        return reply(dataset, **payload)
+
     @app.get("/benchmarks")
     def benchmarks(dataset: str = Query(...), name: Optional[str] = Query(None)):
         store.check_dataset(dataset)
@@ -99,10 +112,10 @@ def create_app(root=None, engine=None):
         if name is not None:
             if name not in saved:
                 raise ApiError(404, "unknown_benchmark", f"no saved result {name!r} for {dataset}")
-            return reply(dataset, name=name, result=saved[name])
-        keys = ("split", "population", "questions", "k", "retrieval_only")
-        return reply(dataset, benchmarks=[
-            {"name": stem, **{k: result.get(k) for k in keys},
+            return saved_reply(dataset, offline_result(saved[name]), name=name, result=saved[name])
+        keys = ("split", "population", "questions", "k", "retrieval_only", "judge")
+        return saved_reply(dataset, any(map(offline_result, saved.values())), benchmarks=[
+            {"name": stem, **{k: result[k] for k in keys if k in result},
              "arms": {arm: {k: summary.get(k) for k in ("records", "missing", "complete", "overall", "build") if k in summary}
                       for arm, summary in result["arms"].items()}}
             for stem, result in saved.items()])
@@ -121,8 +134,10 @@ def create_app(root=None, engine=None):
                            + (f" from {', '.join(arms)}" if arms else ""))
         questions = store.questions(dataset)  # proposed shared file; the key is left out until it exists
         text = {} if questions is None else {"question": questions.get(question_id)}
-        return reply(dataset, question_id=question_id, **text, answers=[r for r in records.values() if r],
-                     missing_arms=[name for name, r in records.items() if not r])
+        answered = [name for name, row in records.items() if row]
+        return saved_reply(dataset, has_standin(answered), question_id=question_id, **text,
+                           answers=[records[name] for name in answered],
+                           missing_arms=[name for name, r in records.items() if not r])
 
     # ---- served by the engine ----
 

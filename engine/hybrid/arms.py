@@ -185,6 +185,7 @@ def make_retriever(
         return rt.run(go())
 
     retrieve.__name__ = arm
+    retrieve.stand_in = vector is not None and is_stand_in(vector)
     return retrieve
 
 

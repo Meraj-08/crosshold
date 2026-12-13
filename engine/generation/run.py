@@ -1,7 +1,7 @@
 """Answer the questions of one split with one arm, and write results/<dataset>/<arm>/answers.jsonl.
 
 Usage: uv run python -m engine.generation.run --split dev --arm standin
-       uv run python -m engine.generation.run --split dev --arm hybrid --retrieve engine.hybrid:retrieve \\
+       uv run python -m engine.generation.run --split dev --arm hybrid --retrieve engine.hybrid.arms:hybrid \\
            --model claude-opus-5-5 --allow-api-calls --max-usd 5
 
 Without --allow-api-calls no API call can happen: the default model is a stand-in, and a real model
@@ -19,7 +19,7 @@ Caches  .cache/generation/<dataset>/                 model replies (engine/extra
 It never opens the gold passages or the reference answers. A run that stops, for any reason, is
 continued by the same command: answered questions are not asked again.
 """
-import argparse, asyncio, datetime, hashlib, importlib, json, os, re, subprocess, sys
+import argparse, asyncio, datetime, hashlib, importlib, json, math, os, re, subprocess, sys
 from pathlib import Path
 
 from .context import CONTEXT_RULE, prompt_checksum
@@ -95,12 +95,28 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
         raise Refused(f"--split must be one of {', '.join(SPLITS)}")
     if not re.fullmatch(r"[a-z0-9_]{1,64}", arm):
         raise Refused(f"--arm {arm!r}: use lower-case letters, digits and underscores")
-    retrieve_fn = load_retrieve(retrieve)
+    if callable(retrieve):
+        retrieve_fn = retrieve
+        retrieve = f"{retrieve_fn.__module__}:{getattr(retrieve_fn, '__name__', type(retrieve_fn).__name__)}"
+    else:
+        retrieve_fn = load_retrieve(retrieve)
+    expected = getattr(retrieve_fn, "arm", None)
+    if expected and expected != arm:
+        raise Refused(f"retrieve function requires arm {expected!r}")
+    if getattr(retrieve_fn, "dataset", dataset) != dataset:
+        raise Refused("retrieve function is bound to a different dataset")
+    if expected and getattr(retrieve_fn, "stand_in", False):
+        if split != "dev" or allow_api_calls:
+            raise Refused("offline graph checks require dev and disabled API calls")
+        retrieve = f"engine.hybrid.offline:offline_retrievers[{expected}]"
+    if retrieve == STAND_IN_RETRIEVE and arm in {"standin_selfgraph_stock", "standin_hybrid", "standin_hybrid_no_walk"}:
+        raise Refused("use the matching graph callable from offline_retrievers for this arm")
+
     stand_in = model == STAND_IN_MODEL or bool(getattr(retrieve_fn, "stand_in", False))
-    if stand_in and not arm.startswith(STAND_IN_ARM):
+    if stand_in and arm != STAND_IN_ARM and not arm.startswith(STAND_IN_ARM + "_"):
         raise Refused(f"this run uses a stand-in ({'model' if model == STAND_IN_MODEL else 'retrieve function'}), so its "
                       f"output is not a result: name the arm {STAND_IN_ARM!r} or {STAND_IN_ARM}_something, not {arm!r}")
-    if allow_api_calls and model != STAND_IN_MODEL and not (max_usd and max_usd > 0):
+    if allow_api_calls and model != STAND_IN_MODEL and not (max_usd and math.isfinite(max_usd) and max_usd > 0):
         raise Refused("--allow-api-calls needs --max-usd, the most this run may spend")
 
     paths = {"ids": root / "datasets" / dataset / "frozen" / SPLITS[split],

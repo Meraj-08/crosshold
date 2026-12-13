@@ -111,7 +111,7 @@ other id form.
 
 ### `GET /benchmarks?dataset=[&name=]`
 
-Saved scorer results. An empty list when none exist.
+Saved scorer results. An empty list when none exist. Offline judge output and saved stand-in arms carry a placeholder notice.
 
 ```json
 {
@@ -188,10 +188,9 @@ replies only; a question with no saved reply gets `model_unavailable`.
 
 `placeholder` is decided per route. `/history` has no real implementation, so it stays placeholder under every
 engine. `/ask` and `/graph` are marked placeholder whenever a stand-in retrieve function or the stand-in model is
-involved, and their answer records then carry `"arm": "standin"`. `/health` lists `placeholder_routes`. No real
-retrieve function exists yet, so the placeholder remains the default.
+involved, and their answer records then carry `"arm": "standin"`. `/health` lists `placeholder_routes`. The placeholder remains the default.
 
-Until then `PlaceholderEngine` answers. It takes the first passages of the corpus in id order, whatever the
+By default `PlaceholderEngine` answers. It takes the first passages of the corpus in id order, whatever the
 question, so that the ids are real and open in `/evidence`. Its text starts with `[placeholder]`, every cost, time
 and token count is 0, and its answer records carry `"arm": "placeholder"`, which is not an arm. Do not save its
 output under `results/`.
@@ -199,7 +198,7 @@ output under `results/`.
 ### `POST /ask`
 
 Body: `dataset` and `question` are required. `arm` (default `hybrid`) is one of the five arms in the contract;
-`top_k` (default 10, 1 to 50); `token_budget` (default 4000); `question_id` (default `null`).
+`top_k` (default 10, 1 to 50); `token_budget` (default 6000); `question_id` (default `null`).
 
 ```json
 {
@@ -207,7 +206,7 @@ Body: `dataset` and `question` are required. `arm` (default `hybrid`) is one of 
   "placeholder": true,
   "notice": "Placeholder data: no engine is connected. ...",
   "request": {"dataset": "finmultihopqa", "question": "What links CVX and XOM?", "arm": "hybrid",
-              "top_k": 10, "token_budget": 4000, "question_id": null},
+              "top_k": 10, "token_budget": 6000, "question_id": null},
   "answer": {
     "question_id": null,
     "dataset": "finmultihopqa",
@@ -315,5 +314,5 @@ No contract fixes these. They are what the service does until both owners agree 
 4. `/compare` returns records unchanged under `answers`, with `missing_arms` beside them.
 5. The `/history` response, including `public_as_of`.
 6. `filing_reference` on `/evidence`.
-7. The request defaults `top_k` 10 and `token_budget` 4000. They are not the benchmark's settings.
+7. The request defaults are `top_k` 10 and the provisional generation budget of 6,000 tokens.
 8. `/ask` is a POST with a JSON body; every other route is a GET with query parameters.

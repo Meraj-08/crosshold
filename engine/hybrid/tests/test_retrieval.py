@@ -155,9 +155,9 @@ def test_budget_is_applied_and_reported(corpus_file):
     assert len(res["passage_ids"]) == 2
     texts = [passage_text(rows()[p]) for p in res["passage_ids"]]
     assert res["passages"] == texts
-    assert res["tokens"] == sum(estimate_tokens(t) for t in texts)
-    tight = retriever("hybrid", corpus_file)(Q_WALK, DS, 10, estimate_tokens(texts[0]))
-    assert tight["tokens"] <= estimate_tokens(texts[0]) and len(tight["passage_ids"]) == 1
+    assert res["tokens"] == sum(estimate_tokens(f"[P{i}] {t}") for i, t in enumerate(texts, 1))
+    tight = retriever("hybrid", corpus_file)(Q_WALK, DS, 10, estimate_tokens("[P1] " + texts[0]))
+    assert tight["tokens"] <= estimate_tokens("[P1] " + texts[0]) and len(tight["passage_ids"]) == 1
     assert res["retrieval_ms"] > 0
 
 
@@ -187,8 +187,8 @@ def test_plain_arm_functions_need_the_real_vector_index(monkeypatch, corpus_file
 
 def test_budget_rule_skips_what_does_not_fit_and_never_cuts():
     texts = {"a": "x" * 400, "b": "y" * 4000, "c": "z" * 40}
-    assert apply_budget(["a", "b", "c"], texts, 10, 200) == (["a", "c"], 110)
-    assert apply_budget(["a", "b", "c"], texts, 1, 10**6) == (["a"], 100)
+    assert apply_budget(["a", "b", "c"], texts, 10, 200) == (["a", "c"], 114)
+    assert apply_budget(["a", "b", "c"], texts, 1, 10**6) == (["a"], 102)
 
 
 def test_fusion_is_reciprocal_rank_with_id_ties():
@@ -222,3 +222,45 @@ def test_entry_nodes_from_text():
     assert e.intents == ["HOLDS_STAKE_IN"]
     assert find_entry_nodes("so what happened?", cat).anchor_tickers == []  # tickers are case-sensitive
     assert find_entry_nodes("What did SO report?", cat).anchor_tickers == ["SO"]
+
+
+def test_offline_callables_feed_generation_and_reject_mislabelling(corpus_file, tmp_path):
+    from engine.generation.run import Refused, run
+    from engine.hybrid.offline import offline_retrievers
+
+    data = tmp_path / "data" / DS
+    frozen = tmp_path / "datasets" / DS / "frozen"
+    data.mkdir(parents=True)
+    frozen.mkdir(parents=True)
+    (data / "corpus.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows().values()))
+    (data / "questions.jsonl").write_text(json.dumps({"question_id": "q", "question": Q_FLAT}) + "\n")
+    (frozen / "dev_ids.json").write_text('["q"]')
+
+    methods = offline_retrievers("memory", DS, corpus_file)
+    assert set(methods) == {"standin_selfgraph_stock", "standin_hybrid", "standin_hybrid_no_walk"}
+    for arm, retrieve in methods.items():
+        kwargs = dict(dataset=DS, root=tmp_path, retrieve=retrieve)
+        with pytest.raises(Refused, match="requires arm"):
+            run(split="dev", arm=arm.removeprefix("standin_"), **kwargs)
+        with pytest.raises(Refused, match="require dev"):
+            run(split="test", arm=arm, **kwargs)
+        with pytest.raises(Refused, match="different dataset"):
+            run(split="dev", arm=arm, retrieve=retrieve, root=tmp_path)
+        manifest = run(split="dev", arm=arm, **kwargs)
+        assert manifest["stand_in"] and manifest["complete"] and manifest["context_budget"] == 6000
+        answer = json.loads((tmp_path / "results" / DS / arm / "answers.jsonl").read_text())
+        assert answer["arm"] == arm and answer["dataset"] == DS
+        assert answer["passage_ids"] and answer["citations"] == answer["passage_ids"][:2]
+
+
+def test_table_budget_matches_generation():
+    from engine.generation.context import build_context
+
+    passage = rows()[P6]
+    text = passage_text(passage)
+    assert "  Revenue   " in text
+    tokens = estimate_tokens("[P1] " + text)
+    assert apply_budget([P6], {P6: text}, 1, tokens - 1) == ([], 0)
+    assert apply_budget([P6], {P6: text}, 1, tokens) == ([P6], tokens)
+    prompt, shown = build_context("Q", [passage], tokens)
+    assert shown == {"P1": P6} and "[P1] " + text in prompt
