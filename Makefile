@@ -46,6 +46,12 @@ serve:         ## run the backend API on http://127.0.0.1:$(PORT) (reloads on ch
 test-backend:  ## tests of the backend API
 	$(PY) -m unittest discover -s backend -t .
 
+.PHONY: setup
+setup:
+	uv sync
+	infrastructure/hydradb.sh up finmultihopqa
+	infrastructure/hydradb.sh up finrate
+
 ingest:        ## build the vector index and the graph for DATASET (not written yet)
 	@echo "ingest for $(DATASET): not implemented yet" && exit 1
 
