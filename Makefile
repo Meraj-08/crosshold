@@ -112,6 +112,13 @@ vector-index:  ## build the dense + BM25 index for DATASET with a local embeddin
 test-vector:   ## tests for engine/vector and engine/reranker (offline, fake embedder)
 	uv run --with pytest python -m pytest engine/vector -q
 
+.PHONY: ui ui-build
+ui:            ## the analyst interface on http://localhost:5173 (needs the API: make serve)
+	cd frontend && npm install --no-audit --no-fund && npm run dev
+
+ui-build:      ## type-check and bundle the interface into frontend/dist
+	cd frontend && npm install --no-audit --no-fund && npm run build
+
 .PHONY: test-offline-chain
 test-offline-chain:  ## dev-only, temporary Kuzu graph. FULL=1 uses the full local corpus.
 	env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u OPENAI_API_KEY UV_OFFLINE=1 $(PY) -m evaluation.finmultihopqa.offline_chain $(if $(filter 1,$(FULL)),--full,)
