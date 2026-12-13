@@ -140,6 +140,16 @@ def paired(a, b):
 
 # ---- frozen population and answers ----
 
+def portable(path):
+    """A path that is safe to save and share: relative to the repository when the file is inside it,
+    otherwise only <results directory>/<arm>/answers.jsonl. Never absolute, so a saved result does
+    not carry anyone's home directory."""
+    path = Path(path).resolve()
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return Path(*path.parts[-3:]).as_posix()
+
 def read_json(path):
     try:
         return json.loads(Path(path).read_text())
@@ -329,7 +339,7 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
         if unknown_fields:
             raise ScoreError(f"build fields for {arm} must be among {', '.join(BUILD_FIELDS)}; got {', '.join(unknown_fields)}")
         share = {BUILD_FIELDS[f]: v * (1000 if f == "seconds" else 1) / spread for f, v in build.get(arm, {}).items()}
-        result["arms"][arm] = {"answers": str(path), "records": len(records), "missing": missing,
+        result["arms"][arm] = {"answers": portable(path), "records": len(records), "missing": missing,
                                "ignored_outside_split": ignored, "complete": not missing,
                                **by_group(ids, feats, lambda qs: summarize([rows[arm][q] for q in qs], kinds, share))}
         if arm in build:

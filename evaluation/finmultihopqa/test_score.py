@@ -228,6 +228,33 @@ class PairedComparisons(Fixture):
         self.assertEqual(S.paired([0.0] * 40, [1.0] * 30 + [0.0] * 10)["verdict"], "b_higher")
 
 
+class SavedPaths(Fixture):
+    """A saved result must not carry an absolute path: it would expose the home directory of whoever ran it."""
+
+    def test_answers_path_inside_the_repository_is_relative_to_it(self):
+        result, _ = run()
+        self.assertEqual(result["arms"]["alpha"]["answers"], "evaluation/finmultihopqa/fixtures/results/alpha/answers.jsonl")
+
+    def test_answers_path_outside_the_repository_keeps_its_last_three_parts(self):
+        shutil.copytree(RESULTS, self.tmp / "runs")
+        result, _ = run(results=self.tmp / "runs")
+        self.assertEqual(result["arms"]["beta"]["answers"], "runs/beta/answers.jsonl")
+
+    def test_nothing_saved_is_an_absolute_path(self):
+        shutil.copytree(RESULTS, self.tmp / "runs")
+        out, rows = self.tmp / "scores.json", self.tmp / "rows.jsonl"
+        for results in (RESULTS, self.tmp / "runs"):
+            with contextlib.redirect_stdout(io.StringIO()) as printed:
+                code = S.main(["--split", "retrieval", "alpha", "beta", "--results-dir", str(results),
+                               "--frozen-dir", str(FROZEN), "--out", str(out), "--per-question", str(rows)])
+            self.assertEqual(code, 0)
+            for arm in json.loads(out.read_text())["arms"].values():
+                self.assertFalse(Path(arm["answers"]).is_absolute(), arm["answers"])
+            for written in (printed.getvalue(), out.read_text(), rows.read_text()):
+                for private in (str(Path.home()), str(S.ROOT), str(self.tmp.resolve()), str(self.tmp)):
+                    self.assertNotIn(private, written)
+
+
 class Populations(Fixture):
     def test_missing_question(self):
         result, _ = run()
