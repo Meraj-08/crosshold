@@ -1,0 +1,16 @@
+[project]
+name = "crosshold"
+version = "0.1.0"
+description = "What connects the companies on your watchlist, traced through their SEC filings."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.20.0",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "selfgraph>=0.3.0",
+]
+
+[tool.uv]
+package = false
