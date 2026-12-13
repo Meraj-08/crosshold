@@ -21,7 +21,7 @@ search_filtered: the strongest fair non-graph baseline.
      exists to measure whether metadata filtering alone solves the task.
   3. Dense top FUSE_K chunks and BM25 top FUSE_K chunks inside the filter, reciprocal rank fusion
      (k = 60) at passage level, each passage at its best rank in each list.
-  4. The top RERANK_N fused passages are reranked by the cross-encoder (engine/reranker) on the
+  4. The top RERANK_N (15) fused passages are reranked by the cross-encoder (engine/reranker) on the
      passage's best-ranked chunk. Reranked passages come first, then the rest of the fused list.
   5. If the filter leaves fewer than k passages, the list is filled from unfiltered dense search,
      so a wrong resolution can cost ranks but never returns an empty context.
@@ -40,7 +40,10 @@ from .index import EMBED_MODEL, VectorIndex, build, load
 
 FUSE_K = 100
 RRF_K = 60
-RERANK_N = 30
+# Tuned on the 90 dev questions only (Recall@10 under the 6,000-token budget, bge-reranker-base): reranking the
+# top 5/10/15/20/25/30/50/80 fused passages gave 0.544/0.585/0.613/0.598/0.583/0.581/0.548/0.539. The cross-encoder
+# helps at the top of the list and hurts further down, where the fused order is the better signal.
+RERANK_N = 15
 
 __all__ = ["search", "search_filtered", "build", "resolve", "EMBED_MODEL", "RERANK_MODEL"]
 
