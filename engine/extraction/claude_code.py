@@ -22,6 +22,7 @@ import json
 import os
 import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 from types import SimpleNamespace
 
 from pydantic import BaseModel, ValidationError
@@ -49,13 +50,18 @@ class _Messages:
         if effort:
             args += ["--effort", effort]
         with tempfile.TemporaryDirectory() as cwd:  # an empty directory: no CLAUDE.md or project files are picked up
-            proc = await asyncio.create_subprocess_exec(*args, cwd=cwd, stdin=asyncio.subprocess.PIPE,
-                                                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-            try:
-                out, err = await asyncio.wait_for(proc.communicate(user.encode()), TIMEOUT_S)
-            except asyncio.TimeoutError:
-                proc.kill()
-                raise ClaudeCodeError(f"claude -p timed out after {TIMEOUT_S:.0f} s")
+            # The prompt is read from a file, not a pipe: claude gives up on stdin that is silent for 3 s, which
+            # happens when the event loop is busy (many calls at once, retrieval in the same process).
+            prompt = Path(cwd) / ".prompt"
+            prompt.write_text(user)
+            with prompt.open("rb") as stdin:
+                proc = await asyncio.create_subprocess_exec(*args, cwd=cwd, stdin=stdin,
+                                                            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+                try:
+                    out, err = await asyncio.wait_for(proc.communicate(), TIMEOUT_S)
+                except asyncio.TimeoutError:
+                    proc.kill()
+                    raise ClaudeCodeError(f"claude -p timed out after {TIMEOUT_S:.0f} s")
         if proc.returncode != 0 and not out:
             raise ClaudeCodeError(f"claude -p exited {proc.returncode}: {err.decode()[-400:]}")
         try:
