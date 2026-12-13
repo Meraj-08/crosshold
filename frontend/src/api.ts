@@ -12,10 +12,30 @@ export const ARMS = ['hybrid', 'hybrid_no_walk', 'selfgraph_stock', 'vector_filt
 export type Arm = (typeof ARMS)[number]
 export const ARM_LABELS: Record<string, string> = {
   hybrid: 'Crosshold hybrid',
-  hybrid_no_walk: 'Hybrid, no graph walk',
+  hybrid_no_walk: 'Hybrid, no walk',
   selfgraph_stock: 'SelfGraph stock',
-  vector_filtered: 'Filtered vector + BM25 + rerank',
+  vector_filtered: 'Filtered vector',
   vector: 'Dense vector',
+}
+export const ARM_HINTS: Record<string, string> = {
+  hybrid: 'Entities in the question, a walk through the filing graph, fused with vector search',
+  hybrid_no_walk: 'The hybrid with the graph walk switched off: same facts, no traversal',
+  selfgraph_stock: 'SelfGraph retrieval as shipped, on the same graph',
+  vector_filtered: 'Dense + keyword search, filtered to the companies and years named, reranked',
+  vector: 'Dense vector search over every passage: the required baseline',
+}
+
+/** A readable name for any saved arm, including offline stand-in runs. */
+export function armLabel(name: string): string {
+  if (ARM_LABELS[name]) return ARM_LABELS[name]
+  const model = name.match(/^standin_model_(.+)$/)
+  if (model && ARM_LABELS[model[1]]) return `${ARM_LABELS[model[1]]} · stand-in answers`
+  // standin_<arm> runs keyword (BM25) retrieval in that arm's slot, with stand-in answers.
+  if (name === 'standin_vector') return 'Keyword BM25 · stand-in answers'
+  if (name === 'standin_vector_filtered') return 'Keyword BM25, filtered · stand-in answers'
+  const lexical = name.match(/^standin_(.+)$/)
+  if (lexical && ARM_LABELS[lexical[1]]) return `${ARM_LABELS[lexical[1]]} · keyword stand-in`
+  return name
 }
 
 export const COMPANY_NAMES: Record<string, string> = {
@@ -175,7 +195,7 @@ export interface BenchmarkResult {
 
 export interface Health {
   status: string
-  engine: { name: string; placeholder: boolean; model?: string; retrieve?: string; mode?: string; placeholder_routes?: string[] }
+  engine: { name: string; placeholder: boolean; model?: string; retrieve?: string; mode?: string; arms?: string[]; placeholder_routes?: string[] }
   datasets: Record<string, { corpus_passages: number | null; questions: number | null; benchmarks: number; arms_with_answers: string[] }>
 }
 

@@ -41,3 +41,13 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
     </div>
   )
 }
+
+/** Text with the words of `terms` marked, matching any ending (segment, segments, segmental). */
+export function Highlight({ text, terms }: { text: string; terms: string }) {
+  const stems = [...new Set(terms.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [])]
+    .filter((w) => !['and', 'the', 'for', 'with', 'from', 'that'].includes(w))
+    .map((w) => w.replace(/(ies|es|s)$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  if (!stems.length) return <>{text}</>
+  const parts = text.split(new RegExp(`\\b(${stems.join('|')}\\w*)`, 'gi'))
+  return <>{parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))}</>
+}

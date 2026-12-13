@@ -91,7 +91,13 @@ export default function App() {
             }
           >
             <span className="engine-dot" />
-            {healthError ? 'API offline' : engine ? (engine.placeholder ? 'placeholder engine' : engine.name) : '…'}
+            {healthError
+              ? 'API offline'
+              : engine
+                ? engine.placeholder
+                  ? 'placeholder engine'
+                  : `Live · ${(engine.model ?? engine.name).replace(/^claude-/, '')}`
+                : '…'}
           </span>
         </div>
       </header>
@@ -103,7 +109,7 @@ export default function App() {
       )}
 
       <main className="content">
-        {view === 'ask' && <AskView dataset={dataset} openPassage={openPassage} />}
+        {view === 'ask' && <AskView dataset={dataset} health={health} openPassage={openPassage} />}
         {view === 'history' && <HistoryView dataset={dataset} openPassage={openPassage} />}
         {view === 'benchmarks' && <BenchmarksView dataset={dataset} openPassage={openPassage} />}
       </main>

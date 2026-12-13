@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, COMPANY_NAMES, shortPassage, type Company, type Dataset, type Period } from '../api'
-import { Empty, ErrorBox, Notice, Spinner } from '../components/common'
+import { Empty, ErrorBox, Highlight, Notice, Spinner } from '../components/common'
 
 interface Props {
   dataset: Dataset
@@ -101,7 +101,9 @@ export function HistoryView({ dataset, openPassage }: Props) {
                   <li key={d.passage_id}>
                     <button className="disclosure" onClick={() => openPassage(d.passage_id, topic)}>
                       <span className="small muted">{shortPassage(d.passage_id)}</span>
-                      <span>{d.summary}</span>
+                      <span>
+                        <Highlight text={d.summary} terms={topic} />
+                      </span>
                     </button>
                   </li>
                 ))}

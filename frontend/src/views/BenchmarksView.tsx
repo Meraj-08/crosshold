@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   api,
-  ARM_LABELS,
+  armLabel,
   formatMs,
   formatUsd,
   shortPassage,
@@ -168,7 +168,7 @@ function Result({ result }: { result: BenchmarkResult }) {
                 return (
                   <tr key={arm}>
                     <th>
-                      {ARM_LABELS[arm] ?? arm}
+                      {armLabel(arm)}
                       <div className="muted small mono">{arm}</div>
                     </th>
                     <td className="num">
@@ -217,7 +217,7 @@ function Result({ result }: { result: BenchmarkResult }) {
               <tbody>
                 {arms.map((arm) => (
                   <tr key={arm}>
-                    <th>{ARM_LABELS[arm] ?? arm}</th>
+                    <th>{armLabel(arm)}</th>
                     {errors.map((m) => {
                       const v = result.arms[arm].overall.metrics[m]?.mean
                       return (
@@ -245,7 +245,7 @@ function Result({ result }: { result: BenchmarkResult }) {
             {result.paired.map((pair) => (
               <div key={pair.a + pair.b} className="pair">
                 <h3>
-                  {ARM_LABELS[pair.a] ?? pair.a} <span className="muted">vs</span> {ARM_LABELS[pair.b] ?? pair.b}
+                  {armLabel(pair.a)} <span className="muted">vs</span> {armLabel(pair.b)}
                 </h3>
                 {Object.entries(pair.overall.metrics).filter(([m]) => HEADLINE.includes(m)).map(([m, s]) => (
                   <PairRow key={m} name={metricLabel(m, result.k)} stat={s} a={pair.a} b={pair.b} />
@@ -317,7 +317,7 @@ function Breakdown({ result, arms, dim, metric }: { result: BenchmarkResult; arm
             <th className="num">n</th>
             {arms.map((a) => (
               <th key={a} className="num">
-                {ARM_LABELS[a] ?? a}
+                {armLabel(a)}
               </th>
             ))}
           </tr>
@@ -426,7 +426,7 @@ function QuestionExplorer({ dataset, openPassage }: Props) {
                 {compare.answers.map((a) => (
                   <article key={a.arm} className="compare-card">
                     <header>
-                      <strong>{ARM_LABELS[a.arm] ?? a.arm}</strong>
+                      <strong>{armLabel(a.arm)}</strong>
                       <span className="muted small">
                         {formatUsd(a.cost_usd)} · {formatMs(a.latency_ms)}
                       </span>
