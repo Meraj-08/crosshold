@@ -23,7 +23,13 @@ SPLITS = {"dev": ("dev_ids.json", "tuning questions, never reported"),
           "test": ("test_ids.json", "balanced subset of the reported questions")}
 SECTOR = {"COP": "Energy", "CVX": "Energy", "XOM": "Energy", "DUK": "Utilities", "NEE": "Utilities",
           "SO": "Utilities", "DIS": "Communication Services", "GM": "Consumer Discretionary"}
-DIMENSIONS = ["question_type", "hop_count", "topology", "sector"]
+DIMENSIONS = ["question_type", "hop_count", "topology", "sector", "label_status"]
+# The year in a file name is the benchmark's label, and for some files it is not the fiscal year. That was
+# established from EDGAR filing records; label_audit.py shows the evidence that is in the corpus itself.
+# The label is never changed here; these constants only group the questions.
+SHIFTED_2022 = ("COP", "CVX", "DUK", "GM", "NEE", "SO", "XOM")   # their <ticker>_10k_2022.pdf is the fiscal 2021 10-K
+SAME_FILING = ("DIS_10k_2023.pdf", "DIS_10k_2024.pdf")            # two text extractions of Disney's fiscal 2024 10-K
+TWINS = Path(__file__).resolve().parent / "twins.json"            # passage pairs of SAME_FILING with the same content
 QUESTION_ID = re.compile(r"(qualitative|quantitative)_(\d)hop_(cross_company|cross_year|intra_doc)(?:_type\d)?-\d+$")
 PASSAGE_ID = re.compile(r"([A-Z.\-]+)_10k_(\d{4})\.pdf\|")
 CAUSES = ["wrong_company", "wrong_fiscal_year", "missing_evidence"]
@@ -31,6 +37,10 @@ OUTCOMES = ["complete", "incomplete_chain"] + CAUSES
 # Metric name -> "binary" (0 or 1 per question, Wilson interval) or "mean" (a number per question, t interval).
 RETRIEVAL_METRICS = {"recall": "mean", "mrr": "mean", "chain": "binary",
                      **{f"outcome_{o}": "binary" for o in OUTCOMES[1:]}, **{f"miss_{c}": "mean" for c in CAUSES}}
+# Shown beside the strict figures, never in place of them: a passage counts for its twin (see TWINS).
+TWIN_METRICS = {"recall_twin": "mean", "chain_twin": "binary"}
+# How the two keys with "wrong_fiscal_year" in them are worded for readers. The keys keep their names.
+WORDING = {"wrong_fiscal_year": "right company, another filing"}
 CITATION_METRICS = {"citation_recall": "mean", "citation_precision": "mean", "citation_chain": "binary",
                     "citation_unretrieved": "binary"}
 COST_FIELDS = ["cost_usd", "input_tokens", "output_tokens", "latency_ms"]
@@ -161,14 +171,35 @@ def filing(passage_id):
     m = PASSAGE_ID.match(passage_id)
     return (m.group(1), int(m.group(2))) if m else None
 
+def label_status(gold_ids):
+    """Whether a question's gold passages sit in files whose year label is off, or in the filing that is
+    in the corpus twice. In the frozen slice no question is in both groups; "both" exists for completeness."""
+    files = {p.split("|")[0] for p in gold_ids}
+    shifted = bool(files & {f"{ticker}_10k_2022.pdf" for ticker in SHIFTED_2022})
+    doubled = bool(files & set(SAME_FILING))
+    return "both" if shifted and doubled else "seven_2022" if shifted else "disney_2023_2024" if doubled else "correct"
+
 def features(question_id, gold_ids):
-    """Breakdown keys of a question: type, hops and topology from its id, sector from its gold companies."""
+    """Breakdown keys of a question: type, hops and topology from its id; sector and label status from its
+    gold passages' files."""
     m = QUESTION_ID.match(question_id)
     if not m:
         raise ScoreError(f"question id {question_id!r} does not have the FinMultiHopQA form")
     sectors = {SECTOR.get((filing(p) or [None])[0], "Unknown") for p in gold_ids}
     return {"question_type": m.group(1), "hop_count": m.group(2), "topology": m.group(3),
-            "sector": sectors.pop() if len(sectors) == 1 else "Mixed"}
+            "sector": sectors.pop() if len(sectors) == 1 else "Mixed", "label_status": label_status(gold_ids)}
+
+def load_twins(path=TWINS):
+    """{passage_id: the id that stands for it and its twin}, from the evaluator's twin map. A passage is in
+    at most one pair, and a pair joins the two files of SAME_FILING and nothing else."""
+    pairs = read_json(path).get("pairs")
+    stands_for = {}
+    for pair in pairs if isinstance(pairs, list) else [None]:
+        if (not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(p, str) for p in pair)
+                or {p.split("|")[0] for p in pair} != set(SAME_FILING) or set(pair) & set(stands_for)):
+            raise ScoreError(f"{path}: not a twin map: every pair must join one passage of each of {' and '.join(SAME_FILING)}, once")
+        stands_for[pair[0]] = stands_for[pair[1]] = min(pair)
+    return stands_for
 
 def load_population(split, frozen=FROZEN):
     """The question ids of one split, the gold passages, and the ids that must not appear next to them."""
@@ -225,9 +256,10 @@ def load_answers(path, arm, split, ids, gold, other, retrieval_only=False):
 
 # ---- per-question scoring ----
 
-def score_question(question_id, gold_ids, record, k=10, retrieval_only=False):
+def score_question(question_id, gold_ids, record, k=10, retrieval_only=False, twins=None):
     """Every per-question value for one arm. `record` is None when the arm has no answer for the
-    question: it then scores as an empty retrieval with no citations, and has no cost."""
+    question: it then scores as an empty retrieval with no citations, and has no cost.
+    `twins` (from load_twins) only feeds recall_twin and chain_twin; nothing else looks at it."""
     gold = set(gold_ids)
     top = (record["passage_ids"] if record else [])[:k]  # ranked best first, as returned
     hit = gold & set(top)
@@ -247,6 +279,9 @@ def score_question(question_id, gold_ids, record, k=10, retrieval_only=False):
     values.update({f"miss_{c}": missed[c] / len(gold) for c in CAUSES})
     outcome = ("complete" if hit == gold else "incomplete_chain" if hit else cause({filing(p) for p in gold}))
     values.update({f"outcome_{o}": float(o == outcome) for o in OUTCOMES[1:]})
+    stands_for = lambda p: (twins or {}).get(p, p)   # twin-aware: gold that holds both twins needs only one of them
+    gold_kinds, top_kinds = {stands_for(p) for p in gold}, {stands_for(p) for p in top}
+    values.update({"recall_twin": len(gold_kinds & top_kinds) / len(gold_kinds), "chain_twin": float(gold_kinds <= top_kinds)})
     if not retrieval_only:
         cited = set(record["citations"]) if record else set()
         values.update({"citation_recall": len(gold & cited) / len(gold),
@@ -302,7 +337,7 @@ def by_group(ids, feats, fn):
     return out
 
 def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_only=False, build=None,
-          spread_over=None, pairs=None, require_complete=False):
+          spread_over=None, pairs=None, require_complete=False, twins_path=TWINS):
     """Score `arms` on one split. Returns (result, rows): the summary, and the per-question values
     as rows[arm][question_id].
 
@@ -310,6 +345,7 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
            of that arm's graph build. Reported on their own and spread over `spread_over` questions
            (default: the number of questions in the split).
     pairs: [(a, b), ...] to compare. Default: every pair of `arms`, in the order given.
+    twins_path: the twin map behind recall_twin and chain_twin. The strict figures never use it.
     """
     if not arms or len(set(arms)) != len(arms):
         raise ScoreError("name each arm once")
@@ -317,7 +353,8 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
         raise ScoreError("k must be at least 1")
     ids, gold, other = load_population(split, frozen_dir)
     feats = {q: features(q, gold[q]) for q in ids}
-    kinds = {**RETRIEVAL_METRICS, **({} if retrieval_only else {**CITATION_METRICS, **ANSWER_METRICS})}
+    kinds = {**RETRIEVAL_METRICS, **TWIN_METRICS, **({} if retrieval_only else {**CITATION_METRICS, **ANSWER_METRICS})}
+    twins = load_twins(twins_path)
     build, spread = build or {}, spread_over or len(ids)
     pairs = [(a, b) for i, a in enumerate(arms) for b in arms[i + 1:]] if pairs is None else pairs
     unknown = sorted(({a for pair in pairs for a in pair} | set(build)) - set(arms))
@@ -327,7 +364,8 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
     result = {"dataset": DATASET, "split": split, "population": SPLITS[split][1], "questions": len(ids), "k": k,
               "retrieval_only": retrieval_only,
               "ids_sha256": sha(Path(frozen_dir) / SPLITS[split][0]),
-              "gold_sha256": sha(Path(frozen_dir) / "gold_passages.json"), "arms": {}, "paired": []}
+              "gold_sha256": sha(Path(frozen_dir) / "gold_passages.json"),
+              "twins": {"pairs": len(twins) // 2, "sha256": sha(twins_path)}, "arms": {}, "paired": []}
     rows = {}
     for arm in arms:
         path = Path(results_dir) / arm / "answers.jsonl"
@@ -335,7 +373,7 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
         missing = len(ids) - len(records)
         if missing and require_complete:
             raise ScoreError(f"{path}: {missing} of {len(ids)} {split} questions have no record")
-        rows[arm] = {q: score_question(q, gold[q], records.get(q), k, retrieval_only) for q in ids}
+        rows[arm] = {q: score_question(q, gold[q], records.get(q), k, retrieval_only, twins) for q in ids}
         unknown_fields = sorted(set(build.get(arm, {})) - set(BUILD_FIELDS))
         if unknown_fields:
             raise ScoreError(f"build fields for {arm} must be among {', '.join(BUILD_FIELDS)}; got {', '.join(unknown_fields)}")
@@ -372,9 +410,16 @@ def render(result):
         for label, s in groups:
             lines.append(f"  {label:32s}{s['n']:6d}  " + "".join(f"{est(s['metrics'][m]):24s}" for m in ("recall", "mrr", "chain")))
         m = r["overall"]["metrics"]
+        lines.append(f"  twin-aware, beside the strict figures above: Recall@{k} {est(m['recall_twin'])}, whole chain {est(m['chain_twin'])}")
+        doubled = r["by"]["label_status"].get("disney_2023_2024")
+        if doubled:
+            d = doubled["metrics"]
+            lines.append(f"    where the gold is in the Disney filing held twice (n={doubled['n']}): Recall@{k} strict {d['recall']['mean']:.3f}, "
+                         f"twin-aware {d['recall_twin']['mean']:.3f}; whole chain strict {d['chain']['mean']:.3f}, twin-aware {d['chain_twin']['mean']:.3f}")
+        word = lambda name: WORDING.get(name, name.replace("_", " "))
         lines.append("  outcome per question: complete " + pct(m["chain"]) + "".join(
-            f", {o.replace('_', ' ')} {pct(m['outcome_' + o])}" for o in OUTCOMES[1:]))
-        lines.append("  gold passages missed, by cause: " + ", ".join(f"{c.replace('_', ' ')} {pct(m['miss_' + c])}" for c in CAUSES))
+            f", {word(o)} {pct(m['outcome_' + o])}" for o in OUTCOMES[1:]))
+        lines.append("  gold passages missed, by cause: " + ", ".join(f"{word(c)} {pct(m['miss_' + c])}" for c in CAUSES))
         if not result["retrieval_only"]:
             lines.append(f"  citations: recall {est(m['citation_recall'])}, precision {est(m['citation_precision'])}, "
                          f"whole chain {pct(m['citation_chain'])}, cites an unretrieved passage {pct(m['citation_unretrieved'])}")
@@ -399,6 +444,12 @@ def render(result):
             p_value = "p<0.0001" if m["p"] < 1e-4 else f"p={m['p']:.4f}"
             lines.append(f"  {name:32s}{m['mean_diff']:+10.4g} {ci:24s} {p_value:9s} "
                          f"{m['a_higher']:5d} higher {m['tied']:5d} tied {m['b_higher']:5d} lower   {verdict}")
+    lines += ["", "Notes",
+              f"  Recall@{k}, MRR@{k} and whole chain are strict: scored against the frozen gold passage ids. They are the headline.",
+              f"  Twin-aware figures (recall_twin, chain_twin) count a passage for its twin: {result['twins']['pairs']} pairs of passages that "
+              f"are the same content of one Disney filing, held under {' and '.join(SAME_FILING)}.",
+              "  \"Right company, another filing\" is what the keys outcome_wrong_fiscal_year and miss_wrong_fiscal_year measure. The year is the",
+              "  benchmark's file-name label, which is not the fiscal year for every file; label_status groups the questions it affects."]
     return "\n".join(lines)
 
 def parse_build(specs):
@@ -425,6 +476,7 @@ def main(argv=None):
     ap.add_argument("--build", action="append", default=[], metavar="ARM:cost_usd=N,seconds=N,input_tokens=N,output_tokens=N",
                     help="totals of an arm's graph build, reported separately and spread across questions")
     ap.add_argument("--spread-over", type=int, help="questions to spread the build over (default: the split's size)")
+    ap.add_argument("--twins", type=Path, default=TWINS, help="twin map for the twin-aware figures (default: twins.json beside this file)")
     ap.add_argument("--results-dir", type=Path, default=RESULTS)
     ap.add_argument("--frozen-dir", type=Path, default=FROZEN)
     ap.add_argument("--out", type=Path, help="write the full result as JSON")
@@ -435,7 +487,7 @@ def main(argv=None):
             raise ScoreError("--spread-over must be at least 1")
         result, rows = score(args.split, args.arms, args.results_dir, args.frozen_dir, args.k, args.retrieval_only,
                              parse_build(args.build), args.spread_over, args.pair and [tuple(p) for p in args.pair],
-                             args.require_complete)
+                             args.require_complete, args.twins)
     except ScoreError as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2

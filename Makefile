@@ -4,7 +4,7 @@ DATASET ?= finmultihopqa
 PY ?= uv run python
 PORT ?= 8000
 
-.PHONY: freeze check questions answers score test test-generation serve test-backend ingest eval eval-fresh
+.PHONY: freeze check questions answers score audit test test-generation serve test-backend ingest eval eval-fresh
 
 freeze:        ## rebuild the frozen slice and corpus for DATASET
 	$(PY) datasets/$(DATASET)/freeze_slice.py data/$(DATASET)/test.parquet
@@ -23,6 +23,9 @@ answers:       ## answer one split with one arm, offline by default: make answer
 score:         ## score saved answers on one population: make score SPLIT=dev ARMS="vector hybrid"
 	$(if $(SPLIT),,$(error SPLIT is required: dev, retrieval or test))
 	$(PY) evaluation/$(DATASET)/score.py --split $(SPLIT) $(ARMS) $(SCORE_ARGS)
+
+audit:         ## evaluator only: count year-label and duplicate-filing effects; check twins.json and question_tags.json
+	$(PY) evaluation/$(DATASET)/label_audit.py
 
 test:          ## unit tests for DATASET on synthetic data: the scorer, then the question export
 	$(PY) -m unittest discover -s evaluation/$(DATASET)
