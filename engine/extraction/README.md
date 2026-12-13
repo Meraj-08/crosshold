@@ -22,12 +22,18 @@ make pilot-dryrun IDS=<ids file> MAX_USD=2                   # stand-in model, i
 make pilot IDS=<ids file> MAX_USD=3 REAL_API=1 MODEL=claude-sonnet-5-5   # real API, HydraDB; spends money
 ```
 
-The real target refuses to run without `REAL_API=1`, and stops before any call that could take
-spend past `MAX_USD`. Replies are cached in `.cache/extraction/<dataset>/<model>/` (with
+The real target requires `REAL_API=1`. Each uncached request reserves one input
+token per UTF-8 byte of the system message, user message and serialized schema,
+plus 1,000 overhead tokens and the full output limit (default 6,000). The
+runner checks recorded spend plus all outstanding reservations against
+`MAX_USD` before admitting a request. A failed call keeps its reservation
+against the cap. Automatic SDK retries are disabled. This is a local estimate
+using the prices in `llm.py`. Replies are cached in `.cache/extraction/<dataset>/<model>/` (with
 `usage.jsonl`), so rerunning the same ids is free. Reports go to
 `results/<dataset>/pilot/<model>/report.{md,json}`.
 
-The in-memory store needs the `kuzu` package, in the dev dependency group (`uv sync`).
+Stand-in runs default to in-memory Kuzu, installed by `uv sync` in the dev group.
+An explicit HydraDB stand-in run requires a separate `--namespace dryrun-<name>`.
 
 ## Reading a pilot report
 

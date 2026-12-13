@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import sys
 import time
 from collections import Counter, defaultdict
@@ -33,7 +34,7 @@ from engine.extraction.prepare import (
     split_passage,
 )
 from engine.extraction.spine import build_spine
-from engine.extraction.store import ROOT, open_graph
+from engine.extraction.store import ROOT, is_dryrun_namespace, open_graph
 from engine.ontology.schema import SPINE_TYPES
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
@@ -406,14 +407,22 @@ def parse_args(argv=None):
     ap.add_argument("--effort", default="low")
     ap.add_argument("--max-tokens", type=int, default=6000, help="output cap per call; also the cap's worst case")
     ap.add_argument("--concurrency", type=int, default=8)
-    ap.add_argument("--store", default="hydradb", help="hydradb, memory, or kuzu:<path>")
+    ap.add_argument("--store", help="hydradb (real default), memory (stand-in default), or kuzu:<path>")
     ap.add_argument("--namespace", help="graph namespace, default the dataset; dryrun-* for throwaway runs")
     ap.add_argument("--cache-dir", help="default .cache/extraction/<dataset>")
     ap.add_argument("--out", help="report directory, default results/<dataset>/pilot/<model>")
     ap.add_argument("--paths", type=int, default=5, help="evidence paths to show per kind")
     args = ap.parse_args(argv)
+    if not math.isfinite(args.max_usd) or args.max_usd < 0:
+        ap.error("--max-usd must be finite and nonnegative")
+    if args.max_tokens <= 0 or args.concurrency <= 0:
+        ap.error("--max-tokens and --concurrency must be positive")
     if not (args.real_api or args.stand_in):
         ap.error("pass --stand-in for a dry run, or --real-api to call the model (spends money)")
+    if args.store is None:
+        args.store = "memory" if args.stand_in else "hydradb"
+    if args.stand_in and args.store == "hydradb" and not is_dryrun_namespace(args.namespace):
+        ap.error("stand-in HydraDB runs require a separate --namespace dryrun-<name>")
     if Path(args.ids).name in FORBIDDEN_INPUTS:
         ap.error(f"{args.ids} holds question ids or gold evidence; extraction takes passage ids only")
     if args.model not in PRICES:

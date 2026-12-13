@@ -61,6 +61,10 @@ def open_store(kind: str, dataset: str):
 DRYRUN_PREFIX = "dryrun-"
 
 
+def is_dryrun_namespace(namespace: str | None) -> bool:
+    return re.fullmatch(rf"{DRYRUN_PREFIX}[a-z0-9-]+", namespace or "") is not None
+
+
 def open_graph(kind: str, dataset: str, namespace: str | None = None) -> SelfGraph:
     """SelfGraph over the dataset's namespace (or a throwaway `dryrun-*` one) with the Crosshold schema.
 
@@ -84,7 +88,7 @@ async def drop_dryrun_namespace(graph: SelfGraph, namespace: str) -> int:
     SelfGraph 0.3.0 has no namespace delete, and every node it writes carries `ns`, so this is one
     scoped DETACH DELETE. Returns the number of nodes deleted.
     """
-    if not re.fullmatch(rf"{DRYRUN_PREFIX}[a-z0-9-]+", namespace):
+    if not is_dryrun_namespace(namespace):
         raise ValueError(f"refusing to drop {namespace!r}: only {DRYRUN_PREFIX}* namespaces ([a-z0-9-]) are throwaway")
     # HydraDB's Cypher takes only literal property values, so the checked name is inlined.
     count = await graph.run_cypher(f"MATCH (n) WHERE n.ns = '{namespace}' RETURN count(*) AS c")

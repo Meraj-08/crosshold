@@ -52,7 +52,7 @@ class CachedAnthropic:
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.usage_log = self.cache_dir / "usage.jsonl"
-        self._client = anthropic.AsyncAnthropic()
+        self._client = anthropic.AsyncAnthropic(max_retries=0)
         self._gate = asyncio.Semaphore(concurrency)
         self._log_lock = asyncio.Lock()
 

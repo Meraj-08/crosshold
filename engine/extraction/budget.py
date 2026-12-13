@@ -1,7 +1,6 @@
 """Hard spending cap around the cached model client.
 
-Before each call that is not already cached, the client reserves the call's worst case:
-input estimated generously from characters (CHARS_PER_TOKEN, plus a fixed overhead) and the full
+Before each uncached call, reserve one token per input byte, a fixed overhead and the full
 max_tokens of output. A call runs only if
 
     spent so far + reserved by calls in flight + this call's worst case <= cap
@@ -14,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 from pathlib import Path
 from typing import TypeVar
 
@@ -24,7 +24,6 @@ from engine.extraction.llm import PRICES, CachedAnthropic
 
 T = TypeVar("T", bound=BaseModel)
 
-CHARS_PER_TOKEN = 3.0  # Claude averages about 3.5-4 characters per token on filing prose; 3 is the safe side
 OVERHEAD_TOKENS = 1000  # structured-output instructions the API adds to the prompt
 
 
@@ -38,8 +37,8 @@ class BudgetedClient:
     """SelfGraph LLMClient that wraps CachedAnthropic and enforces a hard cap in USD."""
 
     def __init__(self, inner: CachedAnthropic, cap_usd: float, *, price_as: str | None = None) -> None:
-        if cap_usd < 0:
-            raise ValueError("cap must be zero or more")
+        if not math.isfinite(cap_usd) or cap_usd < 0:
+            raise ValueError("cap must be finite and nonnegative")
         self.inner = inner
         self.cap = float(cap_usd)
         self.price_model = price_as or inner.model
@@ -57,8 +56,8 @@ class BudgetedClient:
 
     def worst_case(self, system: str, user: str, output: type[BaseModel]) -> float:
         schema = json.dumps(output.model_json_schema())
-        tokens_in = (len(system) + len(user) + len(schema)) / CHARS_PER_TOKEN + OVERHEAD_TOKENS
-        return self.cost(int(tokens_in) + 1, self.inner.max_tokens)
+        tokens_in = len((system + user + schema).encode()) + OVERHEAD_TOKENS
+        return self.cost(tokens_in, self.inner.max_tokens)
 
     def spent(self) -> float:
         """Paid spend since this client was created, from the usage log."""
@@ -93,6 +92,10 @@ class BudgetedClient:
             self._reserved += need
         try:
             return await self.inner.generate(system=system, user=user, output=output)
+        except BaseException:
+            # A failed request may still be billed without a usage-log entry.
+            self._spent += need
+            raise
         finally:
             async with self._lock:
                 self._reserved -= need

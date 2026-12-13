@@ -111,10 +111,18 @@ def test_cache_makes_rerun_free_and_cap_stops_before_exceeding(tmp_path):
     assert tiny.stopped and tiny.spent() == 0
 
 
+def test_failed_request_keeps_its_reservation(tmp_path):
+    client = BudgetedClient(stand_in_client(tmp_path, max_tokens=6000), 0.12, price_as="claude-sonnet-5-5")
+    extractor = PassageExtractor(client)
+    failure = asyncio.run(extractor.extract_piece(piece(PROSE + " " + FAIL_MARKER)))
+    assert failure.status == "failed"
+    assert 0.06 < client.spent() <= client.cap
+    assert asyncio.run(extractor.extract_piece(piece())).status == "budget"
+
+
 def test_cap_holds_under_concurrency(tmp_path):
     texts = [PROSE + f" Variant {i}." for i in range(20)]
-    # Each call reserves its worst case (about $0.086 at Sonnet prices with 6,000 output tokens),
-    # so with 20 calls in flight at once the cap admits one and stops the rest.
+    # The output reservation alone exceeds half the cap at this client's default limit.
     client = BudgetedClient(stand_in_client(tmp_path), 0.12, price_as="claude-sonnet-5-5")
     ex = PassageExtractor(client)
 
@@ -210,6 +218,11 @@ def test_pilot_refuses_without_mode_flag_and_gold_inputs(tmp_path):
         pilot.parse_args(["--ids", "frozen/gold_passages.json", "--max-usd", "1", "--stand-in"])
     with pytest.raises(SystemExit):
         pilot.parse_args(["--ids", "x.json", "--max-usd", "1", "--stand-in", "--real-api"])
+    offline = ["--ids", "sample.json", "--max-usd", "1", "--stand-in"]
+    assert pilot.parse_args(offline).store == "memory"
+    with pytest.raises(SystemExit):
+        pilot.parse_args(offline + ["--store", "hydradb"])
+    assert pilot.parse_args(offline + ["--store", "hydradb", "--namespace", "dryrun-test"]).store == "hydradb"
 
 
 def test_dryrun_namespace_guard_and_drop():
@@ -269,3 +282,11 @@ def test_pilot_completion_and_exit_codes(tmp_path):
     replay = report("replay")
     assert replay["completion"]["extraction_complete"] is True and replay["stopped_by_cap"] is False
     assert replay["usage"]["cached_calls"] == 2 and replay["usage"]["simulated_calls"] == 0
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-1"])
+def test_invalid_cap_is_rejected_before_client_creation(value):
+    from engine.extraction.pilot import parse_args
+
+    with pytest.raises(SystemExit):
+        parse_args(["--stand-in", "--ids", "sample", "--max-usd", value])
