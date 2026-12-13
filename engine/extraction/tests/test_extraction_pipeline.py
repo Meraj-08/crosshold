@@ -4,7 +4,7 @@ import json
 import pytest
 
 from engine.extraction import llm as llm_module
-from engine.extraction.budget import BudgetedClient
+from engine.extraction.budget import BudgetedClient, usage_rows
 from engine.extraction.extractor import (
     ExtractedEntity as E,
     ExtractedRelation as R,
@@ -95,6 +95,36 @@ def test_refusal_and_cut_off_are_recorded(tmp_path):
     skipped = asyncio.run(ex.extract_piece(piece("| a | b |\n" * 30)))
     assert [ok.status, refused.status, cut.status, skipped.status] == ["extracted", "refused", "failed", "no_prose"]
     assert "max_tokens" in cut.error
+    rows = usage_rows(client.inner.usage_log)
+    assert len(rows) == 3 and all(not row["cached"] for row in rows)
+    assert client.spent() == pytest.approx(sum(client.cost(r["input_tokens"], r["output_tokens"]) for r in rows))
+    assert len(list(tmp_path.glob("*/*.json"))) == 1
+
+
+def test_unknown_usage_stops_queued_and_future_requests(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    async def timeout(**kwargs):
+        await asyncio.sleep(0)
+        raise TimeoutError("unknown usage")
+
+    sdk = Mock()
+    sdk.return_value.messages.parse = Mock(side_effect=timeout)
+    monkeypatch.setattr(llm_module.anthropic, "AsyncAnthropic", sdk)
+    inner = llm_module.CachedAnthropic("claude-sonnet-5-5", tmp_path, concurrency=1)
+    sdk.assert_called_once_with(max_retries=0)
+    client = BudgetedClient(inner, 2)
+    ex = PassageExtractor(client)
+
+    async def run():
+        return await asyncio.gather(*(ex.extract_piece(piece(PROSE + str(i))) for i in range(2)))
+
+    first, queued = asyncio.run(run())
+    assert "TimeoutError" in first.error
+    assert queued.status in ("failed", "budget")
+    assert client.stopped and client.spent() == 0
+    assert asyncio.run(ex.extract_piece(piece())).status == "budget"
+    sdk.return_value.messages.parse.assert_called_once()
 
 
 def test_cache_makes_rerun_free_and_cap_stops_before_exceeding(tmp_path):
@@ -111,12 +141,23 @@ def test_cache_makes_rerun_free_and_cap_stops_before_exceeding(tmp_path):
     assert tiny.stopped and tiny.spent() == 0
 
 
-def test_failed_request_keeps_its_reservation(tmp_path):
-    client = BudgetedClient(stand_in_client(tmp_path, max_tokens=6000), 0.12, price_as="claude-sonnet-5-5")
+def test_byte_reservation_includes_schema_and_output(tmp_path):
+    client = BudgetedClient(stand_in_client(tmp_path, max_tokens=6000), 2, price_as="claude-sonnet-5-5")
+    schema = json.dumps(PassageFacts.model_json_schema())
+    required = client.cost(len(("£€" + schema).encode()) + 1000, 6000)
+    assert client.worst_case("£", "€", PassageFacts) == required
+
+
+def test_log_failure_stops_requests(tmp_path, monkeypatch):
+    client = BudgetedClient(stand_in_client(tmp_path), 2, price_as="claude-sonnet-5-5")
+
+    async def fail(*args, **kwargs):
+        raise OSError("cannot record usage")
+
+    monkeypatch.setattr(client.inner, "_record", fail)
     extractor = PassageExtractor(client)
-    failure = asyncio.run(extractor.extract_piece(piece(PROSE + " " + FAIL_MARKER)))
-    assert failure.status == "failed"
-    assert 0.06 < client.spent() <= client.cap
+    assert asyncio.run(extractor.extract_piece(piece())).status == "failed"
+    assert client.stopped and client.inner._usage_unknown
     assert asyncio.run(extractor.extract_piece(piece())).status == "budget"
 
 
@@ -205,7 +246,7 @@ def test_pilot_end_to_end(tmp_path, capsys):
 
     assert pilot.main(argv[:-2] + ["--out", str(tmp_path / "out2")]) == pilot.EXIT_INCOMPLETE  # refusal again
     rerun = json.loads((tmp_path / "out2" / "report.json").read_text())
-    assert rerun["usage"]["simulated_calls"] == 0 and rerun["usage"]["real_spend_usd"] == 0
+    assert rerun["usage"]["simulated_calls"] == 1 and rerun["usage"]["real_spend_usd"] == 0
     assert rerun["graph_namespace_totals"] == rep["graph_namespace_totals"]
 
 

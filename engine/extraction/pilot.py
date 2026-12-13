@@ -7,8 +7,8 @@ Real pilot, only when told to (spends money, writes to HydraDB):
     uv run python -m engine.extraction.pilot --ids IDS --max-usd 5 --real-api --model claude-sonnet-5-5
 
 The run refuses to start without exactly one of --stand-in or --real-api, and stops before the
-next model call could take spend past --max-usd (see budget.py). Every reply is cached under
-.cache/extraction/<dataset>/<model>/, so a rerun of the same ids costs nothing.
+next estimated reservation exceeds --max-usd (see budget.py). Successful replies are cached under
+.cache/extraction/<dataset>/<model>/, so cache hits are free. Unknown charges and in-flight calls can affect actual billing.
 """
 from __future__ import annotations
 
@@ -313,7 +313,7 @@ def render_markdown(rep: dict) -> str:
         "",
         f"Model `{rep['model']}` (priced as `{rep['priced_as']}`), prompt `{rep['prompt_version']}`, "
         f"store `{rep['store']}`, cap ${rep['cap_usd']:.2f}"
-        + (" — **stopped by the cap**" if rep["stopped_by_cap"] else ""),
+        + (" — **budget guard stopped new requests**" if rep["stopped_by_cap"] else ""),
         "",
         ("**Extraction complete.**" if rep["completion"]["extraction_complete"] else
          f"**Extraction INCOMPLETE**: {len(rep['completion']['passages_incomplete'])} passages have blocked, "
@@ -368,7 +368,8 @@ def render_markdown(rep: dict) -> str:
         "",
         "## Usage",
         "",
-        f"- **real spend ${u['real_spend_usd']:.4f}** ({u['real_calls']} real model calls)",
+        f"- **estimated real spend ${u['real_spend_usd']:.4f}** ({u['real_calls']} real model calls with recorded usage)",
+        "- Unknown charges are excluded. Check provider billing before rerunning after a transport failure.",
         f"- simulated: {u['simulated_calls']} stand-in calls, ${u['simulated_cost_usd']:.4f} at `{rep['priced_as']}` "
         "prices (not spent)" if u["simulated_calls"] else "- simulated: none",
         f"- calls {u['calls']} ({u['cached_calls']} cached replays); tokens in {u['input_tokens']:,}, "
@@ -397,7 +398,7 @@ def render_markdown(rep: dict) -> str:
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ids", required=True, help="passage ids: JSON list, {'passage_ids': [...]}, one per line, or 'all'")
-    ap.add_argument("--max-usd", type=float, required=True, help="hard spending cap for this run")
+    ap.add_argument("--max-usd", type=float, required=True, help="local estimated spending limit for this run")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--real-api", action="store_true", help="call the real model API (spends money)")
     mode.add_argument("--stand-in", action="store_true", help="use the offline stand-in model")
@@ -405,7 +406,7 @@ def parse_args(argv=None):
     ap.add_argument("--corpus", help="default data/<dataset>/corpus.jsonl")
     ap.add_argument("--model", default=DEFAULT_MODEL, help="model id; with --stand-in, the price used for the cap")
     ap.add_argument("--effort", default="low")
-    ap.add_argument("--max-tokens", type=int, default=6000, help="output cap per call; also the cap's worst case")
+    ap.add_argument("--max-tokens", type=int, default=6000, help="output token limit reserved per call")
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--store", help="hydradb (real default), memory (stand-in default), or kuzu:<path>")
     ap.add_argument("--namespace", help="graph namespace, default the dataset; dryrun-* for throwaway runs")
