@@ -8,16 +8,17 @@ It makes no model call and needs neither HydraDB nor SelfGraph.
 
 ## Run and test
 
-From the repository root, with Python 3.12:
+From the repository root. Dependencies come from the project's uv environment (`pyproject.toml`, `uv.lock`):
 
 ```bash
-pip install -r backend/requirements.txt
+uv sync
 make serve                  # http://127.0.0.1:8000, reloads on change; PORT=8080 to move it
 make test-backend
 ```
 
-Without `make`: `python -m uvicorn backend.app:app --reload` and `python -m unittest discover -s backend -t .`.
-Add `PY=path/to/python` to the `make` commands if `python` is not the interpreter with the packages.
+Without `make`: `uv run python -m uvicorn backend.app:app --reload` and
+`uv run python -m unittest discover -s backend -t .`. The tests need `httpx2`, which is in the `dev` group that
+`uv sync` installs by default.
 Interactive documentation is served at `/docs`.
 
 Requests from a page on `localhost` or `127.0.0.1`, any port, are allowed by CORS.

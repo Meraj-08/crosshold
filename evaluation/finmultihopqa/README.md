@@ -15,17 +15,18 @@ From the repository root:
 ```bash
 # Score one population. --split has no default.
 make score SPLIT=dev ARMS="vector vector_filtered hybrid"
-python evaluation/finmultihopqa/score.py --split retrieval vector hybrid --retrieval-only
-python evaluation/finmultihopqa/score.py --split test vector hybrid \
+uv run python evaluation/finmultihopqa/score.py --split retrieval vector hybrid --retrieval-only
+uv run python evaluation/finmultihopqa/score.py --split test vector hybrid \
     --build hybrid:cost_usd=42.50,seconds=1800 --pair hybrid vector \
     --out results/finmultihopqa/scores_test.json --per-question results/finmultihopqa/rows_test.jsonl
 
 # Tests, on synthetic answers in fixtures/
 make test
-python -m unittest discover -s evaluation/finmultihopqa
+uv run python -m unittest discover -s evaluation/finmultihopqa
 ```
 
-Add `PY=path/to/python` to the `make` commands if `python` is not on the path. Extra options go in
+The `make` targets run through `uv run`. The scorer has no dependencies, so any Python 3.12 or later also runs it
+directly. Extra options go in
 `SCORE_ARGS`, for example `make score SPLIT=dev ARMS="vector hybrid" SCORE_ARGS="--k 5"`.
 
 | Option | Meaning |

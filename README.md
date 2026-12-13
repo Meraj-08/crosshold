@@ -89,10 +89,20 @@ and cost and latency per question. The full protocol is in [docs/DESIGN.md](docs
 
 Most of these folders are empty on day one.
 
-## Reproduce the frozen slice
+Rebuilding the slice, scoring saved answers and running the API are the only commands that work so far.
 
-Rebuilding the slice, scoring saved answers and running the API are the only commands that work so far. The rebuild needs Python
-with the packages pinned in [datasets/finmultihopqa/requirements.txt](datasets/finmultihopqa/requirements.txt).
+## Set up
+
+Dependencies are managed with [uv](https://docs.astral.sh/uv/) in `pyproject.toml` and `uv.lock`.
+
+```bash
+uv sync
+```
+
+The `make` targets run through `uv run`, so they use this environment. The lock file holds the `pandas`, `pyarrow` and
+`numpy` versions that reproduce the frozen slice byte for byte.
+
+## Reproduce the frozen slice
 
 1. Download `data/test-00000-of-00001.parquet` from the
    [dataset page](https://huggingface.co/datasets/domyn/FinMultiHopQA) to `data/finmultihopqa/test.parquet`.
@@ -106,7 +116,8 @@ make check DATASET=finmultihopqa
 `make freeze` writes `data/finmultihopqa/corpus.jsonl` and rewrites the frozen files, which must come out unchanged
 (`git status` stays clean). `make check` compares the corpus with the passage contract, the checksums in
 [datasets/finmultihopqa/frozen/manifest.json](datasets/finmultihopqa/frozen/manifest.json) and the benchmark text.
-Add `PY=path/to/python` if `python` is not the interpreter with the packages.
+If a dependency upgrade ever makes `make freeze` change the frozen files, restore them with
+`git checkout datasets/finmultihopqa/frozen` and restore `uv.lock`; do not commit the re-freeze.
 
 ## Score saved answers
 
@@ -116,13 +127,12 @@ make test
 ```
 
 `make score` reads `results/finmultihopqa/<arm>/answers.jsonl` and reports retrieval, citation, error-type, cost and
-latency figures for one population. It needs no packages. Definitions and options are in
+latency figures for one population. The scorer itself uses the standard library only. Definitions and options are in
 [evaluation/finmultihopqa/README.md](evaluation/finmultihopqa/README.md). Answer accuracy is not judged yet.
 
 ## Run the API
 
 ```bash
-pip install -r backend/requirements.txt
 make serve
 make test-backend
 ```

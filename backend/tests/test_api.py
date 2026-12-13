@@ -1,4 +1,4 @@
-"""Tests for the backend API. Run from the repository root: python -m unittest discover -s backend -t .
+"""Tests for the backend API. Run from the repository root: uv run python -m unittest discover -s backend -t .
 
 Each test gets a small made-up data root in a temporary directory:
   finmultihopqa  companies DIS and GM, five passages, one saved scorer result, answers from two arms

@@ -1,6 +1,6 @@
 """Score saved FinMultiHopQA runs: retrieval, citations, error types, cost and latency.
 
-Usage: python evaluation/finmultihopqa/score.py --split {dev,retrieval,test} ARM [ARM ...]
+Usage: uv run python evaluation/finmultihopqa/score.py --split {dev,retrieval,test} ARM [ARM ...]
 Reads  results/finmultihopqa/<arm>/answers.jsonl (contracts/README.md section 4) and
        datasets/finmultihopqa/frozen/ (question ids and gold passages).
 Writes nothing unless --out or --per-question is given. Standard library only, no model calls.

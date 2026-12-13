@@ -1,4 +1,4 @@
-"""Tests for score.py on small synthetic runs. Run: python -m unittest discover -s evaluation/finmultihopqa
+"""Tests for score.py on small synthetic runs. Run: uv run python -m unittest discover -s evaluation/finmultihopqa
 
 fixtures/frozen holds six made-up questions (five reported, one tuning, two in the test subset).
 fixtures/results holds two made-up arms whose expected scores are worked out by hand below:

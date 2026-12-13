@@ -1,4 +1,0 @@
-# Versions that reproduce frozen/ byte for byte (Python 3.12). The dev and test draw uses pandas sampling.
-pandas==3.1.2
-pyarrow==26.0.1
-numpy==2.5.5

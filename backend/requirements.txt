@@ -1,6 +1,0 @@
-# Python 3.12. httpx2 is needed by the tests only (FastAPI's test client).
-fastapi==0.168.0
-starlette==1.10.0
-pydantic==2.14.4
-uvicorn==0.56.0
-httpx2==2.18.1

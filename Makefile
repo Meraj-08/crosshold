@@ -1,6 +1,7 @@
 # One engine, two benchmarks. DATASET is finmultihopqa or finrate.
 DATASET ?= finmultihopqa
-PY ?= python
+# Commands run in the project's uv environment (pyproject.toml, uv.lock). Override PY to use another Python.
+PY ?= uv run python
 PORT ?= 8000
 
 .PHONY: freeze check score test serve test-backend ingest eval eval-fresh
@@ -18,7 +19,7 @@ score:         ## score saved answers on one population: make score SPLIT=dev AR
 test:          ## unit tests of the scorer for DATASET, on synthetic answers
 	$(PY) -m unittest discover -s evaluation/$(DATASET)
 
-serve:         ## run the backend API on http://127.0.0.1:$(PORT) (needs backend/requirements.txt)
+serve:         ## run the backend API on http://127.0.0.1:$(PORT) (reloads on change)
 	$(PY) -m uvicorn backend.app:app --reload --port $(PORT)
 
 test-backend:  ## tests of the backend API

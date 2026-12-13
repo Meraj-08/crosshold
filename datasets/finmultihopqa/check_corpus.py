@@ -1,6 +1,6 @@
 """Check the rebuilt FinMultiHopQA corpus against the passage contract and the frozen manifest.
 
-Usage: python datasets/finmultihopqa/check_corpus.py [data/finmultihopqa/test.parquet]
+Usage: uv run python datasets/finmultihopqa/check_corpus.py [data/finmultihopqa/test.parquet]
 
 Reads data/finmultihopqa/corpus.jsonl and datasets/finmultihopqa/frozen/*.json. Writes nothing.
 - Without the parquet argument: contract, manifest, split and gold checks (standard library only).

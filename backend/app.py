@@ -1,4 +1,4 @@
-"""Crosshold backend API. Run from the repository root: python -m uvicorn backend.app:app --reload
+"""Crosshold backend API. Run from the repository root: uv run python -m uvicorn backend.app:app --reload
 
 Routes and example responses are in backend/README.md.
 - /companies, /evidence, /benchmarks and /compare serve files on disk through backend/store.py.
