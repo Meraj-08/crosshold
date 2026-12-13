@@ -51,6 +51,8 @@ answers, not the benchmark source file. Set `CROSSHOLD_ROOT` to serve another di
 | 404 | `not_found` | No such route |
 | 422 | `invalid_request` | A parameter is missing or malformed |
 | 503 | `corpus_unavailable`, `dataset_unavailable` | The dataset is known but its files are not on disk yet |
+| 503 | `model_unavailable`, `spending_cap_reached` | Generation engine only: no saved reply and no permission to call the model, or the cap is reached |
+| 502 | `retrieval_error`, `model_error` | Generation engine only: the retrieve function returned a passage outside the corpus, or the model call failed |
 
 ## Routes served from files
 
@@ -163,11 +165,31 @@ When the dataset has a questions file (see the proposed addition below), the res
 `"question"`: the question text, or `null` if the file has no text for that id. Without the file the key is absent
 and the response is exactly as shown above.
 
-## Routes served by the engine (placeholder for now)
+## Routes served by the engine (placeholder by default)
 
-These three call one interface, `Engine` in [engine.py](engine.py). The real engine is connected with
-`create_app(engine=...)`; the routes, parameters and response shapes stay the same and `placeholder` becomes
-`false`.
+These three call one interface, `Engine` in [engine.py](engine.py). An engine is connected with
+`create_app(engine=...)` or selected with `CROSSHOLD_ENGINE`; the routes, parameters and response shapes stay the
+same.
+
+### Selecting the engine
+
+| Variable | Meaning |
+| --- | --- |
+| `CROSSHOLD_ENGINE` | `placeholder` (default) or `generation` |
+| `CROSSHOLD_RETRIEVE` | `module:function` of the retrieve function. Default: the stand-in in `engine/generation` |
+| `CROSSHOLD_MODEL` | Answer model id. Default `stand-in`, which asks no model |
+| `CROSSHOLD_ALLOW_API_CALLS=1` | Permit paid calls to that model. Needs `CROSSHOLD_MAX_USD` |
+| `CROSSHOLD_MAX_USD` | Hard cap on what this server process may spend |
+
+With `CROSSHOLD_ENGINE=generation` ([generation_engine.py](generation_engine.py)), `/ask` calls the retrieve function
+and then answer generation ([engine/generation](../engine/generation/README.md)), and `/graph` returns the retrieval
+result. `token_budget` is the context budget. A real model without `CROSSHOLD_ALLOW_API_CALLS=1` is served from saved
+replies only; a question with no saved reply gets `model_unavailable`.
+
+`placeholder` is decided per route. `/history` has no real implementation, so it stays placeholder under every
+engine. `/ask` and `/graph` are marked placeholder whenever a stand-in retrieve function or the stand-in model is
+involved, and their answer records then carry `"arm": "standin"`. `/health` lists `placeholder_routes`. No real
+retrieve function exists yet, so the placeholder remains the default.
 
 Until then `PlaceholderEngine` answers. It takes the first passages of the corpus in id order, whatever the
 question, so that the ids are real and open in `/evidence`. Its text starts with `[placeholder]`, every cost, time

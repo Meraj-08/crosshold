@@ -112,6 +112,31 @@ The first `k` ids are used, in the order returned. A repeated id uses up a rank.
 | `mrr` | 1 / rank of the first gold passage among the first `k`, or 0 |
 | `chain` | 1 if every distinct gold passage is among the first `k` |
 
+These three are **strict**: scored against the frozen gold passage ids. They are the headline figures, and a test
+holds them to the last digit against the scorer's output from before anything below was added
+(`fixtures/expected/`).
+
+### Twin-aware figures, beside the strict ones
+
+`DIS_10k_2023.pdf` and `DIS_10k_2024.pdf` are two text extractions of one filing, Disney's fiscal 2024 10-K. Where
+both files hold the same page and chunk with the same content, the corpus has that content twice, and a system that
+retrieves one copy is scored a miss when the gold names the other.
+
+| Name | Per question |
+| --- | --- |
+| `recall_twin` | Like `recall`, but a passage counts for its twin, and gold that holds both twins counts them as one |
+| `chain_twin` | Like `chain`, on the same footing |
+
+- The twins are the 25 pairs in [twins.json](twins.json), built by `label_audit.py` from corpus text alone: the same
+  page and chunk in those two files, at least 25 letters and digits each, and equal or nearly equal text when only
+  letters and digits are compared. Twenty pairs are equal, five nearly so.
+- Nothing else is a twin. A near-empty passage is not, and neither is a paragraph a company repeats in every year's
+  filing: those are separate disclosures. The scorer refuses a map that pairs anything but those two files.
+- They can only raise a figure. On the reported questions the most they can add is 2.5 points of recall and 4.4 of
+  whole chain, all of it in the 133 questions with gold in those two files.
+- MRR, the outcomes, the missed-passage causes and the citation figures stay strict and have no twin-aware version.
+- If two arms rank differently under the strict and the twin-aware figures, report both and say so.
+
 ### Error types
 
 Each question has one outcome, so the five shares add up to 100%.
@@ -121,17 +146,25 @@ Each question has one outcome, so the five shares add up to 100%.
 | complete (`chain`) | Every gold passage retrieved |
 | `outcome_incomplete_chain` | Some gold passages retrieved, not all |
 | `outcome_wrong_company` | No gold passage, and nothing from any company the gold passages belong to |
-| `outcome_wrong_fiscal_year` | No gold passage; a gold company was reached, but none of its gold filings |
+| `outcome_wrong_fiscal_year` (right company, another filing) | No gold passage; a gold company was reached, but none of its gold filings |
 | `outcome_missing_evidence` | No gold passage although a gold filing was reached, or nothing was returned at all |
 
 The same three causes are also counted per missed gold passage, as a share of the question's gold passages:
 `miss_wrong_company`, `miss_wrong_fiscal_year` and `miss_missing_evidence`. Together with `recall` they add up to 1,
 so they show why an incomplete chain is incomplete.
 
-Company and year are read from the passage id (`DIS_10k_2023.pdf|...`). The year is the benchmark's file-name
-label, which is not the fiscal period for every filing (the 2022 files of the calendar-year companies cover 2021).
-Gold and retrieved passages use the same label, so the count is consistent, but "wrong fiscal year" means "another
-filing of the same company".
+**Read `wrong_fiscal_year` as "right company, another filing".** The report text says so; the two keys keep their
+names so saved results stay comparable. Company and year are read from the passage id (`DIS_10k_2023.pdf|...`), and
+the year is the benchmark's file-name label, not always the fiscal year:
+
+- For COP, CVX, DUK, GM, NEE, SO and XOM the file named 2022 is the fiscal 2021 10-K. Their 2023 and 2024 files
+  match their year.
+- `DIS_10k_2023.pdf` and `DIS_10k_2024.pdf` are the same filing. Retrieving the 2024 copy of a passage whose gold is
+  the 2023 copy is counted here as another filing, although it is the same one. The twin-aware figures show how
+  much that matters.
+
+Gold and retrieved passages use the same label, so the counts are consistent. The label itself is not corrected:
+the questions were written against it.
 
 ### Citations, from `citations`
 
@@ -155,9 +188,41 @@ cost figure it touches gains `mean_with_build`: the mean plus the build total di
 
 ### Breakdowns
 
-Everything is reported for all questions and by `question_type`, `hop_count`, `topology` and `sector`. The first
+Everything is reported for all questions and by `question_type`, `hop_count`, `topology`, `sector` and
+`label_status`, each with the same intervals and paired comparisons. The first
 three come from the question id. Sector comes from the companies of the gold passages; a question whose gold
 passages span two sectors is `Mixed`.
+
+`label_status` groups questions by the files their gold passages are in:
+
+| Value | Gold passages | Reported questions |
+| --- | --- | --- |
+| `correct` | Only in files whose name carries the right year | 941 |
+| `seven_2022` | At least one in a 2022-named file of the seven calendar-year companies (content is fiscal 2021) | 874 |
+| `disney_2023_2024` | At least one in `DIS_10k_2023.pdf` or `DIS_10k_2024.pdf` (one filing, held twice) | 133 |
+
+No question is in both of the last two groups. More than half the reported questions are outside `correct`, so they
+cannot be set aside; the breakdown shows whether a result depends on them.
+
+## Label audit
+
+`label_audit.py` reproduces the counts behind the two sections above and keeps two files in step with the data:
+
+```bash
+make audit                                                   # print the counts; check the two files
+uv run python evaluation/finmultihopqa/label_audit.py --write   # rebuild them
+```
+
+- [twins.json](twins.json): the 25 twin pairs.
+- [question_tags.json](question_tags.json): questions whose named year disagrees with the fiscal period of their
+  evidence. `asks_2022_evidence_fiscal_2021` marks 548 questions (526 reported, 81 of the 360) that name 2022 and not
+  2021 while a gold passage is in a seven-company 2022 file. `asks_2023_evidence_disney_fiscal_2024` marks 21 (all
+  reported, 1 of the 360) that name 2023 and not 2024 while a gold passage is in `DIS_10k_2023.pdf`. The file is for
+  showing answer accuracy with and without these questions once answers are judged. The scorer does not read it yet.
+
+Both files and the script are evaluator code. The tags are derived from the gold passages, so nothing that
+retrieves or answers may read them. The script needs the corpus and the question text on disk (`make freeze`,
+`make questions`) and prints counts only.
 
 ## Populations
 
@@ -197,3 +262,8 @@ These are not fixed by the design document. They are what the scorer does until 
 6. The graph build is spread over the questions of the scored split unless `--spread-over` says otherwise.
 7. Analytic intervals and tests in place of the bootstrap, so the scorer needs no packages and no seed.
 8. Topology is reported as a fourth breakdown, because the claim under test is about cross-company questions.
+9. The twin rule: same page and chunk in the two Disney files, at least 25 letters and digits, equal text or a
+   similarity of at least 0.9 on letters and digits. It gives 25 pairs.
+10. Twin-aware figures exist for recall and whole chain only, and the strict figures remain the headline.
+11. `label_status` puts both Disney files in one group, the mislabelled 2023 file and the correctly named 2024 file,
+    because the twin problem touches both.

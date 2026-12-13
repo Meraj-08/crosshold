@@ -25,6 +25,18 @@ class ApiError(Exception):
         self.status, self.code, self.message = status, code, message
 
 
+def json_lines(text):
+    """The non-blank lines of a JSON Lines file. Split on the newline only: str.splitlines() also breaks
+    on U+2028, U+2029, U+0085 and form feed, which a writer using ensure_ascii=False leaves inside strings."""
+    return [line for line in text.split("\n") if line.strip()]
+
+
+def nulls_last(values):
+    """A sort key for a tuple of fields any of which may be null: nulls sort after everything else, and a
+    null is never compared with a value, so sorting cannot raise TypeError."""
+    return tuple((value is None, 0 if value is None else value) for value in values)
+
+
 def filing_reference(passage):
     """Where a passage comes from in the original filing. A FinMultiHopQA passage id is
     <source_file>|<page_id>|<chunk_id>; for any other id form those three fields are null."""
@@ -60,7 +72,7 @@ class Store:
     def corpus(self, dataset):
         """{passage_id: passage} in id order, or None when the corpus has not been built."""
         def parse(text):
-            passages = (json.loads(line) for line in text.splitlines() if line.strip())
+            passages = (json.loads(line) for line in json_lines(text))
             return {p["passage_id"]: p for p in sorted((p for p in passages if p.get("dataset") == dataset),
                                                        key=lambda p: p["passage_id"])}
         return self._read(self.root / "data" / dataset / "corpus.jsonl", parse)
@@ -86,13 +98,13 @@ class Store:
             raise ApiError(503, "dataset_unavailable", f"nothing on disk for {dataset} yet: no company list and no corpus")
         filings = {}
         for p in (corpus or {}).values():
-            key = (p["company"], p["fiscal_year"], p.get("filing_type"), p.get("filing_date"))
+            key = (p.get("company"), p.get("fiscal_year"), p.get("filing_type"), p.get("filing_date"))
             filings[key] = filings.get(key, 0) + 1
         companies = []
-        for company in sorted(listed if listed is not None else {k[0] for k in filings}):
-            own = sorted((k, n) for k, n in filings.items() if k[0] == company)
+        for company in sorted(listed if listed is not None else {k[0] for k in filings}, key=lambda c: nulls_last([c])):
+            own = sorted(((k, n) for k, n in filings.items() if k[0] == company), key=lambda item: nulls_last(item[0]))
             companies.append({"company": company,
-                              "fiscal_years": sorted({k[1] for k, _ in own}),
+                              "fiscal_years": sorted({k[1] for k, _ in own}, key=lambda year: nulls_last([year])),
                               "passages": sum(n for _, n in own) if corpus is not None else None,
                               "filings": [{"fiscal_year": k[1], "filing_type": k[2], "filing_date": k[3], "passages": n}
                                           for k, n in own]})
@@ -103,7 +115,7 @@ class Store:
         Only the two named fields are taken from each line; anything else in the file is ignored."""
         def parse(text):
             found = {}
-            for line in text.splitlines():
+            for line in json_lines(text):
                 try:
                     record = json.loads(line)
                 except ValueError:
@@ -143,7 +155,7 @@ class Store:
         """{question_id: answer record} for one arm. Lines that are not records of this dataset are skipped."""
         def parse(text):
             records = {}
-            for line in text.splitlines():
+            for line in json_lines(text):
                 try:
                     record = json.loads(line)
                 except ValueError:

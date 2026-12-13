@@ -2,11 +2,12 @@
 
 Routes and example responses are in backend/README.md.
 - /companies, /evidence, /benchmarks and /compare serve files on disk through backend/store.py.
-- /ask, /graph and /history go through the Engine in backend/engine.py. Until a real engine is passed
-  to create_app(), they return placeholder data marked "placeholder": true.
+- /ask, /graph and /history go through the Engine in backend/engine.py. By default that is the
+  placeholder, whose data is marked "placeholder": true. CROSSHOLD_ENGINE=generation selects
+  backend/generation_engine.py instead.
 Every route takes the dataset explicitly. Nothing here reads the gold passages or reference answers.
 """
-import datetime, os
+import datetime, inspect, os
 from pathlib import Path
 from typing import Optional
 
@@ -36,8 +37,11 @@ class AskRequest(BaseModel):
 
 def create_app(root=None, engine=None):
     """root: the directory holding datasets/, data/ and results/ (default: the repository, or $CROSSHOLD_ROOT).
-    engine: an Engine from backend/engine.py (default: the placeholder)."""
+    engine: an Engine from backend/engine.py (default: what $CROSSHOLD_ENGINE selects, else the placeholder)."""
     store = Store(root or os.environ.get("CROSSHOLD_ROOT") or ROOT)
+    if engine is None and (os.environ.get("CROSSHOLD_ENGINE") or "placeholder") != "placeholder":
+        from .generation_engine import from_environment  # imported only when asked for: it loads the model client
+        engine = from_environment(store)
     engine = engine or PlaceholderEngine(store)
     app = FastAPI(title="Crosshold API", version="0.1.0")
     app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
@@ -75,7 +79,7 @@ def create_app(root=None, engine=None):
             datasets[dataset] = {"corpus_passages": None if corpus is None else len(corpus),
                                  "questions": None if questions is None else len(questions),
                                  "benchmarks": len(store.benchmarks(dataset)), "arms_with_answers": store.arms(dataset)}
-        return {"status": "ok", "engine": {"name": engine.name, "placeholder": engine.placeholder}, "datasets": datasets}
+        return {"status": "ok", "engine": engine.describe(), "datasets": datasets}
 
     @app.get("/companies")
     def companies(dataset: str = Query(...)):
@@ -123,18 +127,20 @@ def create_app(root=None, engine=None):
     # ---- served by the engine ----
 
     @app.post("/ask")
-    def ask(body: AskRequest):
+    async def ask(body: AskRequest):
         store.check_dataset(body.dataset)
         if body.arm not in ARMS:
             raise ApiError(422, "invalid_request", f"arm: {body.arm!r} is not one of {', '.join(ARMS)}")
         answer = engine.ask(body.dataset, body.question, body.arm, body.top_k, body.token_budget, body.question_id)
-        return reply(body.dataset, engine.placeholder, request=body.model_dump(), answer=answer)
+        if inspect.isawaitable(answer):
+            answer = await answer
+        return reply(body.dataset, engine.is_placeholder("ask"), request=body.model_dump(), answer=answer)
 
     @app.get("/graph")
     def graph(dataset: str = Query(...), question: str = Query(..., min_length=1),
               top_k: int = Query(TOP_K, ge=1, le=50), token_budget: int = Query(TOKEN_BUDGET, ge=1)):
         store.check_dataset(dataset)
-        return reply(dataset, engine.placeholder, question=question,
+        return reply(dataset, engine.is_placeholder("graph"), question=question,
                      retrieval=engine.graph(dataset, question, top_k, token_budget))
 
     @app.get("/history")
@@ -148,7 +154,7 @@ def create_app(root=None, engine=None):
                 as_of = datetime.date.fromisoformat(as_of).isoformat()
             except ValueError:
                 raise ApiError(422, "invalid_request", f"as_of: {as_of!r} is not a date in the form YYYY-MM-DD")
-        return reply(dataset, engine.placeholder, company=company, topic=topic, as_of=as_of,
+        return reply(dataset, engine.is_placeholder("history"), company=company, topic=topic, as_of=as_of,
                      periods=engine.history(dataset, company, topic, as_of))
 
     return app
