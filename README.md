@@ -89,9 +89,20 @@ and cost and latency per question. The full protocol is in [docs/DESIGN.md](docs
 
 Most of these folders are empty on day one.
 
-## Reproduce the frozen slice
+Rebuilding the slice, scoring saved answers and running the API are the only commands that work so far.
 
-This is the only command that works so far. It needs Python with `pandas` and `pyarrow`.
+## Set up
+
+Dependencies are managed with [uv](https://docs.astral.sh/uv/) in `pyproject.toml` and `uv.lock`.
+
+```bash
+uv sync
+```
+
+The `make` targets run through `uv run`, so they use this environment. The lock file holds the `pandas`, `pyarrow` and
+`numpy` versions that reproduce the frozen slice byte for byte.
+
+## Reproduce the frozen slice
 
 1. Download `data/test-00000-of-00001.parquet` from the
    [dataset page](https://huggingface.co/datasets/domyn/FinMultiHopQA) to `data/finmultihopqa/test.parquet`.
@@ -99,9 +110,39 @@ This is the only command that works so far. It needs Python with `pandas` and `p
 
 ```bash
 make freeze DATASET=finmultihopqa
+make questions DATASET=finmultihopqa   # optional: question text for the API
+make check DATASET=finmultihopqa
 ```
 
-The output must match the checksums in [datasets/finmultihopqa/frozen/manifest.json](datasets/finmultihopqa/frozen/manifest.json).
+`make freeze` writes `data/finmultihopqa/corpus.jsonl` and rewrites the frozen files, which must come out unchanged
+(`git status` stays clean). `make check` compares the corpus with the passage contract, the checksums in
+[datasets/finmultihopqa/frozen/manifest.json](datasets/finmultihopqa/frozen/manifest.json) and the benchmark text.
+`make questions` writes `data/finmultihopqa/questions.jsonl` with the id and text of each frozen question and
+nothing else; it is a proposed shared file, described in [backend/README.md](backend/README.md).
+If a dependency upgrade ever makes `make freeze` change the frozen files, restore them with
+`git checkout datasets/finmultihopqa/frozen` and restore `uv.lock`; do not commit the re-freeze.
+
+## Score saved answers
+
+```bash
+make score SPLIT=dev ARMS="vector hybrid"
+make test
+```
+
+`make score` reads `results/finmultihopqa/<arm>/answers.jsonl` and reports retrieval, citation, error-type, cost and
+latency figures for one population. The scorer itself uses the standard library only. Definitions and options are in
+[evaluation/finmultihopqa/README.md](evaluation/finmultihopqa/README.md). Answer accuracy is not judged yet.
+
+## Run the API
+
+```bash
+make serve
+make test-backend
+```
+
+The API serves companies, passages, saved scores and saved answers from disk. `/ask`, `/graph` and `/history` return
+placeholder data, marked `"placeholder": true`, until the engine exists. Routes and example responses are in
+[backend/README.md](backend/README.md).
 
 Planned, not written yet: `make ingest`, `make eval` (reruns from cached model calls) and `make eval-fresh` (no cache),
 each taking `DATASET=finmultihopqa` or `DATASET=finrate`.

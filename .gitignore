@@ -1,4 +1,4 @@
-# benchmark text is CC-BY-NC and is rebuilt by scripts/freeze_slice.py
+# benchmark text is CC-BY-NC and is rebuilt by datasets/finmultihopqa/freeze_slice.py
 data/
 .hydradb/
 .cache/
