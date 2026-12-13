@@ -30,7 +30,7 @@ class Runner(unittest.TestCase):
         return R.run(split=split, arm=arm, root=self.root, log=lambda line: None, **options)
 
     def answers(self, arm="standin"):
-        return [json.loads(line) for line in (self.out / arm / "answers.jsonl").read_text().splitlines()]
+        return [json.loads(line) for line in (self.out / arm / "answers.jsonl").read_text().split("\n") if line]
 
     def with_model(self, transport, retrieve=None, **options):
         """Run a priced model whose calls go to `transport`, as the real client would be used."""
@@ -99,6 +99,41 @@ class OfflineRun(Runner):
                                    "--results-dir", str(self.out), "--frozen-dir", str(self.root / "datasets" / FM / "frozen")],
                                   capture_output=True, text=True)
         self.assertEqual(reported.returncode, 2)                                    # tuning answers are not a reported score
+
+
+class LineBreaks(Runner):
+    """Passages and questions may hold U+2028, U+2029, U+0085 or a form feed unescaped. Only a newline ends a record."""
+
+    ODD = "\u2028 line separator, \u2029 paragraph separator, \x85 next line, \x0c form feed"
+
+    def setUp(self):
+        super().setUp()
+        raw = lambda records: "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records)
+        self.passages = [{**p, "text": f"{p['text']} {self.ODD}"} for p in PASSAGES]
+        self.questions = {q: f"{t} {self.ODD}" for q, t in QUESTIONS.items()}
+        (self.root / "data" / FM / "corpus.jsonl").write_text(raw(self.passages))
+        (self.root / "data" / FM / "questions.jsonl").write_text(raw({"question_id": q, "question": t} for q, t in self.questions.items()))
+        for name in ("corpus.jsonl", "questions.jsonl"):
+            text = (self.root / "data" / FM / name).read_text()
+            self.assertGreater(len(text.splitlines()), text.count("\n"))   # splitlines() would cut these records
+
+    def test_the_model_reads_whole_passages_and_the_whole_question(self):
+        transport = Transport()
+        manifest = self.with_model(transport, max_usd=1.0)
+        self.assertEqual((manifest["counts"]["answered"], manifest["complete"]), (3, True))
+        expected, _ = build_context(self.questions[DEV[0]], self.passages, 6000)
+        self.assertEqual(transport.calls[0], expected)
+        self.assertEqual(transport.calls[0].count(self.ODD.strip()), len(PASSAGES) + 1)
+
+    def test_the_stand_in_path_and_a_resume_cope_too(self):
+        self.assertEqual(self.run_arm(limit=1)["counts"]["answered"], 1)
+        path = self.out / "standin" / "answers.jsonl"
+        kept = [json.loads(line) for line in path.read_text().split("\n") if line]
+        path.write_text("".join(json.dumps({**r, "explanation": self.ODD}, ensure_ascii=False) + "\n" for r in kept))   # as another writer might
+        manifest = self.run_arm()
+        self.assertEqual((manifest["counts"]["answered"], manifest["this_run"]["model_calls"]), (3, 2))
+        self.assertEqual([r["question_id"] for r in self.answers()], DEV)
+        self.assertEqual(self.answers()[0]["explanation"], self.ODD)
 
 
 class Resume(Runner):

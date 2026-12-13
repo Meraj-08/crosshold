@@ -189,7 +189,8 @@ def load_answers(path, arm, split, ids, gold, other, retrieval_only=False):
     path, wanted, other_name, records, seen, ignored = Path(path), set(ids), other[0], {}, set(), 0
     if not path.is_file():
         raise ScoreError(f"{path}: no answers file for arm {arm!r}")
-    for number, line in enumerate(path.read_text().splitlines(), 1):
+    # Split on "\n" only: str.splitlines() would also break inside an answer that holds U+2028 or the like.
+    for number, line in enumerate(path.read_text().split("\n"), 1):
         if not line.strip():
             continue
         def refuse(why):

@@ -9,6 +9,8 @@ contract-shaped records filled with the first passages of the corpus, zero cost 
 text that says it is a placeholder. Nothing it returns is a result.
 """
 
+from .store import nulls_last
+
 PLACEHOLDER_ARM = "placeholder"
 PLACEHOLDER_NOTICE = ("Placeholder data: no engine is connected. The passages are the first ones in the corpus, "
                       "not retrieved for this request, and every number is zero. Not a measured result.")
@@ -35,7 +37,8 @@ class Engine:
         raise NotImplementedError
 
     def history(self, dataset, company, topic, as_of):
-        """A company's disclosures by fiscal period. Returns a list of periods, oldest first, each
+        """A company's disclosures by fiscal period. Returns a list of periods, oldest first (a period
+        with no year or no date after those that have one), each
         {"fiscal_year", "filing_type", "filing_date", "public_as_of", "disclosures": [{"passage_id", "summary"}]}.
         `public_as_of` says whether the filing was public on `as_of`; null when either date is unknown."""
         raise NotImplementedError
@@ -71,10 +74,10 @@ class PlaceholderEngine(Engine):
     def history(self, dataset, company, topic, as_of):
         periods = {}
         for p in (self.store.corpus(dataset) or {}).values():
-            if p["company"] == company:
-                periods.setdefault((p["fiscal_year"], p.get("filing_type"), p.get("filing_date")), []).append(p)
+            if p.get("company") == company:
+                periods.setdefault((p.get("fiscal_year"), p.get("filing_date"), p.get("filing_type")), []).append(p)
         return [{"fiscal_year": year, "filing_type": filing_type, "filing_date": filing_date,
                  "public_as_of": None if as_of is None or filing_date is None else filing_date <= as_of,
                  "disclosures": [{"passage_id": p["passage_id"], "summary": "[placeholder] Not a summary of this passage."}
                                  for p in passages[:2]]}
-                for (year, filing_type, filing_date), passages in sorted(periods.items(), key=lambda kv: (kv[0][0], str(kv[0][2])))]
+                for (year, filing_date, filing_type), passages in sorted(periods.items(), key=lambda kv: nulls_last(kv[0]))]

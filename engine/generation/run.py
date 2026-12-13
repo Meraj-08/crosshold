@@ -41,8 +41,14 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def lines(text):
+    """The non-blank lines of a JSON Lines text. Split on the newline only: str.splitlines() also breaks on
+    U+2028, U+2029, U+0085 and form feed, which may sit unescaped inside a passage or a question."""
+    return [line for line in text.split("\n") if line.strip()]
+
+
 def read_jsonl(path):
-    return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
+    return [json.loads(line) for line in lines(Path(path).read_text())]
 
 
 def load_retrieve(spec):
@@ -130,7 +136,7 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
         if raw and not raw.endswith("\n"):
             raw = raw[:raw.rfind("\n") + 1]
             answers_path.write_text(raw)
-        for record in map(json.loads, raw.splitlines()):
+        for record in map(json.loads, lines(raw)):
             if record.get("question_id") not in set(ids) or record.get("arm") != arm:
                 raise Refused(f"{answers_path.relative_to(root)} holds a record that is not a {split} answer of {arm}")
             done[record["question_id"]] = record
@@ -169,7 +175,7 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
         """Write the manifest and failures.jsonl, and leave answers.jsonl in split order (atomically), so
         that a rerun from saved replies produces the same bytes whatever order the answers arrived in."""
         records = [done[q] for q in ids if q in done]
-        if records and [json.loads(line)["question_id"] for line in answers_path.read_text().splitlines()] != [r["question_id"] for r in records]:
+        if records and [json.loads(line)["question_id"] for line in lines(answers_path.read_text())] != [r["question_id"] for r in records]:
             tmp = answers_path.with_suffix(".tmp")
             tmp.write_text("".join(json.dumps(r) + "\n" for r in records))
             os.replace(tmp, answers_path)

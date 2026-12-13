@@ -18,7 +18,7 @@ def _corpus(dataset):
     """[(passage_id, words, text)] for a dataset, read once from data/<dataset>/corpus.jsonl."""
     path = Path(os.environ.get("CROSSHOLD_ROOT") or ROOT) / "data" / dataset / "corpus.jsonl"
     if path not in _corpora:
-        passages = (json.loads(line) for line in path.read_text().splitlines() if line.strip())
+        passages = (json.loads(line) for line in path.read_text().split("\n") if line.strip())  # newline only, as in run.py
         _corpora[path] = sorted((p["passage_id"], frozenset(WORD.findall(p["text"].lower())), p["text"]) for p in passages)
     return _corpora[path]
 

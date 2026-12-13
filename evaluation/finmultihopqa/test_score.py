@@ -309,6 +309,35 @@ class Populations(Fixture):
             run(arms=["alpha", "alpha"])
 
 
+class LineBreaks(Fixture):
+    """A record ends at a newline and nowhere else. str.splitlines() would also end it at U+2028, U+2029,
+    U+0085 and form feed, which a writer using ensure_ascii=False leaves unescaped inside a string."""
+
+    ODD = "\u2028 line separator, \u2029 paragraph separator, \x85 next line, \x0c form feed"
+
+    def write_raw(self, arm, records):
+        (self.tmp / arm).mkdir(exist_ok=True)
+        (self.tmp / arm / "answers.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
+        text = (self.tmp / arm / "answers.jsonl").read_text()
+        self.assertGreater(len(text.splitlines()), text.count("\n"))      # the file really would be cut by splitlines()
+        return self.tmp
+
+    def test_an_answer_with_those_characters_is_one_record(self):
+        gold = json.loads((FROZEN / "gold_passages.json").read_text())
+        records = [record("alpha", q, answer=f"Text with {self.ODD}.", explanation=self.ODD, passage_ids=gold[q], citations=gold[q])
+                   for q in (A, B, C, D, E)]
+        result, _ = run(arms=["alpha"], results=self.write_raw("alpha", records))
+        alpha = result["arms"]["alpha"]
+        self.assertEqual((alpha["records"], alpha["missing"]), (5, 0))
+        self.assertMean(alpha["overall"], "recall", 1.0)
+        self.assertMean(alpha["overall"], "citation_recall", 1.0)
+
+    def test_a_refusal_names_the_line_counted_by_newlines(self):
+        records = [record("alpha", A, answer=self.ODD), record("alpha", B, answer=self.ODD), record("alpha", F)]
+        with self.assertRaisesRegex(S.ScoreError, r"answers\.jsonl:3: .*refusing to mix dev questions"):
+            run(arms=["alpha"], results=self.write_raw("alpha", records))
+
+
 class Statistics(unittest.TestCase):
     def test_wilson(self):
         self.assertEqual(S.wilson(0, 10), [0.0, 0.277533])
