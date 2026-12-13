@@ -1,6 +1,6 @@
-# Overlap
+# Crosshold
 
-Financial relationships across companies and time, on SEC annual reports.
+What connects the companies on your watchlist, traced through their SEC filings.
 Built for Prove It, the HydraDB hackathon (13 to 15 December 2026), on
 [HydraDB](https://github.com/hydra-db/hydradb) and [SelfGraph](https://github.com/hydra-db/selfgraph).
 
