@@ -109,7 +109,7 @@ each taking `DATASET=finmultihopqa` or `DATASET=finrate`.
 ## Team
 
 - **Meraj** ([@Meraj-08](https://github.com/Meraj-08)): graph retrieval, HydraDB and SelfGraph, FinMultiHopQA.
-- **Kamran**: vector baselines, evaluation runner, Fin-RATE, frontend.
+- **Kamran** ([@MohamedKamran](https://github.com/MohamedKamran)): vector baselines, evaluation runner, Fin-RATE, frontend.
 
 ## Licence
 
