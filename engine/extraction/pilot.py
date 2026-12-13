@@ -1,7 +1,7 @@
 """Extraction pilot: spine + extraction for a file of passage ids, then a report.
 
-Dry run, stand-in model, no network (needs kuzu for the in-memory store):
-    uv run --with kuzu python -m engine.extraction.pilot --ids IDS --max-usd 1 --stand-in --store memory
+Dry run, stand-in model, no network:
+    uv run python -m engine.extraction.pilot --ids IDS --max-usd 1 --stand-in --store memory
 
 Real pilot, only when told to (spends money, writes to HydraDB):
     uv run python -m engine.extraction.pilot --ids IDS --max-usd 5 --real-api --model claude-sonnet-5-5

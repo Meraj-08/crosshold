@@ -27,5 +27,4 @@ spend past `MAX_USD`. Replies are cached in `.cache/extraction/<dataset>/<model>
 `usage.jsonl`), so rerunning the same ids is free. Reports go to
 `results/<dataset>/pilot/<model>/report.{md,json}`.
 
-The in-memory store needs the `kuzu` package, which is not a project dependency; the make
-targets add it with `uv run --with kuzu`.
+The in-memory store needs the `kuzu` package, in the dev dependency group (`uv sync`).

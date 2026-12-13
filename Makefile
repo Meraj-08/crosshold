@@ -23,7 +23,7 @@ IDS ?=
 
 pilot-dryrun:  ## extraction pilot with the offline stand-in model and an in-memory graph; no network
 	@test -n "$(IDS)" -a -n "$(MAX_USD)" || { echo "usage: make pilot-dryrun IDS=<ids file> MAX_USD=<cap>"; exit 2; }
-	uv run --with kuzu python -m engine.extraction.pilot --dataset $(DATASET) --ids "$(IDS)" \
+	uv run python -m engine.extraction.pilot --dataset $(DATASET) --ids "$(IDS)" \
 		--max-usd $(MAX_USD) --model $(MODEL) --stand-in --store memory
 
 pilot:         ## REAL extraction pilot: calls the model API (needs REAL_API=1) and writes to HydraDB
@@ -32,4 +32,4 @@ pilot:         ## REAL extraction pilot: calls the model API (needs REAL_API=1) 
 		--max-usd $(MAX_USD) --model $(MODEL) --store hydradb $(if $(filter 1,$(REAL_API)),--real-api,)
 
 test-extraction: ## tests for engine/extraction and engine/ontology (offline)
-	uv run --with kuzu --with pytest python -m pytest engine/extraction engine/ontology -q
+	uv run --with pytest python -m pytest engine/extraction engine/ontology -q

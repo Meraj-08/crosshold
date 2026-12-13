@@ -1,8 +1,8 @@
 """Open the dataset's graph: HydraDB for real runs, embedded Kuzu for dry runs and tests.
 
 HydraDB: the node infrastructure/hydradb.sh starts for the dataset (own container, ports and
-data directory), namespace = dataset name. Kuzu needs the `kuzu` package, which is not a project
-dependency; run with `uv run --with kuzu`.
+data directory), namespace = dataset name. Kuzu comes from the `kuzu` package
+in the dev dependency group (`uv sync`).
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def open_store(kind: str, dataset: str):
             from selfgraph import KuzuStore
             import kuzu  # noqa: F401
         except ImportError as exc:
-            raise RuntimeError("the Kuzu store needs the kuzu package: run with `uv run --with kuzu`") from exc
+            raise RuntimeError("the Kuzu store needs the kuzu package: run `uv sync` (kuzu is in the dev group)") from exc
         if kind == "memory":
             return KuzuStore(":memory:")
         path = Path(kind.split(":", 1)[1])
