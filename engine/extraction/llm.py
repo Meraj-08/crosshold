@@ -2,8 +2,8 @@
 
 SelfGraph reports neither token usage nor caches calls, and `make eval` must rerun from
 saved model responses. This client implements SelfGraph's LLMClient protocol
-(`generate(system=, user=, output=)`), stores every reply on disk keyed by the full
-request, and appends one usage record per call.
+(`generate(system=, user=, output=)`), stores successful replies on disk keyed by the full
+request, and appends one usage record per response with known usage.
 
 Credentials come from the environment (`ant auth login` or ANTHROPIC_API_KEY). None are read here.
 """
@@ -44,6 +44,7 @@ class CachedAnthropic:
         max_tokens: int = 8000,
         concurrency: int = 8,
         fresh: bool = False,
+        client=None,
     ) -> None:
         self.model = model
         self.effort = effort
@@ -52,7 +53,9 @@ class CachedAnthropic:
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.usage_log = self.cache_dir / "usage.jsonl"
-        self._client = anthropic.AsyncAnthropic()
+        self._client = client if client is not None else anthropic.AsyncAnthropic(max_retries=0)
+        self._budgeted = False
+        self._usage_unknown = False
         self._gate = asyncio.Semaphore(concurrency)
         self._log_lock = asyncio.Lock()
 
@@ -88,16 +91,29 @@ class CachedAnthropic:
             return output.model_validate(saved["parsed"])
 
         async with self._gate:
-            started = time.monotonic()
-            response = await self._client.messages.parse(
-                model=self.model,
-                max_tokens=self.max_tokens,
-                system=system,
-                messages=[{"role": "user", "content": user}],
-                output_format=output,
-                output_config={"effort": self.effort},
-            )
-            seconds = time.monotonic() - started
+            # Recheck inside the gate so queued calls cannot bypass a failed request.
+            if self._budgeted and self._usage_unknown:
+                raise RuntimeError("previous request has unknown usage")
+            try:
+                started = time.monotonic()
+                response = await self._client.messages.parse(
+                    model=self.model,
+                    max_tokens=self.max_tokens,
+                    system=system,
+                    messages=[{"role": "user", "content": user}],
+                    output_format=output,
+                    output_config={"effort": self.effort},
+                )
+                seconds = time.monotonic() - started
+                usage = {
+                    "input_tokens": response.usage.input_tokens,
+                    "output_tokens": response.usage.output_tokens,
+                }
+                await self._record(key, output.__name__, usage, seconds, cached=False)
+            except BaseException:
+                # Includes cancellation and failures writing the accounting record.
+                self._usage_unknown = True
+                raise
 
         if response.stop_reason == "refusal":
             raise Refused(f"{output.__name__}: model declined ({response.stop_details})")
@@ -105,15 +121,12 @@ class CachedAnthropic:
             raise RuntimeError(f"{output.__name__}: reply cut off at max_tokens={self.max_tokens}")
 
         parsed = response.parsed_output
-        usage = {
-            "input_tokens": response.usage.input_tokens,
-            "output_tokens": response.usage.output_tokens,
-        }
+        if parsed is None:
+            raise RuntimeError(f"{output.__name__}: missing parsed output")
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps({"parsed": parsed.model_dump(mode="json"), "usage": usage, "seconds": seconds}))
         os.replace(tmp, path)
-        await self._record(key, output.__name__, usage, seconds, cached=False)
         return parsed
 
 

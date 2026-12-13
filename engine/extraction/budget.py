@@ -1,0 +1,107 @@
+"""Per-run local spending estimate for the cached model client.
+
+Reserve one token per UTF-8 input byte plus fixed overhead plus the full output allowance for each in-flight call.
+Token estimates, schema overhead and list prices can differ from provider billing.
+If the SDK fails before returning usage, or logging fails, stop new paid requests.
+Already dispatched requests may still incur charges. The log excludes unknown charges
+and previous runs. Reconcile with provider billing before restarting after such a failure.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+from pathlib import Path
+from typing import TypeVar
+
+from pydantic import BaseModel
+
+from engine.extraction.extractor import BudgetStop
+from engine.extraction.llm import PRICES, CachedAnthropic
+
+T = TypeVar("T", bound=BaseModel)
+
+OVERHEAD_TOKENS = 1000  # structured-output instructions the API adds to the prompt
+
+
+def price(model: str) -> tuple[float, float]:
+    if model not in PRICES:
+        raise ValueError(f"no list price for {model!r} in engine/extraction/llm.py; cannot enforce a cap")
+    return PRICES[model]
+
+
+class BudgetedClient:
+    """SelfGraph LLMClient that wraps CachedAnthropic and limits estimated spend in USD."""
+
+    def __init__(self, inner: CachedAnthropic, cap_usd: float, *, price_as: str | None = None) -> None:
+        if not math.isfinite(cap_usd) or cap_usd < 0:
+            raise ValueError("cap must be finite and nonnegative")
+        self.inner = inner
+        self.cap = float(cap_usd)
+        self.price_model = price_as or inner.model
+        self.price_in, self.price_out = price(self.price_model)
+        inner._budgeted = True
+        self.stopped = False
+        self._reserved = 0.0
+        self._spent = 0.0
+        self._lock = asyncio.Lock()
+        log = inner.usage_log
+        self.log_offset = log.stat().st_size if log.exists() else 0
+        self._pos = self.log_offset
+
+    def cost(self, input_tokens: int, output_tokens: int) -> float:
+        return (input_tokens * self.price_in + output_tokens * self.price_out) / 1e6
+
+    def worst_case(self, system: str, user: str, output: type[BaseModel]) -> float:
+        schema = json.dumps(output.model_json_schema())
+        tokens_in = len((system + user + schema).encode()) + OVERHEAD_TOKENS
+        return self.cost(tokens_in, self.inner.max_tokens)
+
+    def spent(self) -> float:
+        """Paid spend since this client was created, from the usage log."""
+        log = self.inner.usage_log
+        if log.exists():
+            with log.open("rb") as f:
+                f.seek(self._pos)
+                chunk = f.read()
+            complete = chunk[: chunk.rfind(b"\n") + 1]
+            self._pos += len(complete)
+            for line in complete.decode().splitlines():
+                row = json.loads(line)
+                if not row["cached"]:
+                    self._spent += self.cost(row["input_tokens"], row["output_tokens"])
+        return self._spent
+
+    def _cached(self, system: str, user: str, output: type[BaseModel]) -> bool:
+        key = self.inner._key(system, user, output)
+        return not self.inner.fresh and (self.inner.cache_dir / key[:2] / f"{key}.json").exists()
+
+    async def generate(self, *, system: str, user: str, output: type[T]) -> T:
+        if self._cached(system, user, output):
+            return await self.inner.generate(system=system, user=user, output=output)
+        need = self.worst_case(system, user, output)
+        async with self._lock:
+            committed = self.spent() + self._reserved
+            if self.stopped or committed + need > self.cap:
+                self.stopped = True
+                raise BudgetStop(
+                    f"cap ${self.cap:.2f}: spent+in flight ${committed:.4f}, next estimate ${need:.4f}"
+                )
+            self._reserved += need
+        try:
+            return await self.inner.generate(system=system, user=user, output=output)
+        finally:
+            async with self._lock:
+                self._reserved -= need
+                if self.inner._usage_unknown:
+                    self.stopped = True
+
+
+def usage_rows(log: Path, offset: int = 0) -> list[dict]:
+    """Usage records written at or after a byte offset of the log."""
+    if not log.exists():
+        return []
+    with log.open("rb") as f:
+        f.seek(offset)
+        data = f.read().decode()
+    return [json.loads(line) for line in data.splitlines() if line.strip()]
