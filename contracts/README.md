@@ -55,12 +55,13 @@ retrieve(question: str, dataset: str, top_k: int, token_budget: int) -> dict
 `passage_ids` is ranked best first. `graph_paths` is empty for systems that use no graph.
 The function receives the question text only: no gold answers, evidence, patterns or reasoning steps.
 
-## 4. Answer (`results/<dataset>/<system>/answers.jsonl`)
+## 4. Answer (`results/<dataset>/<arm>/answers.jsonl`)
 
 ```json
 {
   "question_id": "qualitative_2hop_cross_company-00012",
-  "system": "hybrid",
+  "dataset": "finmultihopqa",
+  "arm": "hybrid",
   "answer": "",
   "explanation": "",
   "citations": ["passage_id"],
@@ -73,23 +74,23 @@ The function receives the question text only: no gold answers, evidence, pattern
 }
 ```
 
-Graders read `answer` and `passage_ids`. The frontend reads the whole record.
+Graders score `answer`, and score `passage_ids` and `citations` separately. The frontend reads the whole record.
 
-## 5. Systems
+## 5. Arms
 
 | Name | What it is | Owner |
 | --- | --- | --- |
-| `vector` | Keyword plus dense search with a reranker | Kamran |
-| `vector_filtered` | `vector` with a company and year filter | Kamran |
+| `vector` | Dense vector search, the required baseline | Kamran |
+| `vector_filtered` | Dense plus keyword search with a company and year filter and a reranker | Kamran |
 | `selfgraph_stock` | SelfGraph retrieval as shipped | Meraj |
-| `hybrid` | Graph retrieval on HydraDB plus `vector` | Meraj |
+| `hybrid` | Graph retrieval on HydraDB plus vector search | Meraj |
 | `hybrid_no_walk` | `hybrid` with the graph walk switched off | Meraj |
 
 ## 6. Evaluation rules, both benchmarks
 
-- Same answer model, answer prompt, context token budget and passage text for every system within a benchmark.
+- Same answer model, answer prompt, context token budget and passage text for every arm within a benchmark.
 - Same embedding model wherever a vector index is used.
 - Same cost accounting: model tokens priced at list price, graph build reported both separately and spread across questions.
-- Questions frozen before any run. Tuning on `dev_ids.json` only. The reported set runs once per system.
+- Questions frozen before any run. Tuning on `dev_ids.json` only. The reported set runs once per arm.
 - Nobody changes `engine/` while a reported run is in progress.
 - A reported run is published whatever it shows.

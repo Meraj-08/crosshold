@@ -38,8 +38,8 @@ relations never enter the corpus, the graph or any prompt except the judge's.
 
 All use the same passages, answer model, prompt and passage budget.
 
-1. Keyword plus vector search with a reranker.
-2. System 1 with a company and year filter.
+1. Dense vector search, the required baseline.
+2. Dense plus keyword search with a company and year filter and a reranker, the strongest fair baseline.
 3. SelfGraph retrieval as shipped.
 4. Graph retrieval on HydraDB plus vector search (the main system).
 5. System 4 with the graph walk switched off (control).

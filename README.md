@@ -23,7 +23,7 @@ Every answer shows its path through the graph and its source passages.
 
 The full protocol was committed before any model ran: [docs/DESIGN.md](docs/DESIGN.md).
 The frozen ids and checksums are in [datasets/finmultihopqa/frozen/](datasets/finmultihopqa/frozen/).
-Interfaces are in [contracts/](contracts/README.md) and ownership in [docs/OWNERSHIP.md](docs/OWNERSHIP.md).
+Interfaces are in [contracts/](contracts/README.md) and the team plan in [docs/TEAM_PLAN.md](docs/TEAM_PLAN.md).
 
 ## Rebuild the frozen slice
 
