@@ -91,8 +91,8 @@ Most of these folders are empty on day one.
 
 ## Reproduce the frozen slice
 
-These are the only commands that work so far. They need Python with the packages pinned in
-[datasets/finmultihopqa/requirements.txt](datasets/finmultihopqa/requirements.txt).
+Rebuilding the slice and scoring saved answers are the only commands that work so far. The rebuild needs Python
+with the packages pinned in [datasets/finmultihopqa/requirements.txt](datasets/finmultihopqa/requirements.txt).
 
 1. Download `data/test-00000-of-00001.parquet` from the
    [dataset page](https://huggingface.co/datasets/domyn/FinMultiHopQA) to `data/finmultihopqa/test.parquet`.
@@ -107,6 +107,17 @@ make check DATASET=finmultihopqa
 (`git status` stays clean). `make check` compares the corpus with the passage contract, the checksums in
 [datasets/finmultihopqa/frozen/manifest.json](datasets/finmultihopqa/frozen/manifest.json) and the benchmark text.
 Add `PY=path/to/python` if `python` is not the interpreter with the packages.
+
+## Score saved answers
+
+```bash
+make score SPLIT=dev ARMS="vector hybrid"
+make test
+```
+
+`make score` reads `results/finmultihopqa/<arm>/answers.jsonl` and reports retrieval, citation, error-type, cost and
+latency figures for one population. It needs no packages. Definitions and options are in
+[evaluation/finmultihopqa/README.md](evaluation/finmultihopqa/README.md). Answer accuracy is not judged yet.
 
 Planned, not written yet: `make ingest`, `make eval` (reruns from cached model calls) and `make eval-fresh` (no cache),
 each taking `DATASET=finmultihopqa` or `DATASET=finrate`.

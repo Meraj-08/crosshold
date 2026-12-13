@@ -1,0 +1,27 @@
+{
+ "qualitative_2hop_cross_company-00001": [
+  "COP_10k_2023.pdf|page_1|chunk_1",
+  "XOM_10k_2023.pdf|page_2|chunk_1"
+ ],
+ "qualitative_2hop_cross_year-00006": [
+  "NEE_10k_2022.pdf|page_1|chunk_1",
+  "NEE_10k_2023.pdf|page_1|chunk_1"
+ ],
+ "qualitative_2hop_intra_doc-00003": [
+  "GM_10k_2024.pdf|page_9|chunk_1"
+ ],
+ "quantitative_2hop_cross_company-00004": [
+  "DIS_10k_2023.pdf|page_3|chunk_1",
+  "GM_10k_2023.pdf|page_4|chunk_1"
+ ],
+ "quantitative_3hop_cross_year_type1-00002": [
+  "DUK_10k_2022.pdf|page_5|chunk_1",
+  "DUK_10k_2023.pdf|page_6|chunk_2",
+  "DUK_10k_2024.pdf|page_7|chunk_1"
+ ],
+ "quantitative_3hop_intra_doc_type2-00005": [
+  "SO_10k_2024.pdf|page_10|chunk_1",
+  "SO_10k_2024.pdf|page_11|chunk_1",
+  "SO_10k_2024.pdf|page_12|chunk_1"
+ ]
+}
