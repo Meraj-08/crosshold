@@ -1,43 +1,119 @@
 # Crosshold
 
-What connects the companies on your watchlist, traced through their SEC filings.
-Built for Prove It, the HydraDB hackathon (13 to 15 December 2026), on
-[HydraDB](https://github.com/hydra-db/hydradb) and [SelfGraph](https://github.com/hydra-db/selfgraph).
+**What connects the companies on your watchlist, traced through their SEC filings.**
 
-**Status: day one. The FinMultiHopQA slice is frozen. No system has been run and there are no results yet.**
+Crosshold turns annual reports into a graph on [HydraDB](https://github.com/hydra-db/hydradb) using
+[SelfGraph](https://github.com/hydra-db/selfgraph), and answers questions that span companies and years.
+Every answer shows the path it took through the graph and the passages it relied on.
 
-## What it is
+Built for Prove It, the HydraDB hackathon, 13 to 15 December 2026.
 
-An analyst loads a watchlist of companies and sees which of them share a financial
-metric, joint-venture stake, instrument, regulation or risk, with the exact sentence
-from each filing. A second view tracks one company across fiscal 2022 to 2024.
-Every answer shows its path through the graph and its source passages.
+> **Status: day one.** The FinMultiHopQA slice and the evaluation protocol are frozen and committed.
+> No system has been run yet, so there are no results in this repository.
+
+## What it does
+
+An analyst loads a watchlist and asks questions such as:
+
+- Which of these companies hold a stake in the same joint venture?
+- Which of them disclose the same financial instrument or fall under the same regulation?
+- How did this company describe its segments in fiscal 2022, and how does the 2024 report present the same period?
+
+Crosshold answers with the companies involved, the concept that links them, and the exact passage from each filing.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Filing passages] --> B[SelfGraph extraction]
+    B --> C[(HydraDB graph)]
+    A --> D[Vector and keyword index]
+    Q[Question] --> E[Graph walk]
+    Q --> F[Vector search]
+    C --> E
+    D --> F
+    E --> G[Merge within one passage budget]
+    F --> G
+    G --> H[Answer model]
+    H --> I[Answer, graph path, cited passages]
+```
+
+Graph retrieval and vector search run side by side over the same passages and merge into one passage budget.
+A control arm switches the graph walk off and keeps everything else, so the walk's contribution can be measured on its own.
 
 ## How it is measured
 
-- **Primary benchmark:** [FinMultiHopQA](https://huggingface.co/datasets/domyn/FinMultiHopQA), official `test` split.
-- **Second benchmark:** [Fin-RATE](https://huggingface.co/datasets/GGLabYale/Fin-RATE), run by the same engine. Its slice is not frozen yet.
-- **Corpus:** eight companies chosen by a fixed rule, 24 filings, 2,143 passages.
-- **Questions:** all 2,038 test questions those companies can answer. 90 are for tuning and never reported; 1,948 are reported.
-- **Compared against:** vector search, and vector search with a company and year filter, using the same passages, answer model and passage budget.
+Two benchmarks, one engine. Scores are kept separate and each run is published whatever it shows.
 
-The full protocol was committed before any model ran: [docs/DESIGN.md](docs/DESIGN.md).
-The frozen ids and checksums are in [datasets/finmultihopqa/frozen/](datasets/finmultihopqa/frozen/).
-Interfaces are in [contracts/](contracts/README.md) and the team plan in [docs/TEAM_PLAN.md](docs/TEAM_PLAN.md).
+| | FinMultiHopQA (primary) | Fin-RATE (second) |
+| --- | --- | --- |
+| Source | [domyn/FinMultiHopQA](https://huggingface.co/datasets/domyn/FinMultiHopQA), official `test` split | [GGLabYale/Fin-RATE](https://huggingface.co/datasets/GGLabYale/Fin-RATE) |
+| Question it answers | Does the graph walk recover a whole chain of evidence? | Does structured retrieval cut wrong-company and wrong-year answers? |
+| Corpus | 8 companies, 24 filings, 2,143 passages | Not frozen yet |
+| Questions | 2,038 answerable: 90 for tuning, 1,948 reported | Not frozen yet |
+| Owner | Meraj | Kamran |
+| Results | None yet | None yet |
 
-## Rebuild the frozen slice
+Five arms run on each benchmark with the same passages, answer model, prompt and passage budget:
 
-Download `data/test-00000-of-00001.parquet` from the dataset page to `data/finmultihopqa/test.parquet`, then:
+| Arm | What it tests |
+| --- | --- |
+| `vector` | Dense vector search, the required baseline |
+| `vector_filtered` | Dense plus keyword search with a company and year filter and a reranker: the strongest fair baseline |
+| `selfgraph_stock` | SelfGraph retrieval as shipped |
+| `hybrid` | Graph retrieval on HydraDB plus vector search: the main system |
+| `hybrid_no_walk` | `hybrid` with the graph walk switched off |
+
+Reported for every arm: Recall@10, MRR, whole-chain recall, answer accuracy from a blind judge, retrieval errors by type,
+and cost and latency per question. The full protocol is in [docs/DESIGN.md](docs/DESIGN.md).
+
+### Known limits
+
+- The FinMultiHopQA corpus holds the benchmark's gold passages for eight companies, not whole filings, so retrieval is easier than on full reports.
+- Six of those eight companies are energy or utility companies. Results are reported by sector as well as by question type.
+- Most questions name the concept that links their evidence, so a tie with the filtered baseline is expected on many of them and will be reported as a tie.
+- SelfGraph reads prose, not tables. Tables stay as passage text.
+
+## Repository map
+
+| Path | What is there |
+| --- | --- |
+| [contracts/](contracts/README.md) | Passage, retrieval and answer formats, arm names, shared evaluation rules |
+| [datasets/](datasets/) | One adapter and one frozen slice per benchmark |
+| `engine/` | Extraction, graph retrieval, vector retrieval, reranker, fusion, answer generation |
+| `evaluation/` | Runner, shared metrics, and per-benchmark scoring |
+| `backend/`, `frontend/` | API and the analyst interface |
+| `results/` | Saved outputs per benchmark and arm |
+| [docs/DESIGN.md](docs/DESIGN.md) | Evaluation protocol, committed before any run |
+| [docs/TEAM_PLAN.md](docs/TEAM_PLAN.md) | Ownership, timeline and checkpoints |
+
+Most of these folders are empty on day one.
+
+## Reproduce the frozen slice
+
+This is the only command that works so far. It needs Python with `pandas` and `pyarrow`.
+
+1. Download `data/test-00000-of-00001.parquet` from the
+   [dataset page](https://huggingface.co/datasets/domyn/FinMultiHopQA) to `data/finmultihopqa/test.parquet`.
+2. Run:
 
 ```bash
 make freeze DATASET=finmultihopqa
 ```
 
-The output must match the checksums in `datasets/finmultihopqa/frozen/manifest.json`. Needs `pandas` and `pyarrow`.
+The output must match the checksums in [datasets/finmultihopqa/frozen/manifest.json](datasets/finmultihopqa/frozen/manifest.json).
+
+Planned, not written yet: `make ingest`, `make eval` (reruns from cached model calls) and `make eval-fresh` (no cache),
+each taking `DATASET=finmultihopqa` or `DATASET=finrate`.
+
+## Team
+
+- **Meraj** ([@Meraj-08](https://github.com/Meraj-08)): graph retrieval, HydraDB and SelfGraph, FinMultiHopQA.
+- **Kamran**: vector baselines, evaluation runner, Fin-RATE, frontend.
 
 ## Licence
 
 The code is MIT licensed; see [LICENSE](LICENSE). The benchmark data is not ours and keeps its own terms.
 
 FinMultiHopQA is CC-BY-NC-4.0. This repository holds question ids and passage ids only;
-the passage text is rebuilt locally and is not redistributed here.
+the passage text is rebuilt locally and is not redistributed here. Fin-RATE is MIT licensed.
