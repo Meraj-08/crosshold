@@ -4,7 +4,7 @@ import json
 import pytest
 
 from engine.extraction import llm as llm_module
-from engine.extraction.budget import BudgetedClient
+from engine.extraction.budget import BudgetedClient, usage_rows
 from engine.extraction.extractor import (
     ExtractedEntity as E,
     ExtractedRelation as R,
@@ -95,6 +95,36 @@ def test_refusal_and_cut_off_are_recorded(tmp_path):
     skipped = asyncio.run(ex.extract_piece(piece("| a | b |\n" * 30)))
     assert [ok.status, refused.status, cut.status, skipped.status] == ["extracted", "refused", "failed", "no_prose"]
     assert "max_tokens" in cut.error
+    rows = usage_rows(client.inner.usage_log)
+    assert len(rows) == 3 and all(not row["cached"] for row in rows)
+    assert client.spent() == pytest.approx(sum(client.cost(r["input_tokens"], r["output_tokens"]) for r in rows))
+    assert len(list(tmp_path.glob("*/*.json"))) == 1
+
+
+def test_unknown_usage_stops_queued_and_future_requests(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    async def timeout(**kwargs):
+        await asyncio.sleep(0)
+        raise TimeoutError("unknown usage")
+
+    sdk = Mock()
+    sdk.return_value.messages.parse = Mock(side_effect=timeout)
+    monkeypatch.setattr(llm_module.anthropic, "AsyncAnthropic", sdk)
+    inner = llm_module.CachedAnthropic("claude-sonnet-5-5", tmp_path, concurrency=1)
+    sdk.assert_called_once_with(max_retries=0)
+    client = BudgetedClient(inner, 2)
+    ex = PassageExtractor(client)
+
+    async def run():
+        return await asyncio.gather(*(ex.extract_piece(piece(PROSE + str(i))) for i in range(2)))
+
+    first, queued = asyncio.run(run())
+    assert "TimeoutError" in first.error
+    assert queued.status in ("failed", "budget")
+    assert client.stopped and client.spent() == 0
+    assert asyncio.run(ex.extract_piece(piece())).status == "budget"
+    sdk.return_value.messages.parse.assert_called_once()
 
 
 def test_cache_makes_rerun_free_and_cap_stops_before_exceeding(tmp_path):
@@ -197,7 +227,7 @@ def test_pilot_end_to_end(tmp_path, capsys):
 
     assert pilot.main(argv[:-2] + ["--out", str(tmp_path / "out2")]) == pilot.EXIT_INCOMPLETE  # refusal again
     rerun = json.loads((tmp_path / "out2" / "report.json").read_text())
-    assert rerun["usage"]["simulated_calls"] == 0 and rerun["usage"]["real_spend_usd"] == 0
+    assert rerun["usage"]["simulated_calls"] == 1 and rerun["usage"]["real_spend_usd"] == 0
     assert rerun["graph_namespace_totals"] == rep["graph_namespace_totals"]
 
 

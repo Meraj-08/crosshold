@@ -1,14 +1,10 @@
-"""Hard spending cap around the cached model client.
+"""Per-run local spending estimate for the cached model client.
 
-Before each call that is not already cached, the client reserves the call's worst case:
-input estimated generously from characters (CHARS_PER_TOKEN, plus a fixed overhead) and the full
-max_tokens of output. A call runs only if
-
-    spent so far + reserved by calls in flight + this call's worst case <= cap
-
-so the run stops *before* it could exceed the cap, also with calls running concurrently. Once a
-call is refused, every later call is refused too. Spend is read from the client's usage log
-(uncached rows written since this client was created), priced at list price.
+Reserve estimated input plus the full output allowance for each in-flight call.
+Character counts, schema overhead and list prices can differ from provider billing.
+If the SDK fails before returning usage, or logging fails, stop new paid requests.
+Already dispatched requests may still incur charges. The log excludes unknown charges
+and previous runs. Reconcile with provider billing before restarting after such a failure.
 """
 from __future__ import annotations
 
@@ -35,7 +31,7 @@ def price(model: str) -> tuple[float, float]:
 
 
 class BudgetedClient:
-    """SelfGraph LLMClient that wraps CachedAnthropic and enforces a hard cap in USD."""
+    """SelfGraph LLMClient that wraps CachedAnthropic and limits estimated spend in USD."""
 
     def __init__(self, inner: CachedAnthropic, cap_usd: float, *, price_as: str | None = None) -> None:
         if cap_usd < 0:
@@ -44,6 +40,7 @@ class BudgetedClient:
         self.cap = float(cap_usd)
         self.price_model = price_as or inner.model
         self.price_in, self.price_out = price(self.price_model)
+        inner._budgeted = True
         self.stopped = False
         self._reserved = 0.0
         self._spent = 0.0
@@ -88,7 +85,7 @@ class BudgetedClient:
             if self.stopped or committed + need > self.cap:
                 self.stopped = True
                 raise BudgetStop(
-                    f"cap ${self.cap:.2f}: spent+in flight ${committed:.4f}, next call up to ${need:.4f}"
+                    f"cap ${self.cap:.2f}: spent+in flight ${committed:.4f}, next estimate ${need:.4f}"
                 )
             self._reserved += need
         try:
@@ -96,6 +93,8 @@ class BudgetedClient:
         finally:
             async with self._lock:
                 self._reserved -= need
+                if self.inner._usage_unknown:
+                    self.stopped = True
 
 
 def usage_rows(log: Path, offset: int = 0) -> list[dict]:
