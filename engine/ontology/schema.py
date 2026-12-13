@@ -10,11 +10,11 @@ Spine (built deterministically from corpus metadata, no model):
 Concepts (extracted from passage prose by a model):
     Passage -MENTIONS-> any concept (added by the pipeline, not by the model)
     Company -HAS_SEGMENT-> Segment
-    Company -HOLDS_STAKE_IN-> JointVenture | Company
+    Company | Segment -HOLDS_STAKE_IN-> JointVenture | Company
     Company | Segment -REPORTS_METRIC-> FinancialMetric
     Company -HAS_INSTRUMENT-> FinancialInstrument
-    Company -SUBJECT_TO-> Regulation
-    Company -EXPOSED_TO-> Risk
+    Company | Segment -SUBJECT_TO-> Regulation
+    Company | Segment -EXPOSED_TO-> Risk
     Company | Segment | JointVenture -OPERATES_IN-> Place
     Risk | Regulation -AFFECTS-> Company | Segment | FinancialMetric
 """
@@ -68,11 +68,11 @@ SPINE_RELATIONS = [
 # Relations the model may extract between concepts.
 CONCEPT_RELATIONS = [
     ("HAS_SEGMENT", ["Company"], ["Segment"], "Company reports this business segment."),
-    ("HOLDS_STAKE_IN", ["Company"], ["JointVenture", "Company"], "Company owns an interest or stake in it."),
+    ("HOLDS_STAKE_IN", ["Company", "Segment"], ["JointVenture", "Company"], "Company or segment owns an interest or stake in it."),
     ("REPORTS_METRIC", ["Company", "Segment"], ["FinancialMetric"], "Company or segment reports this measure."),
     ("HAS_INSTRUMENT", ["Company"], ["FinancialInstrument"], "Company issued, holds or uses this instrument."),
-    ("SUBJECT_TO", ["Company"], ["Regulation"], "Company is subject to or affected by this regulation."),
-    ("EXPOSED_TO", ["Company"], ["Risk"], "Company states it is exposed to this risk."),
+    ("SUBJECT_TO", ["Company", "Segment"], ["Regulation"], "Company or segment is subject to or affected by this regulation."),
+    ("EXPOSED_TO", ["Company", "Segment"], ["Risk"], "Company or segment is exposed to this risk."),
     ("OPERATES_IN", ["Company", "Segment", "JointVenture"], ["Place"], "Operates or holds assets in this place."),
     ("AFFECTS", ["Risk", "Regulation"], ["Company", "Segment", "FinancialMetric"], "The risk or rule affects it."),
 ]
@@ -88,7 +88,7 @@ def _relations(rows):
 SCHEMA = Schema.model_validate(
     {
         "name": "crosshold",
-        "version": "0.1",
+        "version": "0.2",
         "entities": [{"name": n, "description": d} for n, d in SPINE_DESCRIPTIONS.items()]
         + [{"name": n, "description": d} for n, d in CONCEPT_TYPES.items() if n != "Company"],
         "relations": _relations(SPINE_RELATIONS) + _relations(CONCEPT_RELATIONS),

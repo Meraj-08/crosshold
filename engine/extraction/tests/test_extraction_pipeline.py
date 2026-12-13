@@ -331,3 +331,57 @@ def test_invalid_cap_is_rejected_before_client_creation(value):
 
     with pytest.raises(SystemExit):
         parse_args(["--stand-in", "--ids", "sample", "--max-usd", value])
+
+
+def test_segment_facts_survive_without_retyping_companies():
+    text = "NEER owns approximately 70% of Duane A rnold. NEER faces risk and NRC rules."
+    obj = PassageFacts(
+        entities=[E(name="NEER", type="Segment"), E(name="Duane Arnold", type="JointVenture"),
+                  E(name="NRC rules", type="Regulation"), E(name="risk", type="Risk"),
+                  E(name="Other Corp", type="Company")],
+        relations=[R(source="NEER", relation="HOLDS_STAKE_IN", target="Duane Arnold",
+                     quote="NEER owns approximately 70% of Duane Arnold."),
+                   R(source="NEER", relation="SUBJECT_TO", target="NRC rules", quote="NRC rules"),
+                   R(source="NEER", relation="EXPOSED_TO", target="risk", quote="faces risk"),
+                   R(source="NextEra Energy", relation="HAS_SEGMENT", target="Other Corp", quote="NEER")])
+    facts, stats = to_facts(piece(text, "NEE"), obj)
+    assert stats["relations"] == stats["quotes_verified"] == 3
+    assert stats["off_schema:Company:HAS_SEGMENT:Company"] == stats["relations_off_schema"] == 1
+    stake = next(r for r in facts["relations"] if r["type"] == "HOLDS_STAKE_IN")
+    assert stake["from_entity"].startswith("segment:")
+    assert stake["to_entity"] == "jointventure:duane-arnold"
+    assert "Duane A rnold" in stake["evidence"][0]["quote"]
+
+
+def test_ocr_citations_are_original_spans():
+    from engine.extraction.evidence import EvidenceText
+
+    text = "Duke E nergy, through its G U &amp;I segm ent, has a 7.5% equity ownership interest in Sabal T rail."
+    assert EvidenceText(text).match(
+        "Duke Energy, through its GU&I segment, has a 7.5% equity ownership interest in Sabal Trail."
+    ) == text
+    raw = "The ﬁrm’s non‑cash  adjust-\nment for Café."
+    assert EvidenceText(raw).match("The firm's noncash adjustment for Cafe\u0301.") == raw
+    assert EvidenceText(text).match("a 75% equity ownership interest") is None
+    assert EvidenceText(text).match("a 7.6% equity ownership interest") is None
+    assert EvidenceText(text).match("5% equity") is None
+    assert EvidenceText(text).match("a 7") is None
+    assert EvidenceText("12 34").match("1234") is None
+    assert EvidenceText("decrease -7.5%").match("decrease 7.5%") is None
+    assert EvidenceText("before\n| hidden |\nafter").match("before after") is None
+    assert EvidenceText("before\n| hidden |\nafter").match("hidden") is None
+
+
+def test_metric_evidence_keeps_qualifiers_by_source_and_counts_duplicates():
+    statement = ("Amounts for Southern Company exclude regulatory assets of $173 million and $190 million "
+                 "at December 31, 2023 and 2022, respectively, adjusted for pension costs.")
+    second = "Adjusted regulatory assets were $4.5 million in 2021."
+    rel = R(source="Southern Company", relation="REPORTS_METRIC", target="Regulatory assets",
+            quote="exclude regulatory assets")
+    out = PassageFacts(entities=[E(name=rel.target, type="FinancialMetric")],
+                       relations=[rel, rel, rel.model_copy(update={"quote": "Adjusted regulatory assets"})])
+    facts, stats = to_facts(piece("Intro. " + statement + " " + second + " Other items.", "SO"), out)
+    metric = next(r for r in facts["relations"] if r["type"] == "REPORTS_METRIC")
+    assert [e["quote"] for e in metric["evidence"]] == [statement, second]
+    assert stats["relations_merged"] == 2
+    assert stats["relations"] == 1

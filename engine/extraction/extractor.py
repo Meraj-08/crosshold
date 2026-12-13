@@ -7,7 +7,7 @@ The model sees only the piece's header and prose (prepare.Piece.extraction_input
 - A segment name gets the filing company's name in front when the model left it out.
 - A relation whose endpoints are not entities of this piece, or whose endpoint types the schema
   does not allow, is dropped and counted.
-- A quote is kept as evidence only if it occurs in the prose (ignoring case and whitespace).
+- A quote is kept as evidence only if it occurs in the original prose after OCR normalization.
 - Passage -MENTIONS-> every extracted entity except the filing's own company.
 
 `PassageExtractor` also implements SelfGraph's Extractor protocol (`extract(document)`), so it
@@ -26,6 +26,7 @@ from selfgraph import entity_id
 from selfgraph.models import Extraction, ParsedDocument
 from selfgraph.protocols import LLMClient
 
+from engine.extraction.evidence import EvidenceText
 from engine.extraction.llm import Refused
 from engine.extraction.prepare import Piece
 from engine.ontology.schema import (
@@ -38,7 +39,7 @@ from engine.ontology.schema import (
     passage_entity_id,
 )
 
-PROMPT_VERSION = "crosshold-extract-v1"
+PROMPT_VERSION = "crosshold-extract-v2"
 
 ConceptType = Literal[tuple(CONCEPT_TYPES)]  # type: ignore[valid-type]
 ConceptRelation = Literal[CONCEPT_RELATION_TYPES]  # type: ignore[valid-type]
@@ -83,6 +84,8 @@ Rules:
 - Refer to the filing company by the exact name given in the message. Other companies keep the name
   the passage uses.
 - Every relation needs a quote: a short verbatim span of the passage (at most 30 words) that states it.
+- For REPORTS_METRIC quote the full statement, including exclusions, adjustments, amounts and
+  the periods they apply to, even if longer than 30 words. Never infer periods from the header.
 - A passage may state nothing extractable; then return empty lists."""
 
 
@@ -124,6 +127,7 @@ def to_facts(piece: Piece, out: PassageFacts) -> tuple[dict, dict]:
         "entities_dropped": 0,
         "relations_unresolved": 0,
         "relations_off_schema": 0,
+        "relations_merged": 0,
         "quotes_verified": 0,
         "quotes_unverified": 0,
     }
@@ -164,7 +168,7 @@ def to_facts(piece: Piece, out: PassageFacts) -> tuple[dict, dict]:
             return add("Company", canon), "Company"
         return None
 
-    prose = _norm(piece.prose)
+    prose = EvidenceText(piece.text)
     relations: dict[tuple[str, str, str], dict] = {}
     for rel in out.relations:
         src, dst = resolve(rel.source), resolve(rel.target)
@@ -174,15 +178,19 @@ def to_facts(piece: Piece, out: PassageFacts) -> tuple[dict, dict]:
         froms, tos = _ALLOWED[rel.relation]
         if src[1] not in froms or dst[1] not in tos:
             stats["relations_off_schema"] += 1
+            reason = f"off_schema:{src[1]}:{rel.relation}:{dst[1]}"
+            stats[reason] = stats.get(reason, 0) + 1
             continue
         evidence = {"source_id": piece.piece_id}
-        quote = " ".join(rel.quote.split())
-        if quote and _norm(quote) in prose:
+        quote = prose.match(rel.quote, metric=rel.relation == "REPORTS_METRIC")
+        if quote:
             evidence["quote"] = quote
             stats["quotes_verified"] += 1
         else:
             stats["quotes_unverified"] += 1
         key = (src[0], rel.relation, dst[0])
+        if key in relations:
+            stats["relations_merged"] += 1
         row = relations.setdefault(
             key, {"from_entity": src[0], "type": rel.relation, "to_entity": dst[0], "evidence": []}
         )
