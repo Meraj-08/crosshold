@@ -37,6 +37,16 @@ from engine.extraction.store import ROOT, open_graph
 from engine.ontology.schema import SPINE_TYPES
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
+EXIT_INCOMPLETE = 3  # reports were written, but extraction_complete is false (cap stop, refusal or failure)
+
+# How each piece status counts toward extraction_complete:
+#   extracted  complete: the model replied and its facts were written
+#   no_prose   complete: under MIN_PROSE_CHARS of prose, so the rule is no model call (spine only)
+#   budget     incomplete: blocked by the cap before its model call; nothing written for it
+#   refused    incomplete: the model declined; source text written, no facts
+#   failed     incomplete: the call errored or was cut off; source text written, no facts
+COMPLETE_STATUSES = ("extracted", "no_prose")
+INCOMPLETE_STATUSES = ("budget", "refused", "failed")
 FORBIDDEN_INPUTS = {"gold_passages.json", "dev_ids.json", "retrieval_ids.json", "test_ids.json"}
 
 
@@ -174,8 +184,17 @@ def _evidence_paths(exported: dict, corpus: dict, limit: int) -> list[dict]:
 def build_report(args, corpus, ids, pieces, results, spine, exported, budget, timings, write_warnings) -> dict:
     status = Counter(r.status for r in results)
     stopped_passages = {r.passage_id for r in results if r.status == "budget"}
-    processed = [i for i in ids if i not in stopped_passages]
+    attempted = [i for i in ids if i not in stopped_passages]  # every piece got its model call or needed none
+    incomplete_passages = sorted({r.passage_id for r in results if r.status in INCOMPLETE_STATUSES})
     extracted_passages = {r.passage_id for r in results if r.status == "extracted"}
+    completion = {
+        "extraction_complete": not incomplete_passages,
+        "pieces_total": len(results),
+        **{f"pieces_{s}": status.get(s, 0) for s in (*COMPLETE_STATUSES, *INCOMPLETE_STATUSES)},
+        "passages_complete": len(ids) - len(incomplete_passages),
+        "passages_incomplete": incomplete_passages,
+        "rule": "complete = every piece is extracted or no_prose; budget, refused and failed pieces make it incomplete",
+    }
     stats = Counter()
     for r in results:
         stats.update(r.stats)
@@ -191,7 +210,8 @@ def build_report(args, corpus, ids, pieces, results, spine, exported, budget, ti
     tok_in = sum(r["input_tokens"] for r in rows)
     tok_out = sum(r["output_tokens"] for r in rows)
     model_seconds = sum(r["seconds"] for r in paid)
-    n = max(len(processed), 1)
+    n = max(len(attempted), 1)
+    simulated = not args.real_api
     cost_all = budget.cost(tok_in, tok_out)
     paid_cost = budget.cost(sum(r["input_tokens"] for r in paid), sum(r["output_tokens"] for r in paid))
 
@@ -204,6 +224,11 @@ def build_report(args, corpus, ids, pieces, results, spine, exported, budget, ti
     scale = full_chars / sample_chars if sample_chars else 0.0
     wall = sum(timings.values())
     projection = {
+        "kind": "estimate",
+        "basis": (
+            "token counts of this run scaled by extraction-input characters; "
+            + ("stand-in tokens (characters / 4), not real model usage" if simulated else "real usage log")
+        ),
         "passages": len(corpus),
         "model_calls": full_calls,
         "scale_by_characters": round(scale, 2),
@@ -228,9 +253,10 @@ def build_report(args, corpus, ids, pieces, results, spine, exported, budget, ti
         "cap_usd": budget.cap,
         "stopped_by_cap": budget.stopped,
         "splitting": {"max_piece_effective_chars": MAX_PIECE_CHARS, "min_prose_chars": MIN_PROSE_CHARS},
+        "completion": completion,
         "passages": {
             "requested": len(ids),
-            "processed": len(processed),
+            "attempted": len(attempted),
             "with_extracted_facts": len(extracted_passages),
             "pieces": len(pieces),
             "split_passages": sum(1 for i in ids if split_passage(corpus[i])[0].pieces > 1),
@@ -254,12 +280,15 @@ def build_report(args, corpus, ids, pieces, results, spine, exported, budget, ti
         ],
         "usage": {
             "calls": calls,
-            "paid_calls": len(paid),
             "cached_calls": calls - len(paid),
+            "real_calls": 0 if simulated else len(paid),
+            "real_spend_usd": 0.0 if simulated else round(paid_cost, 4),
+            "simulated_calls": len(paid) if simulated else 0,
+            "simulated_cost_usd": round(paid_cost, 4) if simulated else 0.0,
             "input_tokens": tok_in,
             "output_tokens": tok_out,
-            "cost_usd_list_price": round(cost_all, 4),
-            "paid_this_run_usd": round(paid_cost, 4),
+            "tokens_source": "stand-in estimate (characters / 4)" if simulated else "model usage",
+            "list_price_usd_all_calls": round(cost_all, 4),
             "model_seconds": round(model_seconds, 1),
             **{k: round(v, 2) for k, v in timings.items()},
             "per_passage": {
@@ -277,22 +306,34 @@ def build_report(args, corpus, ids, pieces, results, spine, exported, budget, ti
 
 
 def render_markdown(rep: dict) -> str:
-    u, p, pr = rep["usage"], rep["passages"], rep["projection_full_corpus"]
+    u, p, pr, c = rep["usage"], rep["passages"], rep["projection_full_corpus"], rep["completion"]
     lines = [
         f"# Extraction pilot: {rep['dataset']}, {rep['mode']}",
         "",
         f"Model `{rep['model']}` (priced as `{rep['priced_as']}`), prompt `{rep['prompt_version']}`, "
         f"store `{rep['store']}`, cap ${rep['cap_usd']:.2f}"
         + (" — **stopped by the cap**" if rep["stopped_by_cap"] else ""),
+        "",
+        ("**Extraction complete.**" if rep["completion"]["extraction_complete"] else
+         f"**Extraction INCOMPLETE**: {len(rep['completion']['passages_incomplete'])} passages have blocked, "
+         "refused or failed pieces (see Completion)."),
     ]
     if rep["mode"] == "stand-in":
         lines += ["", "**Stand-in model.** Facts come from keyword rules and token counts are characters / 4. "
                   "This run checks the pipeline, not extraction quality or real cost."]
     lines += [
         "",
+        "## Completion",
+        "",
+        f"- {c['rule']}",
+        f"- pieces {c['pieces_total']}: extracted {c['pieces_extracted']}, no_prose {c['pieces_no_prose']}, "
+        f"blocked by cap {c['pieces_budget']}, refused {c['pieces_refused']}, failed {c['pieces_failed']}",
+        f"- passages complete {c['passages_complete']}, incomplete {len(c['passages_incomplete'])}",
+        "",
         "## Passages",
         "",
-        f"- requested {p['requested']}, processed {p['processed']}, with extracted facts {p['with_extracted_facts']}",
+        f"- requested {p['requested']}, attempted {p['attempted']} (no piece blocked by the cap), "
+        f"with extracted facts {p['with_extracted_facts']}",
         f"- pieces {p['pieces']} ({p['split_passages']} passages split); by status: {rep['pieces_by_status']}",
         "",
         "## Graph (namespace totals)",
@@ -326,15 +367,19 @@ def render_markdown(rep: dict) -> str:
         "",
         "## Usage",
         "",
-        f"- calls {u['calls']} (paid {u['paid_calls']}, cached {u['cached_calls']}); "
-        f"tokens in {u['input_tokens']:,}, out {u['output_tokens']:,}",
-        f"- list price of these calls ${u['cost_usd_list_price']:.4f}; paid this run ${u['paid_this_run_usd']:.4f}",
+        f"- **real spend ${u['real_spend_usd']:.4f}** ({u['real_calls']} real model calls)",
+        f"- simulated: {u['simulated_calls']} stand-in calls, ${u['simulated_cost_usd']:.4f} at `{rep['priced_as']}` "
+        "prices (not spent)" if u["simulated_calls"] else "- simulated: none",
+        f"- calls {u['calls']} ({u['cached_calls']} cached replays); tokens in {u['input_tokens']:,}, "
+        f"out {u['output_tokens']:,} ({u['tokens_source']})",
+        f"- list price of all calls incl. cached replays ${u['list_price_usd_all_calls']:.4f}",
         f"- seconds: spine {u.get('spine_seconds')}, extraction {u.get('extraction_seconds')}, "
         f"writes {u.get('write_seconds')}, model time {u['model_seconds']}",
         f"- per passage: {u['per_passage']}",
         "",
-        f"## Projection to all {pr['passages']} passages (estimate)",
+        f"## Projection to all {pr['passages']} passages (ESTIMATE, not measured)",
         "",
+        f"Basis: {pr['basis']}.",
         f"Scaled by extraction-input characters (x{pr['scale_by_characters']}); {pr['model_calls']} model calls.",
         f"Input tokens {pr['input_tokens']:,}, output tokens {pr['output_tokens']:,}, "
         f"sequential model time {pr['seconds_sequential_model_time']} s.",
@@ -388,6 +433,13 @@ def main(argv=None) -> int:
     (out / "report.md").write_text(md)
     print(md)
     print(f"report: {out / 'report.md'}")
+    if not rep["completion"]["extraction_complete"]:
+        print(
+            f"extraction incomplete: {len(rep['completion']['passages_incomplete'])} passages "
+            f"(stopped_by_cap={rep['stopped_by_cap']}); exit {EXIT_INCOMPLETE}",
+            file=sys.stderr,
+        )
+        return EXIT_INCOMPLETE
     return 0
 
 

@@ -28,3 +28,14 @@ spend past `MAX_USD`. Replies are cached in `.cache/extraction/<dataset>/<model>
 `results/<dataset>/pilot/<model>/report.{md,json}`.
 
 The in-memory store needs the `kuzu` package, in the dev dependency group (`uv sync`).
+
+## Reading a pilot report
+
+- `completion.extraction_complete` is true only when every piece is `extracted` or `no_prose`
+  (under 200 characters of prose, so by rule no model call). `budget` (blocked by the cap),
+  `refused` and `failed` pieces make the run incomplete; `completion.passages_incomplete` lists them.
+- The runner writes both reports first, then exits 3 for an incomplete run (cap stop, refusal or
+  failure) and 0 for a complete one. A fully cached replay is complete at any cap, including 0.
+- `usage.real_spend_usd` and `usage.real_calls` are actual model spend. Stand-in runs report
+  `simulated_calls` and `simulated_cost_usd` (stand-in tokens priced as `--model`, never spent).
+- `projection_full_corpus` is an estimate; its `basis` says whether the tokens were real.

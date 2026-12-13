@@ -173,9 +173,13 @@ def test_pilot_end_to_end(tmp_path, capsys):
     argv = ["--ids", str(ids), "--corpus", str(corpus), "--max-usd", "1", "--stand-in", "--store", "memory",
             "--cache-dir", str(tmp_path / "cache"), "--out", str(tmp_path / "out")]
 
-    assert pilot.main(argv) == 0
+    assert pilot.main(argv) == pilot.EXIT_INCOMPLETE  # one refusal: reports written, run incomplete
     rep = json.loads((tmp_path / "out" / "report.json").read_text())
-    assert rep["passages"]["requested"] == 6 and rep["passages"]["processed"] == 6
+    assert rep["passages"]["requested"] == 6 and rep["passages"]["attempted"] == 6
+    c = rep["completion"]
+    assert c["extraction_complete"] is False and c["pieces_refused"] == 1 and c["pieces_no_prose"] == 1
+    assert c["passages_incomplete"] == ["DIS_10k_2023.pdf|page_6|chunk_1"] and c["passages_complete"] == 5
+    assert "INCOMPLETE" in (tmp_path / "out" / "report.md").read_text()
     assert rep["passages"]["split_passages"] == 1
     assert rep["pieces_by_status"]["no_prose"] == 1 and rep["pieces_by_status"]["refused"] == 1
     assert [f["status"] for f in rep["failures"]] == ["refused"]
@@ -185,12 +189,15 @@ def test_pilot_end_to_end(tmp_path, capsys):
     assert edges["CONTAINS"] == 6 and edges["MENTIONS"] > 0 and edges["HOLDS_STAKE_IN"] >= 1
     assert any(p["kind"] == "cross-company" for p in rep["evidence_paths"])
     assert any(p["kind"] == "cross-year" for p in rep["evidence_paths"])
-    assert rep["usage"]["paid_calls"] > 0
+    u = rep["usage"]
+    assert u["simulated_calls"] > 0 and u["simulated_cost_usd"] > 0
+    assert u["real_calls"] == 0 and u["real_spend_usd"] == 0.0
+    assert rep["projection_full_corpus"]["kind"] == "estimate"
     assert set(rep["projection_full_corpus"]["cost_usd_by_model"]) == set(llm_module.PRICES)
 
-    assert pilot.main(argv[:-2] + ["--out", str(tmp_path / "out2")]) == 0
+    assert pilot.main(argv[:-2] + ["--out", str(tmp_path / "out2")]) == pilot.EXIT_INCOMPLETE  # refusal again
     rerun = json.loads((tmp_path / "out2" / "report.json").read_text())
-    assert rerun["usage"]["paid_calls"] == 0 and rerun["usage"]["paid_this_run_usd"] == 0
+    assert rerun["usage"]["simulated_calls"] == 0 and rerun["usage"]["real_spend_usd"] == 0
     assert rerun["graph_namespace_totals"] == rep["graph_namespace_totals"]
 
 
@@ -218,3 +225,47 @@ def test_dryrun_namespace_guard_and_drop():
             return await g.entities.list()
 
     assert asyncio.run(go()).items == []
+
+
+def _small_pilot(tmp_path, rows):
+    corpus = tmp_path / "corpus.jsonl"
+    corpus.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    ids = tmp_path / "ids.json"
+    ids.write_text(json.dumps([r["passage_id"] for r in rows]))
+    return ["--ids", str(ids), "--corpus", str(corpus), "--stand-in", "--store", "memory",
+            "--cache-dir", str(tmp_path / "cache")]
+
+
+def test_pilot_completion_and_exit_codes(tmp_path):
+    pytest.importorskip("kuzu")
+    from engine.extraction import pilot
+
+    rows = [
+        passage("CVX_10k_2023.pdf|page_1|chunk_1", PROSE),
+        passage("XOM_10k_2023.pdf|page_2|chunk_1", "ExxonMobil reports net income in Texas. " * 10, company="XOM"),
+        passage("XOM_10k_2023.pdf|page_3|chunk_1", "|  a  |  b  |\n" * 40, company="XOM"),
+    ]
+    base = _small_pilot(tmp_path, rows)
+    report = lambda name: json.loads((tmp_path / name / "report.json").read_text())  # noqa: E731
+
+    # Cold run at $0: every model call is blocked, reports are still written, exit is non-zero.
+    assert pilot.main(base + ["--max-usd", "0", "--out", str(tmp_path / "cold")]) == pilot.EXIT_INCOMPLETE
+    cold = report("cold")
+    assert cold["stopped_by_cap"] is True and cold["completion"]["extraction_complete"] is False
+    assert cold["completion"]["pieces_budget"] == 2 and cold["completion"]["pieces_no_prose"] == 1
+    assert cold["passages"]["attempted"] == 1  # only the table-only passage
+    assert cold["usage"]["simulated_calls"] == 0 and cold["usage"]["real_spend_usd"] == 0.0
+
+    # Complete run: exit 0, simulated cost separated from real spend.
+    assert pilot.main(base + ["--max-usd", "1", "--out", str(tmp_path / "full")]) == 0
+    full = report("full")
+    assert full["completion"]["extraction_complete"] is True and full["completion"]["passages_incomplete"] == []
+    assert full["usage"]["simulated_calls"] == 2 and full["usage"]["real_calls"] == 0
+    md = (tmp_path / "full" / "report.md").read_text()
+    assert "real spend $0.0000" in md and "(not spent)" in md and "ESTIMATE" in md
+
+    # Fully cached replay at $0: complete and successful.
+    assert pilot.main(base + ["--max-usd", "0", "--out", str(tmp_path / "replay")]) == 0
+    replay = report("replay")
+    assert replay["completion"]["extraction_complete"] is True and replay["stopped_by_cap"] is False
+    assert replay["usage"]["cached_calls"] == 2 and replay["usage"]["simulated_calls"] == 0
