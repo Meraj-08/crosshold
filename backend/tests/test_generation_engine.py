@@ -47,6 +47,35 @@ class Case(unittest.TestCase):
         return response.json()
 
 
+class VectorHistory(Case):
+    def engine(self, history):
+        return GenerationEngine(Store(self.root), CountingRetrieve(PATHS),
+                                lambda dataset: fake_client(self.root / ".cache" / "generation" / dataset, Transport()),
+                                model=PRICED_MODEL, mode="api", history=history)
+
+    def test_a_history_function_serves_history_and_it_is_not_placeholder(self):
+        calls = []
+        def history(dataset, company, topic, as_of, corpus):
+            calls.append((dataset, company, topic, as_of, len(corpus)))
+            return [{"fiscal_year": 2023, "filing_type": "10-K", "filing_date": None, "public_as_of": None,
+                     "disclosures": [{"passage_id": IDS[0], "summary": "An extract."}]}]
+        client = TestClient(create_app(root=self.root, engine=self.engine(history)))
+        body = client.get("/history", params={"dataset": FM, "company": "DIS", "topic": "parks"}).json()
+        self.assertEqual((body["placeholder"], "notice" in body), (False, False))
+        self.assertEqual(body["periods"][0]["disclosures"][0]["summary"], "An extract.")
+        self.assertEqual(calls, [(FM, "DIS", "parks", None, len(CORPUS))])
+        self.assertEqual(client.get("/health").json()["engine"]["placeholder_routes"], [])
+
+    def test_selected_from_the_environment(self):
+        from engine.vector.history import history
+        store = Store(self.root)
+        engine = from_environment(store, {"CROSSHOLD_ENGINE": "generation", "CROSSHOLD_HISTORY": "vector"})
+        self.assertIs(engine._real_history, history)
+        self.assertIsNone(from_environment(store, {"CROSSHOLD_ENGINE": "generation"})._real_history)
+        with self.assertRaises(ValueError):
+            from_environment(store, {"CROSSHOLD_ENGINE": "generation", "CROSSHOLD_HISTORY": "graph"})
+
+
 class RealParts(Case):
     def test_bound_offline_retriever_keeps_its_stand_in_name(self):
         retrieve = CountingRetrieve(PATHS)
