@@ -121,6 +121,14 @@ def build_context(question, passages, budget, count=estimate_tokens):
     return text, shown
 
 
+def prompt_parts():
+    """Everything prompt_checksum() covers, by name, so a run manifest can carry the prompt in full."""
+    return {"system": SYSTEM_PROMPT, "user_template": USER_TEMPLATE, "passage_separator": PASSAGE_SEPARATOR,
+            "passage_template": PASSAGE_TEMPLATE, "header_template": HEADER_TEMPLATE, "no_passages": NO_PASSAGES,
+            "cut_marker": CUT_MARKER, "chars_per_token": CHARS_PER_TOKEN, "min_truncated_tokens": MIN_TRUNCATED_TOKENS,
+            "context_rule": CONTEXT_RULE, "reply_schema": Answer.model_json_schema()}
+
+
 def prompt_checksum():
     """sha256 over everything in this file that decides what the model is asked."""
     parts = [SYSTEM_PROMPT, USER_TEMPLATE, PASSAGE_SEPARATOR, PASSAGE_TEMPLATE, HEADER_TEMPLATE, NO_PASSAGES, CUT_MARKER, CHARS_PER_TOKEN,

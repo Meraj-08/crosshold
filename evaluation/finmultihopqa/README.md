@@ -221,6 +221,46 @@ passages span two sectors is `Mixed`.
 No question is in both of the last two groups. More than half the reported questions are outside `correct`, so they
 cannot be set aside; the breakdown shows whether a result depends on them.
 
+## Evaluating saved runs: `make eval` and `make eval-fresh`
+
+[evaluate.py](evaluate.py) recomputes the scores of saved runs. A saved run is `results/finmultihopqa/<arm>/` with
+`answers.jsonl` and the manifest the generation runner wrote.
+
+```bash
+make eval SPLIT=test                                   # replay: no API call is possible
+make eval SPLIT=test ARMS="vector hybrid" JUDGE_MODEL=gpt-5.4-mini-2026-03-17
+make eval-fresh SPLIT=test REAL_API=1 MAX_USD=25       # regenerate: spends money, up to the cap
+```
+
+**Replay (`make eval`).** For each arm it reruns the saved run from the saved retrievals and model replies into a
+scratch directory, using the retrieve function, model, effort, budget and `top_k` its manifest records. It then
+checks that the answers come out byte for byte the same as the saved ones, replays the judge from its saved
+verdicts when `JUDGE_MODEL` is given, and runs the scorer. Nothing saved is modified. It exits 1 if an arm does
+not reproduce, which happens when the answers file was changed after the run or a saved reply or retrieval is gone;
+a missing one is reported and never fetched again.
+
+**Fresh (`make eval-fresh`).** Every response is made again, with an empty cache of its own, into
+`results/finmultihopqa/eval-fresh/<split>/<time>/`. Saved runs and their caches are left alone, so `make eval` still
+reproduces them afterwards. If any arm or the judge uses a real model the command is refused without both
+`REAL_API=1` and `MAX_USD`, and it says what the saved answers cost when first made. The cap covers the whole
+command: each arm gets what the arms before it left, and the run stops when the next call could pass it.
+
+Both write `manifest.json`, `scores.json`, `report.txt` and `rows.jsonl` under `results/finmultihopqa/eval/<split>/`
+(or the fresh directory). Those directories are not committed.
+
+| Manifest block | Holds |
+| --- | --- |
+| `engine`, `environment` | The commit and whether it was clean; Python, package versions, `uv.lock` checksum |
+| `frozen`, `inputs` | The frozen id files and the gold passages by checksum; the corpus, the questions, the twin map, any ingest manifest |
+| `prompts`, `models` | The answer prompt in full with its checksum; the judge prompt's checksum; the model of each arm and of the judge |
+| `settings` | Arms, `k`, the bootstrap's resamples and seed, each arm's context budget and `top_k` |
+| `arms.<arm>` | The saved manifest and answers by checksum, whether the replay matched them, and whether the prompt is unchanged |
+| `measured` | What the responses cost and how long they took **when they were first made** |
+| `replay` or `this_run` | How long this command took, how many model calls it made and what it paid |
+
+`measured` and `replay` are never added together. Replay time is the time to read saved responses back; it is not a
+measurement of the system.
+
 ## Label audit
 
 `label_audit.py` reproduces the counts behind the two sections above and keeps two files in step with the data:

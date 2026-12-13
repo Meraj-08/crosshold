@@ -52,14 +52,26 @@ setup:
 	infrastructure/hydradb.sh up finmultihopqa
 	infrastructure/hydradb.sh up finrate
 
-ingest:        ## build the vector index and the graph for DATASET (not written yet)
-	@echo "ingest for $(DATASET): not implemented yet" && exit 1
+# Ingest and evaluation. Offline unless REAL_API=1 is given together with MAX_USD, a hard cap in dollars.
+REAL := $(if $(filter 1,$(REAL_API)),--real-api,) $(if $(MAX_USD),--max-usd $(MAX_USD),)
 
-eval:          ## rerun reported numbers from cached model calls (not written yet)
-	@echo "eval for $(DATASET): not implemented yet" && exit 1
+ingest:        ## build the graph (and the vector index when it exists) for DATASET, with a manifest. Stand-in model unless REAL_API=1 MAX_USD=N
+	$(PY) -m engine.ingest --dataset $(DATASET) $(REAL) $(INGEST_ARGS)
 
-eval-fresh:    ## rerun reported numbers with no cache (not written yet)
-	@echo "eval-fresh for $(DATASET): not implemented yet" && exit 1
+eval:          ## recompute scores from saved responses only, no API call: make eval [SPLIT=test] [ARMS="a b"] [JUDGE_MODEL=...]
+	$(PY) -m evaluation.$(DATASET).evaluate $(if $(SPLIT),--split $(SPLIT),) $(if $(ARMS),--arms $(ARMS),) \
+		$(if $(JUDGE_MODEL),--judge-model $(JUDGE_MODEL),) $(EVAL_ARGS)
+
+eval-fresh:    ## make every response again with an empty cache. Real models need REAL_API=1 MAX_USD=N and SPEND MONEY
+	$(PY) -m evaluation.$(DATASET).evaluate --fresh $(REAL) $(if $(SPLIT),--split $(SPLIT),) $(if $(ARMS),--arms $(ARMS),) \
+		$(if $(JUDGE_MODEL),--judge-model $(JUDGE_MODEL),) $(EVAL_ARGS)
+
+.PHONY: test-engine test-offline
+test-engine:   ## tests for run manifests and ingest (offline)
+	$(PY) -m unittest discover -s engine/tests -t .
+
+test-offline:  ## every offline test suite, then the offline chain
+	$(MAKE) test test-generation test-backend test-engine test-extraction test-retrieval test-offline-chain
 
 # Extraction pilot (engine/extraction/pilot.py). IDS is a file of passage ids; MAX_USD is a hard cap.
 MODEL ?= claude-sonnet-5-5

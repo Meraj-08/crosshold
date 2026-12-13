@@ -11,7 +11,9 @@ Reads   datasets/<dataset>/frozen/<split>_ids.json   the question ids of the spl
         data/<dataset>/questions.jsonl               question text (make questions)
         data/<dataset>/corpus.jsonl                  passage text and headers
 Writes  results/<dataset>/<arm>/answers.jsonl        one answer record per line, in split order
-        results/<dataset>/<arm>/manifest.json        what was run, on what, with what
+        results/<dataset>/<arm>/manifest.json        the run manifest (engine/manifest.py): engine commit, the prompt
+                                                     in full with its checksum, model id, input checksums, frozen id
+                                                     files, settings, counts and cost
         results/<dataset>/<arm>/failures.jsonl       questions the model declined or could not finish
 Caches  .cache/generation/<dataset>/                 model replies (engine/extraction/llm.py)
         .cache/retrieval/<dataset>/<arm>/            retrieval results, so a rerun needs no retriever
@@ -19,10 +21,11 @@ Caches  .cache/generation/<dataset>/                 model replies (engine/extra
 It never opens the gold passages or the reference answers. A run that stops, for any reason, is
 continued by the same command: answered questions are not asked again.
 """
-import argparse, asyncio, datetime, hashlib, importlib, json, math, os, re, subprocess, sys
+import argparse, asyncio, hashlib, importlib, json, math, os, re, sys
 from pathlib import Path
 
-from .context import CONTEXT_RULE, prompt_checksum
+from .. import manifest as M
+from .context import CONTEXT_RULE, prompt_checksum, prompt_parts
 from .generate import (DEFAULT_CONTEXT_BUDGET, DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, STAND_IN_ARM, STAND_IN_MODEL, Budget,
                        BudgetExceeded, Generator, NotCached, api_client, replay_client, stand_in_client)
 
@@ -62,12 +65,8 @@ def load_retrieve(spec):
 
 def engine_commit(root=ROOT):
     """(commit of this code, engine/ has uncommitted changes), or (None, None) outside a git checkout."""
-    try:
-        commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", "engine"], capture_output=True, text=True, check=True).stdout
-        return commit, bool(dirty.strip())
-    except (OSError, subprocess.CalledProcessError):
-        return None, None
+    state = M.engine_state(root)
+    return state["commit"], state["dirty"]
 
 
 def cached_retrieve(retrieve, cache_dir, fresh):
@@ -87,9 +86,14 @@ def cached_retrieve(retrieve, cache_dir, fresh):
 
 def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, model=STAND_IN_MODEL, root=ROOT,
         context_budget=DEFAULT_CONTEXT_BUDGET, top_k=10, effort=DEFAULT_EFFORT, max_tokens=DEFAULT_MAX_TOKENS,
-        allow_api_calls=False, max_usd=None, limit=None, concurrency=4, fresh=False, retry_failed=False, log=print):
+        allow_api_calls=False, max_usd=None, limit=None, concurrency=4, fresh=False, retry_failed=False, log=print,
+        out_root=None, cache_root=None):
     """Run or continue one arm on one split. Returns the manifest. Raises Refused before writing anything
-    if the run cannot start as asked."""
+    if the run cannot start as asked.
+
+    out_root:   write results/<dataset>/<arm>/ under this directory instead of `root` (inputs still come from `root`).
+    cache_root: keep saved replies and retrievals under this directory instead of `root`/.cache.
+    Both exist so that a replay or a fresh rerun can be made beside a saved run without touching it."""
     root = Path(root)
     if split not in SPLITS:
         raise Refused(f"--split must be one of {', '.join(SPLITS)}")
@@ -133,7 +137,8 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
     if untexted:
         raise Refused(f"{len(untexted)} {split} questions have no text in {paths['questions'].relative_to(root)}, for example {untexted[0]}")
 
-    out = root / "results" / dataset / arm
+    out = (Path(out_root) if out_root else root) / "results" / dataset / arm
+    shown = M.portable(out, root)
     answers_path, manifest_path, failures_path = out / "answers.jsonl", out / "manifest.json", out / "failures.jsonl"
     config = {"dataset": dataset, "split": split, "arm": arm, "retrieve": retrieve, "model": model, "effort": effort,
               "max_tokens": max_tokens, "context_budget": context_budget, "top_k": top_k, "prompt_sha256": prompt_checksum(),
@@ -142,10 +147,10 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
     if previous:
         changed = [k for k in SAME_ON_RESUME if previous.get(k) != config[k]]
         if changed:
-            raise Refused(f"{out.relative_to(root)} holds a run with a different {', '.join(changed)}. Answers made two ways "
+            raise Refused(f"{shown} holds a run with a different {', '.join(changed)}. Answers made two ways "
                           f"cannot share a file: move that directory away, or run with the same settings")
     elif answers_path.exists():
-        raise Refused(f"{answers_path.relative_to(root)} exists without a manifest, so it cannot be continued safely")
+        raise Refused(f"{shown}/answers.jsonl exists without a manifest, so it cannot be continued safely")
 
     # ---- resume: keep what is answered, drop a line torn by an interruption ----
     done = {}
@@ -156,14 +161,14 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
             answers_path.write_text(raw)
         for record in map(json.loads, lines(raw)):
             if record.get("question_id") not in set(ids) or record.get("arm") != arm:
-                raise Refused(f"{answers_path.relative_to(root)} holds a record that is not a {split} answer of {arm}")
+                raise Refused(f"{shown}/answers.jsonl holds a record that is not a {split} answer of {arm}")
             done[record["question_id"]] = record
     failed = {f["question_id"]: f for f in read_jsonl(failures_path)} if failures_path.exists() else {}
     if retry_failed:
         failed = {}
     pending = [q for q in ids if q not in done and q not in failed][:limit]
 
-    cache = root / ".cache"
+    cache = Path(cache_root) if cache_root else root / ".cache"
     options = {"effort": effort, "max_tokens": max_tokens, "fresh": fresh}
     budget = None
     if model == STAND_IN_MODEL:
@@ -180,8 +185,11 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
 
     out.mkdir(parents=True, exist_ok=True)
     commit, dirty = engine_commit()
-    now = lambda: datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    manifest = {**config, "stand_in": stand_in, "context_rule": CONTEXT_RULE,
+    now = M.now
+    manifest = {"kind": "generation", **config, "stand_in": stand_in, "context_rule": CONTEXT_RULE,
+                "prompts": {"answer": M.prompt_record(prompt_parts(), prompt_checksum())}, "models": {"answer": model},
+                "frozen": M.frozen_files(root, dataset), "environment": M.environment(),
+                "retrieve_settings": getattr(retrieve_fn, "settings", None),
                 "engine_commits": list(dict.fromkeys([*(previous or {}).get("engine_commits", []), *([commit] if commit else [])])),
                 "engine_dirty": bool(dirty) or bool((previous or {}).get("engine_dirty")),
                 "started_at": (previous or {}).get("started_at") or now(), "runs": (previous or {}).get("runs", 0) + 1}
@@ -210,7 +218,7 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
                          "not_cached": tally["not_cached"], "paid_usd": round(budget.spent, 6) if budget else 0.0,
                          "max_usd": max_usd if budget else None},
             "complete": len(done) == len(ids), "stopped": stopped, "updated_at": now()})
-        manifest_path.write_text(json.dumps(manifest, indent=1) + "\n")
+        M.write(manifest_path, manifest)
 
     async def one(question_id):
         retrieval = retrieve_cached(text[question_id], dataset, top_k, context_budget)

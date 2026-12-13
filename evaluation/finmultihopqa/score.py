@@ -9,7 +9,7 @@ Definitions, options and the choices still to be confirmed are in evaluation/fin
 This module loads the gold passages. Nothing that retrieves or answers may import it, and nothing
 it writes contains a gold passage id.
 """
-import argparse, hashlib, json, math, random, re, sys
+import argparse, hashlib, json, math, random, re, subprocess, sys
 from collections import Counter
 from pathlib import Path
 from statistics import mean, stdev
@@ -203,6 +203,24 @@ def paired(a, b, reps=0, seed=None):
 
 
 # ---- frozen population and answers ----
+
+def engine_state():
+    """{"commit", "dirty"} of the code that is scoring, or both None outside a git checkout. (The scorer stays
+    free of imports from engine/, so this repeats four lines of engine/manifest.py.)"""
+    try:
+        git = lambda *args: subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True).stdout
+        return {"commit": git("rev-parse", "HEAD").strip(), "dirty": bool(git("status", "--porcelain", "--", "engine", "evaluation").strip())}
+    except (OSError, subprocess.CalledProcessError):
+        return {"commit": None, "dirty": None}
+
+def run_summary(answers_path):
+    """What the manifest beside an arm's answers says about how they were made, or None without one."""
+    path = Path(answers_path).parent / "manifest.json"
+    if not path.is_file():
+        return None
+    manifest = read_json(path)
+    keep = ("model", "prompt_sha256", "context_budget", "top_k", "retrieve", "stand_in", "engine_commits", "engine_dirty", "complete")
+    return {"manifest_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), **{k: manifest.get(k) for k in keep}}
 
 def portable(path):
     """A path that is safe to save and share: relative to the repository when the file is inside it,
@@ -458,7 +476,7 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
               "gold_sha256": sha(Path(frozen_dir) / "gold_passages.json"),
               "twins": {"pairs": len(twins) // 2, "sha256": sha(twins_path)},
               "bootstrap": {"method": "paired percentile bootstrap over questions", "reps": bootstrap_reps, "seed": seed},
-              "arms": {}, "paired": []}
+              "engine": engine_state(), "arms": {}, "paired": []}
     rows = {}
     for arm in arms:
         path = Path(results_dir) / arm / "answers.jsonl"
@@ -473,7 +491,8 @@ def score(split, arms, results_dir=RESULTS, frozen_dir=FROZEN, k=10, retrieval_o
         if unknown_fields:
             raise ScoreError(f"build fields for {arm} must be among {', '.join(BUILD_FIELDS)}; got {', '.join(unknown_fields)}")
         share = {BUILD_FIELDS[f]: v * (1000 if f == "seconds" else 1) / spread for f, v in build.get(arm, {}).items()}
-        result["arms"][arm] = {"answers": portable(path), "records": len(records), "missing": missing,
+        result["arms"][arm] = {"answers": portable(path), "answers_sha256": sha(path), "run": run_summary(path),
+                               "records": len(records), "missing": missing,
                                "ignored_outside_split": ignored, "complete": not missing,
                                **by_group(ids, feats, lambda qs, group: summarize([rows[arm][q] for q in qs], kinds, share)),
                                "failures": failures(rows[arm], feats, ids, bool(labels_dir))}

@@ -138,9 +138,20 @@ because its cost could not be capped.
 `results/<dataset>/<arm>/answers.jsonl` holds one answer record per line (contracts/README.md section 4), in the
 order of the split. `latency_ms` is retrieval time plus model time. `cost_usd` is the model call at list price.
 
-`manifest.json` beside it records the split, arm, model, effort, `max_tokens`, context budget, `top_k`, retrieve
-function, prompt checksum, the checksums of the id file, the questions file and the corpus, the engine commit, and
-counts of questions answered, failed and remaining, citations dropped, tokens and cost.
+`manifest.json` beside it is the run manifest ([engine/manifest.py](../manifest.py)):
+
+| Block | Holds |
+| --- | --- |
+| `engine_commits`, `engine_dirty` | The commit of the code for each run that added to the file, and whether `engine/` had uncommitted changes |
+| `prompts.answer` | The system prompt, the templates, the reply schema and the context rule in full, with `sha256` |
+| `models` | The answer model id |
+| `inputs` | The id file, the questions file and the corpus, each with its checksum |
+| `frozen` | The frozen id files with their checksums. The gold passages are not listed and never opened |
+| `environment` | The Python version, the pinned package versions and the checksum of `uv.lock` |
+| settings | `split`, `arm`, `retrieve`, `retrieve_settings`, `effort`, `max_tokens`, `context_budget`, `top_k`, `context_rule` |
+| `counts`, `usage`, `this_run` | Questions answered, failed and remaining; tokens and cost; what this run asked, read from disk and paid |
+
+`make eval` reruns a saved run from this manifest alone, so it has to be complete enough to do that.
 
 **Resume.** Run the same command again. Answered questions are not asked again, and a line cut short by an
 interruption is dropped and redone. The runner refuses to continue a directory whose manifest differs in split, arm,
