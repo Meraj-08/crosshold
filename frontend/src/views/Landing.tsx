@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, Check, ChevronDown, Pause, Play, Quote } from 'lucide-react'
+import { ArrowRight, ChevronDown, Pause, Play, Quote } from 'lucide-react'
 import { iso } from './iso'
 import '@fontsource-variable/newsreader/opsz.css'
 import '../landing.css'
@@ -344,60 +344,37 @@ const CORPUS: [string, string, number[]][] = [
 ]
 const YEARS = [2022, 2023, 2024]
 const SCOPED = new Set(['CVX', 'XOM'])
-const CORPUS_TOTAL = CORPUS.reduce((sum, [, , n]) => sum + n.reduce((a, b) => a + b, 0), 0)
-const TOTAL_TEXT = CORPUS_TOTAL.toLocaleString('en-US')
-const IN_SCOPE = CORPUS.filter(([t]) => SCOPED.has(t)).reduce((sum, [, , n]) => sum + n[2], 0)
 
 const PIPE = [
   {
     id: 'read',
     label: 'Read',
-    hint: 'filings into facts',
     title: 'Read every filing once',
-    text: 'A model reads every passage of every 10-K and notes the companies, assets and deals it names.',
-    spec: [
-      ['Corpus', `${TOTAL_TEXT} passages, 8 companies, 2022–2024`],
-    ],
+    text: 'Claude reads every 10-K once and notes the companies, assets and deals in it.',
   },
   {
     id: 'link',
     label: 'Link',
-    hint: 'facts into a graph',
     title: 'Link the facts into a graph',
-    text: 'The facts become one graph, and every edge keeps the passage it came from.',
-    spec: [],
+    text: 'The facts become a graph, and every edge keeps its source page.',
   },
   {
     id: 'scope',
     label: 'Scope',
-    hint: 'only what is asked',
     title: 'Narrow to what the question names',
-    text: 'Search runs only inside the companies and years the question names.',
-    spec: [
-      ['Searched', `${IN_SCOPE} of ${TOTAL_TEXT} passages`],
-      ['Method', 'dense + BM25, reranked'],
-    ],
+    text: 'Search stays inside the companies and years the question names.',
   },
   {
     id: 'walk',
     label: 'Walk',
-    hint: 'follow the link',
     title: 'Walk the graph between them',
-    text: 'From those companies, the walk follows relations to the bridge between them.',
-    spec: [
-      ['Limit', 'adds at most 1 passage to the top 10'],
-    ],
+    text: 'From those companies, it follows links to what connects them.',
   },
   {
     id: 'answer',
     label: 'Answer',
-    hint: 'cite every claim',
     title: 'Answer only from what it found',
-    text: 'Claude answers from the top passages, cites each claim, and says which part is missing when one is.',
-    spec: [
-      ['Reads', '10 passages, 6,000 tokens'],
-      ['Citations', 'dropped if not in those passages'],
-    ],
+    text: 'Claude answers only from what it found and cites every claim.',
   },
 ] as const
 type PipeId = (typeof PIPE)[number]['id']
@@ -430,7 +407,7 @@ function ReadArt() {
   const flow1 = J.line([filings.x + 0.9, filings.y - 0.9, 0.5], [model.x - 0.6, model.y + 0.6, 0.6])
   const flow2 = J.line([model.x + 0.9, model.y - 0.9, 0.6], [db.x - 0.6, db.y + 0.6, 0.6])
   const dbTop = at([db.x, db.y, J.stackTop(3)])
-  const ents = ['Chevron · company', 'Hess · company', 'Chevron / Hess deal', 'Stabroek Block · asset', 'ExxonMobil · company']
+  const ents = ['Chevron', 'Hess', 'Chevron / Hess deal', 'Stabroek Block', 'ExxonMobil']
   return (
     <div className="l-art l-art-iso">
       <svg className="iso iso-scene" viewBox="-250 -50 500 330" role="img" aria-label="Filings pass through Claude, and the facts it notes are stored in HydraDB">
@@ -518,9 +495,6 @@ function ScopeArt() {
   )
   return (
     <div className="l-art l-art-iso">
-      <p className="l-scope-q">
-        How did Hess connect <mark>Chevron</mark> and <mark>ExxonMobil</mark> at Stabroek in <mark>2024</mark>?
-      </p>
       <svg className="iso iso-scene" viewBox="-290 -60 500 340" role="img" aria-label="Passages per company and year; only Chevron and ExxonMobil in 2024 are searched">
         {J.box('base', { x: -0.3, y: -0.3, z: -0.3, w: 3 * SX + 0.3, d: 8 * SY + 0.3, h: 0.3, tone: 'paper' })}
         {cells.map((p) => (
@@ -548,7 +522,6 @@ function ScopeArt() {
           )
         })}
       </svg>
-      <p className="l-iso-foot">Block height: passages per filing</p>
     </div>
   )
 }
@@ -557,13 +530,6 @@ function WalkArt() {
   return (
     <div className="l-art l-art-walk">
       <FilingMap story={STABROEK} focus={['cvx', 'xom']} stage="answer" />
-      <div className="l-walk-path">
-        <span>Chevron</span>
-        <ArrowRight size={13} />
-        <span>Stabroek Block</span>
-        <ArrowRight size={13} />
-        <span>ExxonMobil</span>
-      </div>
     </div>
   )
 }
@@ -575,7 +541,6 @@ function AnswerArt() {
   return (
     <div className="l-art l-art-answer">
       <div className="l-ans-card">
-        <p className="l-ans-q">{STABROEK.question}</p>
         <p className="l-ans-a">
           Chevron’s proposed acquisition of Hess faced arbitration over partners’ purchase rights on Guyana’s Stabroek
           Block<sup>1</sup>, where ExxonMobil was developing oil projects<sup>2</sup>.
@@ -585,9 +550,6 @@ function AnswerArt() {
             <li key={c} style={{ ['--i' as string]: i }}>
               <span>{i + 1}</span>
               {c}
-              <em>
-                <Check size={13} /> in the passages read
-              </em>
             </li>
           ))}
         </ul>
@@ -629,8 +591,7 @@ function HowItWorks() {
             Plain search finds one side. <mark className="l-mark">Crosshold follows the link.</mark>
           </h2>
           <p className="l-sub">
-            A question about two companies reads like neither company’s filing, so similarity search tends to find one
-            side. Here is one question, step by step.
+            One question, step by step.
           </p>
         </Reveal>
         <Reveal delay={80}>
@@ -639,16 +600,6 @@ function HowItWorks() {
               <div className="l-pipe-text" key={'t' + step.id}>
                 <h3>{step.title}</h3>
                 <p>{step.text}</p>
-                {step.spec.length > 0 && (
-                  <dl>
-                    {step.spec.map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
-                        <dd>{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
               </div>
               <div className="l-pipe-art" key={'a' + step.id}>
                 <Art />
@@ -670,7 +621,6 @@ function HowItWorks() {
                   <span className="l-step-n">{k + 1}</span>
                   <span className="l-step-label">
                     <b>{s.label}</b>
-                    <small>{s.hint}</small>
                   </span>
                 </button>
               ))}
