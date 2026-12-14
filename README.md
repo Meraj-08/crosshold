@@ -141,6 +141,7 @@ questions first), with the graph in `CROSSHOLD_STORE` and the vector index built
 
 ```bash
 export CROSSHOLD_STORE=kuzu:$PWD/.cache/graph/finmultihopqa-sub.kuzu   # the graph the three graph arms read
+export CROSSHOLD_NAMESPACE=fmqa-sonnet55-full-70ce62d-a71e              # required: the namespace the graph was written under
 for arm in vector vector_filtered selfgraph_stock hybrid hybrid_no_walk; do
   case $arm in vector*) module=engine.hybrid.vector_arms ;; *) module=engine.hybrid.arms ;; esac
   make answers SPLIT=test ARM=$arm RUN_ARGS="--retrieve $module:$arm --model claude-sonnet-5-5 \

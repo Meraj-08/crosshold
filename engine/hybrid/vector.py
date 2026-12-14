@@ -18,15 +18,22 @@ from engine.extraction.prepare import passage_of
 VectorSearch = Callable[[str, str, int], list[tuple[str, float]]]
 
 
-def default_vector() -> VectorSearch:
+VECTOR_SOURCES = {"filtered": "search_filtered", "dense": "search"}  # HybridConfig.vector_source -> engine.vector function
+
+
+def default_vector(source: str = "filtered") -> VectorSearch:
+    """The engine.vector search hybrid's vector list comes from. Frozen as "filtered" (search_filtered)."""
+    if source not in VECTOR_SOURCES:
+        raise ValueError(f"vector source must be one of {', '.join(VECTOR_SOURCES)}")
+    name = VECTOR_SOURCES[source]
     try:
-        from engine.vector import search  # Kamran's module
-    except ImportError as exc:
+        import engine.vector as vector_module  # Kamran's module
+        return getattr(vector_module, name)
+    except (ImportError, AttributeError) as exc:
         raise RuntimeError(
-            "hybrid arms need engine.vector.search(query, dataset, k) from engine/vector/ (not available yet). "
+            f"hybrid arms need engine.vector.{name}(query, dataset, k) from engine/vector/ (not available). "
             "Offline, use engine.hybrid.offline, which binds a lexical stand-in that is not an arm."
         ) from exc
-    return search
 
 
 def is_stand_in(vector: object) -> bool:

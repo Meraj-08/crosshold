@@ -13,9 +13,41 @@ retrieve(question: str, dataset: str, top_k: int, token_budget: int) -> dict
 | `engine.hybrid.arms:hybrid` | entry nodes + graph walk + vector, fused |
 | `engine.hybrid.arms:hybrid_no_walk` | `hybrid` with the walk switched off |
 
-Store: `CROSSHOLD_STORE` (default `hydradb`; `memory` or `kuzu:<path>` offline), namespace = dataset.
-Corpus: `data/<dataset>/corpus.jsonl`. Vector: `engine.vector.search` (below). Other bindings:
+Store: `CROSSHOLD_STORE` (default `hydradb`; `memory` or `kuzu:<path>` offline). Namespace: `CROSSHOLD_NAMESPACE`,
+**required** for a real store (`hydradb`, or a Kuzu file whose name does not contain `standin`): a real graph opened
+under the wrong namespace returns nothing, silently, so the arms refuse to guess. The real FinMultiHopQA graph is
+namespace `fmqa-sonnet55-full-70ce62d-a71e`. Corpus: `data/<dataset>/corpus.jsonl`. Vector list:
+`engine.vector.search_filtered` (frozen, below). Other bindings:
 `engine.hybrid.arms.make_retriever(arm, store=..., vector=..., corpus_file=...)`.
+
+## Frozen configuration (freeze-fmqa-v1)
+
+| Setting | Value |
+| --- | --- |
+| Vector list | `engine.vector.search_filtered`: the `vector_filtered` arm's list (company and year filter, dense + BM25, reranker) |
+| Fusion | `bridge-insert`: the vector list keeps its members; a graph-reached passage rises at most 5 positions (`lift` 5, `support` any); at most 1 bridge passage the list lacks is inserted (`insert_slots` 1) |
+| Other | `vector_k` 50, `rrf_k` 60 (unused by this mode), walk parameters unchanged |
+| `hybrid_no_walk` | Identical, with `walk=False` only (`HYBRID_NO_WALK` is derived from `HYBRID` by that one field) |
+
+`HYBRID` in [arms.py](arms.py) holds it, and a test fails if it changes. No retrieval change after the freeze.
+
+**Why: dev evidence, tuning questions only.** On the 90 tuning questions, on the real Sonnet 5.5 graph (namespace
+above, 89 of 90 questions reached), Recall@10 / whole chain / MRR at 6,000 tokens, deltas against the filtered list
+alone with the paired bootstrap 95% interval (`make hybrid-grid`):
+
+| Setting | Recall@10 | Whole chain | MRR |
+| --- | --- | --- | --- |
+| `vector_filtered` alone | 0.583 | 0.322 | 0.569 |
+| **bridge-insert, 1 slot (frozen)** | −0.002 [−0.028, +0.022] | +0.022 [−0.022, +0.067] | −0.005 |
+| rescore, lift 5, bridge | −0.002 [−0.022, +0.019] | +0.011 [−0.022, +0.045] | −0.001 |
+| RRF, graph_k 5 | −0.074 (significant) | −0.033 | −0.173 (significant) |
+| RRF, graph_k 50 (the previous default) | −0.204 (significant) | −0.144 (significant) | −0.192 (significant) |
+
+Inserting graph candidates by RRF lost significantly at every `graph_k`; bounded fusion ties with the filtered list.
+Bridge-insert was chosen over rescore because it is the only mode in which the graph can add a passage the vector list
+lacks, so the walk ablation measures something. The dense list was 0.378 Recall@10 and no fusion rescued it. Walk and
+no-walk were within noise in every setting. Expected on the test split: a tie with `vector_filtered`, to be reported as
+a tie. These are tuning numbers, not results.
 
 ## What each arm does
 

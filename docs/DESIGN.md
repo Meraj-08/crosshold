@@ -44,6 +44,14 @@ All use the same passages, answer model, prompt and passage budget.
 4. Graph retrieval on HydraDB plus vector search (the main system).
 5. System 4 with the graph walk switched off (control).
 
+**Frozen hybrid configuration (freeze-fmqa-v1).** System 4 starts from system 2's ranked list and lets the graph
+re-rank it within a bound (a graph-reached passage rises at most five positions) and insert at most one bridge passage,
+reached from two or more entities the question names. System 5 is the same with the walk off. The configuration was
+chosen on the 90 tuning questions only, on the real extracted graph: equal-weight rank fusion that inserts graph
+candidates lost 0.07 to 0.20 Recall@10, while the bounded mode tied with system 2 (Recall@10 −0.002, whole chain
++0.022, neither significant). Those are tuning numbers. The expected test result is a tie with system 2, and it will be
+reported as one. Details: `engine/hybrid/README.md`. No retrieval or prompt change after the freeze.
+
 ## Measures
 
 - Recall@10 and MRR against gold passage ids, and the share of questions with the whole evidence chain retrieved.

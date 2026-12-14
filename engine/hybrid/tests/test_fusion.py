@@ -21,7 +21,44 @@ def test_rrf_mode_is_the_old_fusion_and_the_default():
     expected = fuse([["v9", "x1", "v2"], V], 60)
     assert F.fuse("rrf", V, graph, graph_k=50, rrf_k=60, lift=5, support="any", top_k=10, insert_slots=2) == expected
     assert F.fuse("rrf", V, graph, graph_k=1, rrf_k=60, lift=5, support="any", top_k=10, insert_slots=2) == fuse([["v9"], V], 60)
-    assert HYBRID.fusion == "rrf" and HybridConfig().fusion == "rrf"
+    assert HybridConfig().fusion == "rrf"                    # the mode's own default; HYBRID is frozen otherwise
+
+
+def test_the_frozen_config():
+    """freeze-fmqa-v1: chosen on the 90 tuning questions on the real graph. Changing it breaks the freeze."""
+    from engine.hybrid.arms import HYBRID_NO_WALK
+    assert (HYBRID.vector_source, HYBRID.fusion, HYBRID.insert_slots, HYBRID.lift, HYBRID.support, HYBRID.rrf_k, HYBRID.vector_k) == \
+        ("filtered", "bridge-insert", 1, 5.0, "any", 60, 50)
+    assert HYBRID.walk.walk and not HYBRID_NO_WALK.walk.walk
+    assert HYBRID_NO_WALK == HybridConfig(**{**HYBRID.__dict__, "walk": HYBRID.walk.without_walk()})   # walk is the only difference
+
+
+def test_the_vector_list_is_search_filtered(monkeypatch):
+    import sys, types
+    from engine.hybrid.vector import default_vector
+    module = types.ModuleType("engine.vector")
+    module.search, module.search_filtered = (lambda q, d, k: [("dense", 1.0)]), (lambda q, d, k: [("filtered", 1.0)])
+    monkeypatch.setitem(sys.modules, "engine.vector", module)
+    assert default_vector() is module.search_filtered and default_vector(HYBRID.vector_source) is module.search_filtered
+    assert default_vector("dense") is module.search
+    with pytest.raises(ValueError):
+        HybridConfig(vector_source="bm25")
+
+
+def test_real_stores_need_an_explicit_namespace(monkeypatch, corpus_file):  # noqa: F811
+    monkeypatch.delenv("CROSSHOLD_NAMESPACE", raising=False)
+    for store in ("hydradb", "kuzu:/somewhere/fmqa-real.kuzu"):
+        for arm in ("hybrid", "hybrid_no_walk", "selfgraph_stock"):
+            r = make_retriever(arm, store=store, corpus_file=corpus_file, vector=FixedVector([P1]), allow_stand_in=True) \
+                if arm != "selfgraph_stock" else make_retriever(arm, store=store, corpus_file=corpus_file)
+            with pytest.raises(RuntimeError, match="CROSSHOLD_NAMESPACE"):
+                r(Q_FLAT, DS, 10, 6000)
+    r = make_retriever("hybrid", store="memory", corpus_file=corpus_file, vector=FixedVector([P5]), allow_stand_in=True)
+    assert r(Q_FLAT, DS, 10, 6000)["passage_ids"][0] == P5               # memory: the dataset name is fine
+    assert r.settings["fusion"] == "bridge-insert" and r.settings["namespace"] is None
+    monkeypatch.setenv("CROSSHOLD_NAMESPACE", "fmqa-real")
+    named = make_retriever("hybrid", store="kuzu:/x/fmqa-real.kuzu", corpus_file=corpus_file, vector=FixedVector([P5]), allow_stand_in=True)
+    assert named.settings["namespace"] == "fmqa-real" and named.settings["store"] == "kuzu:/x/fmqa-real.kuzu"
 
 
 def test_rescore_never_inserts_and_keeps_every_vector_passage():

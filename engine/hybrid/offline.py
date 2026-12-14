@@ -38,7 +38,7 @@ def offline_retrievers(store: str, dataset: str, corpus_file: str | None = None,
     retrievers = {}
     for method in ARMS:
         options = {} if method == "selfgraph_stock" else {"vector": vec, "allow_stand_in": True}
-        retrieve = make_retriever(method, window_version=window_version, **common, **options)
+        retrieve = make_retriever(method, window_version=window_version, allow_default_namespace=True, **common, **options)
         retrieve.stand_in = True
         retrieve.arm = "standin_" + method
         retrieve.dataset = dataset
