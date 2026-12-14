@@ -148,6 +148,23 @@ def score(split, arms, results=RESULTS, labels=None, dr_only=False, window_versi
             for a, b in combinations(arms, 2)
         }
         report["groups"][task] = {"arms": summaries, "paired": comparisons}
+    return explorer_layout(report, arms, len(ids))
+
+
+def explorer_layout(report, arms, questions):
+    """Also give the report the layout the API and the benchmark explorer read for every dataset (arms -> overall
+    and by task, paired as a list), built from the groups above. Nothing is recomputed."""
+    groups, tasks = report["groups"], [t for t in report["groups"] if t != "all"]
+    report.update(population=("SUPPLEMENTARY " + report["split"]), questions=questions, retrieval_only=False, arms={}, paired=[])
+    for arm in arms:
+        missing = groups["all"]["arms"][arm]["missing"]
+        report["arms"][arm] = {"records": questions - missing, "missing": missing, "complete": not missing,
+                               "overall": groups["all"]["arms"][arm],
+                               "by": {"task": {t: groups[t]["arms"][arm] for t in tasks}}}
+    for a, b in combinations(arms, 2):
+        name = f"{a} - {b}"
+        report["paired"].append({"a": a, "b": b, "overall": groups["all"]["paired"][name],
+                                 "by": {"task": {t: groups[t]["paired"][name] for t in tasks}}})
     return report
 
 

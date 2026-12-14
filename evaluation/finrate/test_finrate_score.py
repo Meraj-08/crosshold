@@ -43,6 +43,10 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(diff["mean_diff"], -.5)
         self.assertEqual(diff["bootstrap_ci95"], [-1, 0])
         self.assertEqual(report, self.run_score())
+        self.assertEqual(report["arms"]["one"]["overall"], group["arms"]["one"])
+        self.assertEqual(report["arms"]["one"]["by"]["task"]["EC-QA"], report["groups"]["EC-QA"]["arms"]["one"])
+        self.assertEqual((report["arms"]["one"]["records"], report["arms"]["one"]["complete"]), (1, False))
+        self.assertEqual(report["paired"][0]["overall"], group["paired"]["one - two"])
 
     def test_error_rates(self):
         meta = {"x": ("VLO", "2025-02-26", "10-K"), "y": ("PSX", "2025-02-19", "10-K"), "z": ("RL", "2024-05-20", "10-K"),
