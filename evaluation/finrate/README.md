@@ -104,9 +104,10 @@ paper sample hash order and saves the IDs before any calls. Identical rendered
 prompts share a verdict. As in PR #19, blanks count as FAILURE. Missing sampled
 records abort before judging. An invalid verdict label stops the run immediately.
 An inconsistent key-point summary or invalid primary error group or subtype gets
-one identical re-ask. A second inconsistent summary stops the run. If only the
-error tag remains invalid, use the second valid label for accuracy and mark it
-UNTAGGED. Count each affected question and arm separately, stopping above five
+one identical re-ask. A second invalid response stops the run with one exception.
+If both replies say FAILURE, mark every key point missing and report primary
+group NONE, retain FAILURE for accuracy only and mark the error tag UNTAGGED.
+Count each affected question and arm separately, stopping above five
 in total. The private cache report `untagged.json` records each affected ID, arm,
 label and both raw replies. Only per-arm counts enter the public summary.
 

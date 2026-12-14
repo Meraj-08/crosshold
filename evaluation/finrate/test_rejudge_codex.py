@@ -132,6 +132,20 @@ class RejudgeTests(unittest.TestCase):
             r.grade(jobs, self.cache, provider, False, owners)
         self.assertEqual(self.calls.read_text(), "2")
 
+    def test_untagged_requires_two_all_missing_failures_with_group_none(self):
+        provider = r.codex_judge.Codex(r.MODEL, workers=1)
+        self.cache.mkdir()
+        text = ("KEY POINTS SUMMARY: matched=0; partial=0; missing=1; incorrect=0\n"
+                "PRIMARY_GROUP: NONE\nVERDICT: FAILURE")
+        for other in (text.replace("FAILURE", "PARTIAL"), text.replace("NONE", "INVALID"),
+                      text.replace("partial=0; missing=1", "partial=1; missing=0")):
+            for pair in ((text, other), (other, text)):
+                for i, reply in enumerate(pair, 1):
+                    r.save(self.cache / f"a.{i}.json", {"reply": json.dumps({"response": reply})})
+                with self.assertRaisesRegex(ValueError, "Unresolved error tagging"):
+                    r.grade({"a": ("prompt", 1)}, self.cache, provider, False, {"a": [("hybrid", "q")]})
+        self.assertFalse(self.calls.exists())
+
     def test_invalid_label_stops_before_reask(self):
         self.mode.write_text("badlabel")
         with self.assertRaisesRegex(ValueError, "Invalid verdict label"):

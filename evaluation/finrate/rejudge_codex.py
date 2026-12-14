@@ -43,6 +43,19 @@ def load(root, arm, wanted):
     return rows
 
 
+SUMMARY = re.compile(r"(?i)KEY POINTS SUMMARY:\s*matched=(\d+);\s*partial=(\d+);\s*missing=(\d+);\s*incorrect=(\d+)")
+
+
+def untagged_failure(raw, count):
+    """Accuracy-only exception. Both attempts must independently satisfy this rule."""
+    if count < 1 or validate(raw, count) != ("FAILURE", False):
+        return False
+    text = json.loads(raw)["response"]
+    groups = re.findall(r"(?im)^PRIMARY_GROUP:([^\n]*)$", text)
+    return ([g.strip().upper() for g in groups] == ["NONE"]
+            and SUMMARY.findall(text) == [("0", "0", str(count), "0")])
+
+
 def validate(raw, count):
     """Return (label, tagged). Retry inconsistent summaries, stop on invalid labels."""
     try:
@@ -53,7 +66,7 @@ def validate(raw, count):
     label = labels[0].strip().upper() if len(labels) == 1 else None
     if label not in ("CORRECT", "PARTIAL", "INCORRECT", "FAILURE") or label != paper.verdict(text):
         raise ValueError("Invalid verdict label. Inspect private cache.")
-    summary = re.search(r"(?i)KEY POINTS SUMMARY:\s*matched=(\d+);\s*partial=(\d+);\s*missing=(\d+);\s*incorrect=(\d+)", text)
+    summary = SUMMARY.search(text)
     if not summary or sum(map(int, summary.groups())) != count:
         return None, False
     if label == "CORRECT" and int(summary[1]) != count:
@@ -113,6 +126,8 @@ def grade(jobs, cache, provider, live, owners):
                         raise ValueError(f"Two inconsistent replies for {key}. Inspect private cache.")
                     if not tagged:
                         replies = [json.loads((cache / f"{key}.{i}.json").read_text())["reply"] for i in (1, 2)]
+                        if not all(untagged_failure(raw, jobs[key][1]) for raw in replies):
+                            raise ValueError(f"Unresolved error tagging for {key}. Inspect private cache.")
                         for arm, q in owners[key]:
                             untagged.append(dict(question_id=q, arm=arm, tag="UNTAGGED", label=label,
                                                  raw_replies=replies))

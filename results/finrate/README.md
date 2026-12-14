@@ -188,9 +188,14 @@ with seed 20261213 from the 200 BM25+R questions, per-task counts and intervals.
 BM25+R led hybrid, and hybrid led plain vector. The intervals for VF+R and
 filtered vector both include zero. Bold intervals exclude zero across 2,000
 paired question resamples per comparison (base seed 20261213, no adjustment
-for multiple comparisons). The preceding Opus results cover 200 questions.
-Without Opus verdicts for these same 100 IDs, differences between the two
-samples cannot be attributed to judge choice.
+for multiple comparisons).
+
+**The Claude Opus accuracies in [PR #19](https://github.com/Meraj-08/crosshold/pull/19)
+are not directly comparable to this 100-question check.** Its main table uses
+747 questions for VF+R, hybrid, filtered vector and vector, and 200 for BM25+R.
+Its separate five-arm comparison uses 200 questions. Measuring agreement or
+attributing differences to judge choice requires the Claude verdicts for the
+same 100 IDs used here.
 
 All 500 answers were nonblank. They produced 482 distinct prompts and 15
 identical re-asks after rubric checks. One filtered-vector answer received
