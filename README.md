@@ -22,7 +22,7 @@ Crosshold shows what connects the companies on a watchlist. Follow the path thro
 | **Headline** | Complete evidence chains 0.221 → 0.338 (+53%) and fully correct answers 1.7× plain vector RAG |
 | **The catch** | The filtered baseline ties us, and the graph walk adds no measurable retrieval value. See [Where we lose](#where-we-lose-and-limits). |
 | **Evidence** | [`results/finmultihopqa/`](results/finmultihopqa/README.md): every score with intervals and paired tests, frozen at tag [`freeze-fmqa-v2`](https://github.com/Meraj-08/crosshold/tree/freeze-fmqa-v2) (`6193ce5`) |
-| **Rerun** | What a clean clone can and cannot rerun: [Reproduce](#reproduce) |
+| **Rerun** | `git clone … && make eval` replays every reported number from a fresh clone, with no keys, and ends with `ALL METRICS MATCH THE PUBLISHED SCORES` ([Reproduce](#reproduce)) |
 
 ## Judge it in 90 seconds
 
@@ -31,7 +31,7 @@ Crosshold shows what connects the companies on a watchlist. Follow the path thro
 1. **Ask it.** Open [Research](https://crosshold.vercel.app/#/ask) and click the three example questions: Southern Company supplying Chevron at Pascagoula (customer contract), ConocoPhillips and Chevron in the Alba venture (joint venture), and Hess connecting Chevron and ExxonMobil at Stabroek (a contract right over Chevron's deal). Each answer draws the relationship path between the companies.
 2. **Open the evidence.** Each step of the path opens the passage behind it, with the filing and page. The hosted demo shows a summary of each passage, because benchmark text stays out of the public site; the filings' own words are quoted [below](#what-only-the-graph-shows).
 3. **Check the dates.** Open [Filing history](https://crosshold.vercel.app/#/history) and pick a "public as of" date: Disney's segment change shows which filings were public on that day.
-4. **Check the numbers.** [Benchmarks](https://crosshold.vercel.app/#/benchmarks) shows every system on every question, and [`results/finmultihopqa/README.md`](results/finmultihopqa/README.md) has the same figures with intervals.
+4. **Check the numbers.** [Benchmarks](https://crosshold.vercel.app/#/benchmarks) shows every system on every question, and [`results/finmultihopqa/README.md`](results/finmultihopqa/README.md) has the same figures with intervals. To replay them yourself: `git clone https://github.com/Meraj-08/crosshold.git && cd crosshold && make eval` (no keys, about 2.5 minutes).
 
 ## Results
 
@@ -48,7 +48,7 @@ FinMultiHopQA official test split, frozen at [`freeze-fmqa-v2`](https://github.c
 1. Answer accuracy on the 360-question judged sample (20 questions from each of 18 partitions, mirroring the [paper's expert calibration](https://arxiv.org/abs/2510.02906)). Judge: `gpt-5.6-luna` via Codex, an unofficial single judge. Fully correct = 10/10. 95% intervals: `vector` [6.1, 12.0], `vector_filtered` [10.9, 18.1], `selfgraph_stock` [6.1, 12.0], `hybrid` [11.2, 18.5], `hybrid_no_walk` [11.9, 19.4].
 2. Retrieval on all 1,948 reported questions. Complete chain = every required passage in the top 10.
 3. Answer generation at list price, from the 360-question run; $0 was charged (subscription transport). The graph ingest is a one-off $14.50, amortised separately in [Cost](#cost).
-4. Retrieval only, each arm alone on a fixed seeded sample with the same 4-thread cap: n = 150 for `vector` and `vector_filtered`, 50 for `selfgraph_stock`, 100 for `hybrid` ([method](results/finmultihopqa/README.md#latency)). `hybrid` comes from PR #31.
+4. Retrieval only, each arm alone on a fixed seeded sample with the same 4-thread cap: n = 150 for `vector` and `vector_filtered`, 50 for `selfgraph_stock`, 100 for `hybrid` ([method](results/finmultihopqa/README.md#latency)).
 5. `hybrid_no_walk` latency is pending: every attempt so far passed the machine-load limit, so none counts as a measurement.
 
 ```mermaid
@@ -161,16 +161,23 @@ Retrieval is tied with the paper's best retriever. Its accuracy lead comes from 
 
 ## Reproduce
 
-What you can rerun depends on what you have. Benchmark text and generated answers are not in this repository: FinMultiHopQA is CC-BY-NC, and answers quote it.
+**Every reported number, from a fresh clone, with no keys:**
 
-| You have | You can | How |
+```bash
+git clone https://github.com/Meraj-08/crosshold.git && cd crosshold && make eval
+```
+
+`make eval` replays the committed per-question rows in [`results/finmultihopqa/rows_v2/`](results/finmultihopqa/README.md#reproduce-every-number-from-a-clean-clone) with the committed frozen ids and gold passage ids. It needs only the Python standard library: no `uv sync`, no `data/`, no keys, no network and no model. It re-scores `scores_v2_retrieval.json`, `scores_v2_test.json` and `scores_v2_test_judged.json`, compares every metric, interval, paired test, cost and latency exactly with the committed files, and ends with `ALL METRICS MATCH THE PUBLISHED SCORES`. It takes about 2.5 minutes on one core.
+
+The rows hold question ids, ranked passage ids, tokens, latency, cost and the judge's label and score, but **no text**: no question, answer, reference or passage. FinMultiHopQA is CC-BY-NC, so benchmark text and generated answers stay out of the repository.
+
+| You also have | You can | How |
 | --- | --- | --- |
-| A clean clone | Read every score, interval, paired test and report, and audit each run's settings (prompts with checksums, model ids, commits). Scores cannot be recomputed: the committed files hold aggregates, not per-question rows. | [`results/finmultihopqa/`](results/finmultihopqa/README.md), `manifests_v2.json`, `judge_manifest_v2_test.json` |
-| + the public test Parquet (free) | Rebuild the frozen slice and check it against the committed manifest, then build the vector index at $0 | `make setup`, `make freeze`, `make check`, `make vector-index` |
-| + model access and a dollar cap | Rebuild the graph and regenerate answers from the saved run settings | `make ingest REAL_API=1 MAX_USD=…`, then `make eval-fresh REAL_API=1 MAX_USD=…` |
-| + the saved run folders | Recompute every score from saved answers, with no model calls | `make eval` |
+| Nothing | Replay and check every reported number | `make eval` |
+| The public test Parquet (free) | Rebuild the frozen slice and check it against the committed manifest, then build the vector index at $0 | `make setup`, `make freeze`, `make check`, `make vector-index` |
+| Model access and a dollar cap | Rebuild the graph (about $14.50 at list price) and regenerate answers from the saved run settings | `make ingest REAL_API=1 MAX_USD=…`, then `make eval-fresh REAL_API=1 MAX_USD=…` |
 
-Save the [official test Parquet](https://huggingface.co/datasets/domyn/FinMultiHopQA) as `data/finmultihopqa/test.parquet`, then:
+For the Parquet route, save the [official test Parquet](https://huggingface.co/datasets/domyn/FinMultiHopQA) as `data/finmultihopqa/test.parquet`, then:
 
 ```bash
 make setup
@@ -178,8 +185,6 @@ make freeze
 make check
 make vector-index
 ```
-
-**Replay** (`make eval`) needs the saved run folders `results/finmultihopqa/<arm>/` (each a `manifest.json` and `answers.jsonl`). They are absent from a clean clone, and without them `make eval` stops with "no saved runs".
 
 **Fresh runs cost money.** Set `MAX_USD` to a positive dollar cap per command and configure model credentials. Use a new graph namespace for ingestion and keep it for retrieval. Plain `make ingest` uses a stand-in extractor. The paid commands below build the graph and regenerate responses from saved run settings. For an initial run, see the [answer runner](engine/generation/README.md).
 
