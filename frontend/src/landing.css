@@ -360,7 +360,7 @@
 .l-walk-path em { margin-left: 8px; padding: 3px 9px; font-family: var(--mono); font-size: 11.5px; font-style: normal; color: var(--l-brand-ink); background: var(--l-brand-wash); border-radius: 999px; }
 
 /* 05 answer */
-.l-art-answer { padding: 28px; background: #fff; border: 1px solid var(--l-line); border-radius: 18px; box-shadow: 0 18px 40px -30px rgba(17, 26, 51, 0.4); }
+
 .l-ans-q { margin: 0; font-size: 14px; font-weight: 600; color: var(--l-faint); }
 .l-ans-a { margin: 12px 0 0; font-family: var(--l-serif); font-size: 23px; line-height: 1.42; color: var(--l-ink); animation: l-fade 0.5s ease both 0.15s; }
 .l-ans-a sup { margin-left: 2px; padding: 1px 6px; font-family: var(--mono); font-size: 11px; font-weight: 700; color: #fff; vertical-align: 0.6em; background: var(--l-brand); border-radius: 6px; }
@@ -531,4 +531,27 @@
   .l-bc-list .l-bc-diffs li:last-child, .l-bc-list .l-bc.wide .l-bc-diffs li:last-child { border-bottom: 0; padding-bottom: 0; }
   .l-bc-list .l-bc.wide .l-bc-row { grid-template-columns: 116px minmax(0, 1fr) 50px; }
   .l-bc-list .l-bc-num { justify-items: end; }
+}
+
+/* ---- how it works: isometric scenes ---- */
+.l-art-iso { display: grid; gap: 14px; width: 100%; }
+.iso-scene { width: 100%; height: auto; overflow: visible; }
+.l-iso-foot { margin: 0; font-size: 14px; color: var(--l-soft); text-align: center; }
+.l-iso-foot b { color: var(--l-brand); }
+.iso-pop { transform-box: fill-box; transform-origin: 50% 100%; animation: iso-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1.15) both; animation-delay: calc(var(--d, 0) * 110ms); }
+@keyframes iso-pop { from { opacity: 0; transform: translateY(16px) scale(0.92); } }
+.iso-march { fill: none; stroke: var(--l-brand); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 2 8; animation: iso-march 0.9s linear infinite; }
+@keyframes iso-march { to { stroke-dashoffset: -20; } }
+.iso-edge { fill: none; stroke: var(--l-brand); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1; animation: iso-edge 0.8s cubic-bezier(0.45, 0, 0.2, 1) both; animation-delay: calc(var(--d, 0) * 110ms); }
+@keyframes iso-edge { from { stroke-dashoffset: 1; } }
+.iso-tether { stroke: #8f98ff; stroke-width: 1.5; stroke-dasharray: 3 4; }
+.iso-ghosted { opacity: 0.45; }
+.iso-dimmed { opacity: 0.5; }
+.iso-label { font-family: var(--sans); font-size: 12px; font-weight: 500; fill: var(--l-faint); }
+.iso-label.on { font-weight: 700; fill: var(--l-brand); }
+.l-art-answer { display: grid; gap: 6px; }
+.l-ans-card { padding: 20px 22px; background: #fff; border: 1px solid var(--l-line); border-radius: 16px; box-shadow: 0 18px 40px -24px rgba(17, 26, 51, 0.25); }
+.iso-row { max-width: 300px; margin: 6px auto 0; }
+@media (max-width: 640px) {
+  .l-art-iso .iso-scene { width: calc(100% + 36px); margin: 0 -18px; }
 }

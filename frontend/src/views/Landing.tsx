@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, Check, ChevronDown, Pause, Play, Quote } from 'lucide-react'
 import { iso } from './iso'
 import '@fontsource-variable/newsreader/opsz.css'
@@ -406,119 +406,158 @@ const PIPE = [
 ] as const
 type PipeId = (typeof PIPE)[number]['id']
 
-const DOCS = [
-  {
-    tag: 'CVX 10-K · FY2024',
-    page: 'p. 104',
-    text: [['Chevron', 1], ' discusses arbitration over a right of first refusal in the ', ['Hess', 1], ' ', ['Guyana', 1], ' agreement.'],
-    triple: ['Chevron / Hess deal', 'subject to rights dispute at', 'Stabroek'],
-  },
-  {
-    tag: 'XOM 10-K · FY2024',
-    page: 'p. 49',
-    text: [['ExxonMobil', 1], ' lists Yellowtail, Uaru and Whiptail as ', ['Stabroek', 1], ' developments.'],
-    triple: ['Stabroek', 'developed by', 'ExxonMobil'],
-  },
-] as const
+/* Isometric scenes for each step, drawn with the same kit as the hero map. */
+const J = iso(30)
+type P3 = [number, number, number]
+const at = (p: P3, dy = 0) => {
+  const [x, y] = J.pt(...p)
+  return { x, y: y + dy }
+}
+const pop = (d: number) => ({ className: 'iso-pop', style: { ['--d' as string]: d } })
+
+/** A filing page lying flat: a thin slab with text lines on top. */
+function Page({ k, x, y, z = 0, w = 1.3, d = 1, tone = 'paper' as const, lines = 3 }: { k: string; x: number; y: number; z?: number; w?: number; d?: number; tone?: 'paper' | 'brand' | 'brandSoft'; lines?: number }) {
+  return (
+    <g>
+      {J.box(k, { x, y, z, w, d, h: 0.1, tone })}
+      {Array.from({ length: lines }, (_, i) => (
+        <path key={i} className={'iso-text' + (tone === 'brand' ? ' on' : '')} d={J.line([x + 0.2, y + 0.25 + i * 0.25, z + 0.1], [x + w - 0.2 - (i === lines - 1 ? 0.35 : 0), y + 0.25 + i * 0.25, z + 0.1])} />
+      ))}
+    </g>
+  )
+}
 
 function ReadArt() {
+  const filings = { x: 2, y: 7 }
+  const model = { x: 4.5, y: 4.5 }
+  const db = { x: 7.2, y: 1.8 }
+  const flow1 = J.line([filings.x + 0.9, filings.y - 0.9, 0.5], [model.x - 0.6, model.y + 0.6, 0.6])
+  const flow2 = J.line([model.x + 0.9, model.y - 0.9, 0.6], [db.x - 0.6, db.y + 0.6, 0.6])
+  const dbTop = at([db.x, db.y, J.stackTop(3)])
+  const ents = ['Chevron · company', 'Hess · company', 'Chevron / Hess deal', 'Stabroek Block · asset', 'ExxonMobil · company']
   return (
-    <div className="l-art l-art-read">
-      {DOCS.map((doc, i) => (
-        <div key={doc.tag} className="l-doc" style={{ ['--i' as string]: i }}>
-          <div className="l-doc-head">
-            <span>{doc.tag}</span>
-            <span>{doc.page}</span>
-          </div>
-          <i className="l-doc-line" />
-          <i className="l-doc-line short" />
-          <p>
-            {doc.text.map((t, j) =>
-              typeof t === 'string' ? (
-                t
-              ) : (
-                <mark key={j} style={{ ['--k' as string]: i * 6 + j }}>
-                  {t[0]}
-                </mark>
-              ),
-            )}
-          </p>
-          <i className="l-doc-line" />
-          <div className="l-triple">
-            <b>{doc.triple[0]}</b>
-            <span>{doc.triple[1]}</span>
-            <b>{doc.triple[2]}</b>
-          </div>
-        </div>
-      ))}
+    <div className="l-art l-art-iso">
+      <svg className="iso iso-scene" viewBox="-250 -50 500 330" role="img" aria-label="Filings pass through Claude, and the facts it notes are stored in HydraDB">
+        {J.floor(9)}
+        <path d={flow1} className="iso-march" />
+        <path d={flow2} className="iso-march" />
+        <g {...pop(0)}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <Page key={i} k={'f' + i} x={filings.x - 0.75 + (i % 2) * 0.06} y={filings.y - 0.6} z={i * 0.16} w={1.5} d={1.2} lines={i === 5 ? 3 : 0} />
+          ))}
+        </g>
+        <g {...pop(1)}>
+          {J.box('m', { x: model.x - 1, y: model.y - 1, w: 2, d: 2, h: 1.1, tone: 'brand' })}
+          {J.box('m2', { x: model.x - 0.55, y: model.y - 0.55, z: 1.1, w: 1.1, d: 1.1, h: 0.22, tone: 'brandSoft' })}
+        </g>
+        <g {...pop(2)}>{J.stack('db', db.x, db.y, 3, 'brandSoft', 1.7, 0.36, 0.12)}</g>
+        <Pill {...at([filings.x, filings.y, 1.1], -20)} text="10-K filings" />
+        <Pill {...at([model.x, model.y, 1.32], -22)} text="Claude Sonnet 5.5" on />
+        <Pill {...at([db.x, db.y, J.stackTop(3)], -22)} text="HydraDB" />
+        {ents.map((t, i) => (
+          <g key={t} {...pop(3 + i)}>
+            <Pill x={dbTop.x + 4} y={dbTop.y + 70 + i * 30} text={t} small on={i === 2} />
+          </g>
+        ))}
+      </svg>
+      <p className="l-iso-foot">
+        <b>{TOTAL_TEXT}</b> passages read once, before any question is asked
+      </p>
     </div>
   )
 }
 
-const CHAIN = [
-  { node: 'Chevron / Hess deal', kind: 'deal' },
-  { edge: 'subject to rights dispute at', source: 'CVX 10-K 2024 · p. 104' },
-  { node: 'Stabroek Block', kind: 'asset' },
-  { edge: 'developed by', source: 'XOM 10-K 2024 · p. 49' },
-  { node: 'ExxonMobil', kind: 'company' },
-] as const
-
 function LinkArt() {
+  const deal = { x: 1.5, y: 9.5 }
+  const stab = { x: 5.5, y: 5.5 }
+  const xom = { x: 9.5, y: 1.5 }
+  const mid = (p: { x: number; y: number }, q: { x: number; y: number }) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })
+  const others = [
+    { x: 2.6, y: 2.6, to: stab },
+    { x: 8.6, y: 8.6, to: deal },
+    { x: 9.6, y: 7.2, to: xom },
+  ]
+  const edges = [
+    { m: mid(deal, stab), src: 'CVX 10-K · p. 104', rel: 'rights dispute at', d: 3 },
+    { m: mid(stab, xom), src: 'XOM 10-K · p. 49', rel: 'developed by', d: 6 },
+  ]
   return (
-    <div className="l-art l-art-link">
-      {CHAIN.map((c, i) =>
-        'node' in c ? (
-          <div key={i} className="l-node" style={{ ['--i' as string]: i }}>
-            <span className={'l-node-kind ' + c.kind}>{c.kind}</span>
-            {c.node}
-          </div>
-        ) : (
-          <div key={i} className="l-edge" style={{ ['--i' as string]: i }}>
-            <i />
-            <div>
-              <b>{c.edge}</b>
-              <span>
-                <Quote size={11} /> {c.source}
-              </span>
-            </div>
-          </div>
-        ),
-      )}
+    <div className="l-art l-art-iso">
+      <svg className="iso iso-scene" viewBox="-300 -10 600 350" role="img" aria-label="The deal, the Stabroek Block and ExxonMobil linked, each edge holding its source page">
+        {J.floor(11)}
+        {others.map((o, i) => (
+          <path key={'ol' + i} d={J.line([o.x, o.y, 0], [o.to.x, o.to.y, 0])} className="iso-link" />
+        ))}
+        {others.map((o, i) => (
+          <g key={'o' + i} className="iso-ghosted">
+            {J.box('o' + i, { x: o.x - 0.45, y: o.y - 0.45, w: 0.9, d: 0.9, h: 0.5, tone: 'soft' })}
+          </g>
+        ))}
+        <path d={J.line([deal.x, deal.y, 0], [stab.x, stab.y, 0])} className="iso-edge" pathLength={1} style={{ ['--d' as string]: 2 }} />
+        <path d={J.line([stab.x, stab.y, 0], [xom.x, xom.y, 0])} className="iso-edge" pathLength={1} style={{ ['--d' as string]: 5 }} />
+        <g {...pop(0)}>{J.box('deal', { x: deal.x - 0.8, y: deal.y - 0.8, w: 1.6, d: 1.6, h: 0.8, tone: 'brand' })}</g>
+        <g {...pop(1)}>
+          {J.box('st', { x: stab.x - 0.8, y: stab.y - 0.8, w: 1.6, d: 1.6, h: 0.18, tone: 'brandSoft' })}
+          {J.box('sm', { x: stab.x - 0.22, y: stab.y - 0.22, z: 0.18, w: 0.44, d: 0.44, h: 1.1, tone: 'brand' })}
+        </g>
+        <g {...pop(4)}>{J.stack('xom', xom.x, xom.y, 3, 'brand', 1.8, 0.4, 0.12)}</g>
+        {edges.map(({ m, src, rel, d }) => (
+          <g key={src} {...pop(d)}>
+            <path d={J.line([m.x, m.y, 0], [m.x, m.y, 2.5])} className="iso-tether" />
+            <Page k={src} x={m.x - 0.6} y={m.y - 0.45} z={2.5} w={1.2} d={0.9} tone="brandSoft" lines={2} />
+            <Pill {...at([m.x, m.y, 2.6], -24)} text={src} small />
+            <Pill {...at([m.x, m.y, 0], 26)} text={rel} small />
+          </g>
+        ))}
+        <Pill {...at([deal.x, deal.y, 0.8], -20)} text="Chevron / Hess deal" on />
+        <Pill {...at([stab.x, stab.y, 1.28], -18)} text="Stabroek Block" on />
+        <Pill {...at([xom.x, xom.y, J.stackTop(3, 0.4, 0.12)], -22)} text="ExxonMobil" on />
+      </svg>
+      <p className="l-iso-foot">Every edge keeps the page it came from, so an answer can cite it.</p>
     </div>
   )
 }
 
 function ScopeArt() {
+  const SX = 1.55
+  const SY = 1.2
+  const cells = CORPUS.flatMap(([ticker, name, n], r) => n.map((v, c) => ({ ticker, name, v, r, c, on: SCOPED.has(ticker) && c === 2 }))).sort(
+    (p, q) => p.c * SX + p.r * SY - (q.c * SX + q.r * SY),
+  )
   return (
-    <div className="l-art l-art-scope">
+    <div className="l-art l-art-iso">
       <p className="l-scope-q">
         How did Hess connect <mark>Chevron</mark> and <mark>ExxonMobil</mark> at Stabroek in <mark>2024</mark>?
       </p>
-      <div className="l-scope-grid">
-        <span />
-        {YEARS.map((y) => (
-          <span key={y} className={'l-scope-year' + (y === 2024 ? ' on' : '')}>
-            FY{y}
-          </span>
+      <svg className="iso iso-scene" viewBox="-290 -60 500 340" role="img" aria-label="Passages per company and year; only Chevron and ExxonMobil in 2024 are searched">
+        {J.box('base', { x: -0.3, y: -0.3, z: -0.3, w: 3 * SX + 0.3, d: 8 * SY + 0.3, h: 0.3, tone: 'paper' })}
+        {cells.map((p) => (
+          <g key={p.ticker + p.c} className={p.on ? 'iso-pop' : 'iso-dimmed'} style={{ ['--d' as string]: p.on ? 2 : 0 }}>
+            {J.box(p.ticker + p.c, { x: p.c * SX, y: p.r * SY, w: 1.05, d: 0.85, h: p.v / 55, tone: p.on ? 'brand' : 'soft' })}
+          </g>
         ))}
-        {CORPUS.map(([ticker, name, n], r) => (
-          <Fragment key={ticker}>
-            <span className={'l-scope-co' + (SCOPED.has(ticker) ? ' on' : '')}>{name}</span>
-            {n.map((v, c) => {
-              const on = SCOPED.has(ticker) && c === 2
-              return (
-                <span key={c} className={'l-scope-cell' + (on ? ' on' : '')} style={{ ['--d' as string]: r * 3 + c }} title={`${name} FY${YEARS[c]}: ${v} passages`}>
-                  {Array.from({ length: Math.round(v / 10) }, (_, q) => (
-                    <i key={q} />
-                  ))}
-                </span>
-              )
-            })}
-          </Fragment>
-        ))}
-      </div>
-      <p className="l-scope-foot">
-        <b>{IN_SCOPE}</b> of {TOTAL_TEXT} passages searched · each square is about 10 passages
+        <g className="iso-pop" style={{ ['--d' as string]: 4 }}>
+          {J.box('frame', { x: 2 * SX - 0.18, y: -0.18, w: 1.41, d: SY + 0.85 + 0.36, h: 3.2, tone: 'ghost', dashed: true })}
+        </g>
+        {CORPUS.map(([ticker, name], r) => {
+          const p = at([-0.35, r * SY + 0.45, 0])
+          return (
+            <text key={ticker} x={p.x} y={p.y + 4} textAnchor="end" className={'iso-label' + (SCOPED.has(ticker) ? ' on' : '')}>
+              {name}
+            </text>
+          )
+        })}
+        {YEARS.map((y, c) => {
+          const p = at([c * SX + 0.55, 8 * SY + 0.4, -0.3])
+          return (
+            <text key={y} x={p.x + 4} y={p.y + 16} className={'iso-label' + (c === 2 ? ' on' : '')}>
+              FY{y}
+            </text>
+          )
+        })}
+      </svg>
+      <p className="l-iso-foot">
+        <b>{IN_SCOPE}</b> of {TOTAL_TEXT} passages searched · block height is passages per filing
       </p>
     </div>
   )
@@ -540,25 +579,40 @@ function WalkArt() {
   )
 }
 
+const READ = [true, false, false, true, false, false, false, false, false, false]
+const READ_MARK = READ.map((on, k) => (on ? READ.slice(0, k + 1).filter(Boolean).length : 0))
+
 function AnswerArt() {
   return (
     <div className="l-art l-art-answer">
-      <p className="l-ans-q">{STABROEK.question}</p>
-      <p className="l-ans-a">
-        Chevron’s proposed acquisition of Hess faced arbitration over partners’ purchase rights on Guyana’s Stabroek Block
-        <sup>1</sup>, where ExxonMobil was developing oil projects<sup>2</sup>.
-      </p>
-      <ul className="l-ans-src">
-        {STABROEK.cites.map((c, i) => (
-          <li key={c} style={{ ['--i' as string]: i }}>
-            <span>{i + 1}</span>
-            {c}
-            <em>
-              <Check size={13} /> in the passages read
-            </em>
-          </li>
+      <div className="l-ans-card">
+        <p className="l-ans-q">{STABROEK.question}</p>
+        <p className="l-ans-a">
+          Chevron’s proposed acquisition of Hess faced arbitration over partners’ purchase rights on Guyana’s Stabroek
+          Block<sup>1</sup>, where ExxonMobil was developing oil projects<sup>2</sup>.
+        </p>
+        <ul className="l-ans-src">
+          {STABROEK.cites.map((c, i) => (
+            <li key={c} style={{ ['--i' as string]: i }}>
+              <span>{i + 1}</span>
+              {c}
+              <em>
+                <Check size={13} /> in the passages read
+              </em>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <svg className="iso iso-scene iso-row" viewBox="-40 -50 330 250" role="img" aria-label="The ten passages read; the two cited ones are raised">
+        {J.box('rail', { x: -0.3, y: -0.3, z: -0.25, w: 10 * 1.05 + 0.2, d: 1.5, h: 0.25, tone: 'paper' })}
+        {READ.map((on, k) => (
+          <g key={k} className={on ? 'iso-pop iso-raise' : 'iso-pop'} style={{ ['--d' as string]: k * 0.6 }}>
+            <Page k={'r' + k} x={k * 1.05} y={0} z={on ? 0.45 : 0} w={0.85} d={0.9} tone={on ? 'brand' : 'paper'} lines={2} />
+          </g>
         ))}
-      </ul>
+        {READ.map((on, k) => on && <Pill key={'p' + k} {...at([k * 1.05 + 0.42, 0.45, 0.6], -16)} text={String(READ_MARK[k])} on small />)}
+      </svg>
+      <p className="l-iso-foot">Top 10 passages, 6,000 tokens · a citation outside them is dropped</p>
     </div>
   )
 }
