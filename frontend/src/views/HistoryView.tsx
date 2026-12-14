@@ -3,12 +3,13 @@ import { api, COMPANY_NAMES, shortPassage, type Company, type Dataset, type Peri
 import { Empty, ErrorBox, Highlight, Notice, Spinner } from '../components/common'
 
 interface Props {
+  demo?: boolean
   dataset: Dataset
   openPassage: (id: string, highlight?: string) => void
 }
 
 /** One company's disclosures by fiscal period, and what was public on a chosen date. */
-export function HistoryView({ dataset, openPassage }: Props) {
+export function HistoryView({ demo, dataset, openPassage }: Props) {
   const [companies, setCompanies] = useState<Company[]>([])
   const [company, setCompany] = useState('DIS')
   const [topic, setTopic] = useState('segments')
@@ -129,10 +130,15 @@ export function HistoryView({ dataset, openPassage }: Props) {
         </div>
       )}
       <p className="muted small footnote">
+        {demo ? <>
+        Open a disclosure for evidence. Saved demo entries summarize filings.
+        Public status is unknown where filing dates are unavailable.
+        </> : <>
         Each line is the passage's sentence that best matches the topic, quoted verbatim; open it for the full passage.
         {dataset === 'finrate'
           ? ' Fin-RATE filings carry their SEC filing date, so "public as of" marks which were public on the chosen date.'
           : ' FinMultiHopQA labels each filing by the year in its file name, which is not the fiscal period for every filing, and gives no filing dates, so "public as of" needs a dataset that has them.'}
+        </>}
       </p>
     </div>
   )

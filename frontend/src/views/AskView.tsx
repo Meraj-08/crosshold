@@ -86,6 +86,7 @@ export function AskView({ dataset, health, openPassage }: Props) {
   const [copied, setCopied] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
 
+  const demo = health?.engine.name === 'demo'
   const liveArms = health?.engine?.arms ?? []
   const routed = liveArms.length > 0
 
@@ -107,8 +108,8 @@ export function AskView({ dataset, health, openPassage }: Props) {
   // Benchmark questions that name a watchlist company, as starting points.
   useEffect(() => {
     let live = true
-    const names = watchlist.map((t) => COMPANY_NAMES[t] ?? t).slice(0, 4)
-    Promise.all(names.map((name) => api.questions(dataset, { q: name, limit: 3 }).catch(() => null))).then((bodies) => {
+    const names = demo ? [''] : watchlist.map((t) => COMPANY_NAMES[t] ?? t).slice(0, 4)
+    Promise.all(names.map((name) => api.questions(dataset, { q: name, limit: demo ? 4 : 3 }).catch(() => null))).then((bodies) => {
       if (!live) return
       const seen = new Set<string>()
       const rows: QuestionRow[] = []
@@ -123,7 +124,7 @@ export function AskView({ dataset, health, openPassage }: Props) {
     return () => {
       live = false
     }
-  }, [dataset, watchlist])
+  }, [dataset, watchlist, demo])
 
   // "/" focuses the question box.
   useEffect(() => {
@@ -235,7 +236,7 @@ export function AskView({ dataset, health, openPassage }: Props) {
             )
           })}
         </ul>
-        {suggestions.length > 0 && (
+        {!demo && suggestions.length > 0 && (
           <>
             <h3 className="subhead">From the benchmark</h3>
             <ul className="suggestions">
@@ -252,7 +253,16 @@ export function AskView({ dataset, health, openPassage }: Props) {
       </aside>
 
       <section className="ask-main">
-        <form
+        {demo ? (
+          <section className="panel ask-box">
+            <h2>Explore four filing connections</h2>
+            <p>Choose a saved question. Answers and paths are curated from 10-K filings. No model runs here.</p>
+            {suggestions.map((row) => (
+              <button key={row.question_id} className="demo-card" disabled={!!busy}
+                onClick={() => ask(row.question!, 'curated', null)}>{row.question}</button>
+            ))}
+          </section>
+        ) : <form
           className="panel ask-box"
           onSubmit={(e) => {
             e.preventDefault()
@@ -327,13 +337,13 @@ export function AskView({ dataset, health, openPassage }: Props) {
               <span className="muted small">This server answers every request with {health.engine.retrieve ?? 'one retriever'}.</span>
             )}
           </div>
-        </form>
+        </form>}
 
         <ErrorBox error={error} />
 
-        {busy && <Progress arms={busy} />}
+        {busy && !demo && <Progress arms={busy} />}
 
-        {!busy && results.length === 0 && !error && <Hero onAsk={(q) => ask(q)} />}
+        {!demo && !busy && results.length === 0 && !error && <Hero onAsk={(q) => ask(q)} />}
 
         {!busy && results.length > 0 && (
           <>
@@ -460,7 +470,7 @@ function AnswerPanel({
                   title={id}
                 >
                   <b>{i + 1}</b>
-                  {p ? `${p.company} FY${p.fiscal_year} · p.${page(id)}` : id.split('|')[0]}
+                  {p && id.includes('page_') ? `${p.company} FY${p.fiscal_year} · p.${page(id)}` : id.split('|')[0]}
                 </button>
               )
             })}

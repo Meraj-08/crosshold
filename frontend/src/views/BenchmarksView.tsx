@@ -17,6 +17,7 @@ import { GraphPaths } from '../components/GraphPaths'
 import { Empty, ErrorBox, Notice, Spinner } from '../components/common'
 
 interface Props {
+  demo?: boolean
   dataset: Dataset
   openPassage: (id: string, highlight?: string) => void
 }
@@ -83,7 +84,7 @@ function Interval({ ci }: { ci?: [number, number] | null }) {
   )
 }
 
-export function BenchmarksView({ dataset, openPassage }: Props) {
+export function BenchmarksView({ demo, dataset, openPassage }: Props) {
   const [list, setList] = useState<BenchmarkSummary[] | null>(null)
   const [listNotice, setListNotice] = useState<{ placeholder: boolean; notice?: string }>({ placeholder: false })
   const [selected, setSelected] = useState<string | null>(null)
@@ -115,12 +116,13 @@ export function BenchmarksView({ dataset, openPassage }: Props) {
 
   return (
     <div className="benchmarks">
+      {demo && <p>Answer accuracy pending. Select Fin-RATE above for supplementary retrieval results.</p>}
       <ErrorBox error={error} />
       <Notice placeholder={listNotice.placeholder} notice={listNotice.notice} />
       {list === null && !error && <Spinner />}
       {list && list.length === 0 && (
         <Empty>
-          No saved scores for this dataset yet. Run <code>make score SPLIT=dev ARMS="…" SCORE_ARGS="--out results/{dataset}/scores_dev.json"</code>.
+          Scores are pending. Browse saved answers below.
         </Empty>
       )}
       {list && list.length > 0 && (
@@ -135,7 +137,7 @@ export function BenchmarksView({ dataset, openPassage }: Props) {
       {selected && !result && !error && <Spinner />}
       {result && <Result result={result} />}
 
-      <QuestionExplorer dataset={dataset} openPassage={openPassage} />
+      {(!demo || dataset !== 'finrate') && <QuestionExplorer dataset={dataset} openPassage={openPassage} />}
     </div>
   )
 }
@@ -168,7 +170,7 @@ function Result({ result }: { result: BenchmarkResult }) {
             <thead>
               <tr>
                 <th>System</th>
-                <th className="num">Answered</th>
+                <th className="num">{result.retrieval_only ? 'Retrieved' : 'Answered'}</th>
                 {headline.map((m) => (
                   <th key={m} className="num">
                     {metricLabel(m, result.k)}

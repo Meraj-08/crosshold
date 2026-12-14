@@ -1,6 +1,7 @@
+import { staticDemo } from './staticDemo'
 // Typed client for the Crosshold API (backend/README.md). Every response carries `dataset` and `placeholder`.
 
-const BASE = import.meta.env.VITE_API_BASE ?? '/api'
+const BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/+$/, '')
 
 export type Dataset = 'finmultihopqa' | 'finrate'
 export const DATASETS: { id: Dataset; label: string }[] = [
@@ -11,6 +12,7 @@ export const DATASETS: { id: Dataset; label: string }[] = [
 export const ARMS = ['hybrid', 'hybrid_no_walk', 'selfgraph_stock', 'vector_filtered', 'vector'] as const
 export type Arm = (typeof ARMS)[number]
 export const ARM_LABELS: Record<string, string> = {
+  curated: 'Curated answer',
   hybrid: 'Crosshold hybrid',
   hybrid_no_walk: 'Hybrid, no walk',
   selfgraph_stock: 'SelfGraph stock',
@@ -242,7 +244,7 @@ function query(params: Record<string, string | number | boolean | undefined | nu
   return search.toString()
 }
 
-export const api = {
+const backendApi = {
   health: () => request<Health>('/health'),
   companies: (dataset: Dataset) =>
     request<Envelope & { corpus_available: boolean; companies: Company[] }>(`/companies?${query({ dataset })}`),
@@ -272,6 +274,8 @@ export const api = {
       `/compare?${query({ dataset, question_id, arm: arms })}`,
     ),
 }
+
+export const api: typeof backendApi = import.meta.env.VITE_DEMO_STATIC === '1' ? staticDemo : backendApi
 
 /** "DIS_10k_2023.pdf|page_41|chunk_2" -> "DIS 10-K 2023 · p.41" */
 export function shortPassage(id: string): string {

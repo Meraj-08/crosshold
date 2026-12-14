@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!backend/
+backend/**
+!backend/*.py
+!backend/demo.json
+!engine/
+engine/**
+!engine/__init__.py
+!engine/generation/
+engine/generation/**
+!engine/generation/__init__.py
+!engine/generation/context.py

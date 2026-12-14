@@ -1,0 +1,675 @@
+{
+  "questions": {
+    "pascagoula": "How does Southern Company supply Chevron at Pascagoula?",
+    "alba": "What links ConocoPhillips and Chevron in the Alba venture?",
+    "stabroek": "How did Hess connect Chevron and ExxonMobil at Stabroek in 2024?",
+    "disney": "How did Disney’s reporting segments change from FY2022 to FY2023?"
+  },
+  "passages": {
+    "SO_10k_2024.pdf|page_212|chunk_1": {
+      "dataset": "finmultihopqa",
+      "passage_id": "SO_10k_2024.pdf|page_212|chunk_1",
+      "company": "SO",
+      "fiscal_year": 2024,
+      "filing_type": "10-K",
+      "filing_date": null,
+      "section": "Crosshold summary",
+      "source_url": "https://www.sec.gov/edgar/browse/?CIK=SO&owner=exclude",
+      "text": "SO FY2024 10-K (summary) — Mississippi Power names Chevron as its largest retail customer and describes service through at least 2038."
+    },
+    "CVX_10k_2024.pdf|page_18|chunk_1": {
+      "dataset": "finmultihopqa",
+      "passage_id": "CVX_10k_2024.pdf|page_18|chunk_1",
+      "company": "CVX",
+      "fiscal_year": 2024,
+      "filing_type": "10-K",
+      "filing_date": null,
+      "section": "Crosshold summary",
+      "source_url": "https://www.sec.gov/edgar/browse/?CIK=CVX&owner=exclude",
+      "text": "CVX FY2024 10-K (summary) — Chevron identifies its Pascagoula refinery in its Gulf Coast operations."
+    },
+    "COP_10k_2024.pdf|page_12|chunk_5": {
+      "dataset": "finmultihopqa",
+      "passage_id": "COP_10k_2024.pdf|page_12|chunk_5",
+      "company": "COP",
+      "fiscal_year": 2024,
+      "filing_type": "10-K",
+      "filing_date": null,
+      "section": "Crosshold summary",
+      "source_url": "https://www.sec.gov/edgar/browse/?CIK=COP&owner=exclude",
+      "text": "COP FY2024 10-K (summary) — ConocoPhillips operates the Alba and Block D contracts that form the unit."
+    },
+    "CVX_10k_2024.pdf|page_14|chunk_1": {
+      "dataset": "finmultihopqa",
+      "passage_id": "CVX_10k_2024.pdf|page_14|chunk_1",
+      "company": "CVX",
+      "fiscal_year": 2024,
+      "filing_type": "10-K",
+      "filing_date": null,
+      "section": "Crosshold summary",
+      "source_url": "https://www.sec.gov/edgar/browse/?CIK=CVX&owner=exclude",
+      "text": "CVX FY2024 10-K (summary) — Chevron reports a 32% stake in the gas and condensate field."
+    },
+    "CVX_10k_2024.pdf|page_104|chunk_3": {
+      "dataset": "finmultihopqa",
+      "passage_id": "CVX_10k_2024.pdf|page_104|chunk_3",
+      "company": "CVX",
+      "fiscal_year": 2024,
+      "filing_type": "10-K",
+      "filing_date": null,
+      "section": "Crosshold summary",
+      "source_url": "https://www.sec.gov/edgar/browse/?CIK=CVX&owner=exclude",
+      "text": "CVX FY2024 10-K (summary) — Chevron discusses arbitration over a right of first refusal in the Hess Guyana agreement."
+    },
+    "XOM_10k_2024.pdf|page_49|chunk_1": {
+      "dataset": "finmultihopqa",
+      "passage_id": "XOM_10k_2024.pdf|page_49|chunk_1",
+      "company": "XOM",
+      "fiscal_year": 2024,
+      "filing_type": "10-K",
+      "filing_date": null,
+      "section": "Crosshold summary",
+      "source_url": "https://www.sec.gov/edgar/browse/?CIK=XOM&owner=exclude",
+      "text": "XOM FY2024 10-K (summary) — ExxonMobil lists Yellowtail, Uaru and Whiptail as Stabroek developments."
+    },
+    "DIS FY2022 segments": {
+      "dataset": "finmultihopqa",
+      "passage_id": "DIS FY2022 segments",
+      "company": "DIS",
+      "fiscal_year": 2022,
+      "filing_type": "10-K",
+      "filing_date": "2022-11-29",
+      "section": "Crosshold summary",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1744489/000174448922000213/dis-20221001.htm",
+      "text": "DIS FY2022 10-K (summary) — Disney’s two segments were Disney Media and Entertainment Distribution and Disney Parks, Experiences and Products."
+    },
+    "DIS FY2023 segments": {
+      "dataset": "finmultihopqa",
+      "passage_id": "DIS FY2023 segments",
+      "company": "DIS",
+      "fiscal_year": 2023,
+      "filing_type": "10-K",
+      "filing_date": "2023-11-21",
+      "section": "Crosshold summary",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1744489/000174448923000216/dis-20230930.htm",
+      "text": "DIS FY2023 10-K (summary) — Disney reported three segments — Entertainment, Sports and Experiences — and recast prior periods."
+    }
+  },
+  "answers": {
+    "curated": {
+      "pascagoula": {
+        "dataset": "finmultihopqa",
+        "question_id": "pascagoula",
+        "arm": "curated",
+        "answer": "Southern’s Mississippi Power supplies electricity to Chevron’s Pascagoula refinery through at least 2038.",
+        "explanation": "Mississippi Power names Chevron as its largest retail customer and describes service through at least 2038. Chevron identifies its Pascagoula refinery in its Gulf Coast operations.",
+        "citations": [
+          "SO_10k_2024.pdf|page_212|chunk_1",
+          "CVX_10k_2024.pdf|page_18|chunk_1"
+        ],
+        "passage_ids": [
+          "SO_10k_2024.pdf|page_212|chunk_1",
+          "CVX_10k_2024.pdf|page_18|chunk_1"
+        ],
+        "graph_paths": [
+          [
+            {
+              "from": "Southern / Mississippi Power",
+              "relation": "supplies electricity to",
+              "to": "Pascagoula refinery",
+              "passage_id": "SO_10k_2024.pdf|page_212|chunk_1"
+            },
+            {
+              "from": "Pascagoula refinery",
+              "relation": "operated by",
+              "to": "Chevron",
+              "passage_id": "CVX_10k_2024.pdf|page_18|chunk_1"
+            }
+          ]
+        ],
+        "cost_usd": 0,
+        "latency_ms": 0,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "alba": {
+        "dataset": "finmultihopqa",
+        "question_id": "alba",
+        "arm": "curated",
+        "answer": "ConocoPhillips operates the Alba Unit offshore Equatorial Guinea. Chevron reports a 32% nonoperating interest in the Alba field.",
+        "explanation": "ConocoPhillips operates the Alba and Block D contracts that form the unit. Chevron reports a 32% stake in the gas and condensate field.",
+        "citations": [
+          "COP_10k_2024.pdf|page_12|chunk_5",
+          "CVX_10k_2024.pdf|page_14|chunk_1"
+        ],
+        "passage_ids": [
+          "COP_10k_2024.pdf|page_12|chunk_5",
+          "CVX_10k_2024.pdf|page_14|chunk_1"
+        ],
+        "graph_paths": [
+          [
+            {
+              "from": "ConocoPhillips",
+              "relation": "operates",
+              "to": "Alba",
+              "passage_id": "COP_10k_2024.pdf|page_12|chunk_5"
+            },
+            {
+              "from": "Alba",
+              "relation": "32% nonoperating field interest held by",
+              "to": "Chevron",
+              "passage_id": "CVX_10k_2024.pdf|page_14|chunk_1"
+            }
+          ]
+        ],
+        "cost_usd": 0,
+        "latency_ms": 0,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "stabroek": {
+        "dataset": "finmultihopqa",
+        "question_id": "stabroek",
+        "arm": "curated",
+        "answer": "Chevron’s proposed acquisition of Hess faced arbitration over existing partners’ purchase rights on Guyana’s Stabroek Block, where ExxonMobil was developing oil projects.",
+        "explanation": "Chevron discusses arbitration over a right of first refusal in the Hess Guyana agreement. ExxonMobil lists Yellowtail, Uaru and Whiptail as Stabroek developments.",
+        "citations": [
+          "CVX_10k_2024.pdf|page_104|chunk_3",
+          "XOM_10k_2024.pdf|page_49|chunk_1"
+        ],
+        "passage_ids": [
+          "CVX_10k_2024.pdf|page_104|chunk_3",
+          "XOM_10k_2024.pdf|page_49|chunk_1"
+        ],
+        "graph_paths": [
+          [
+            {
+              "from": "Chevron / Hess deal",
+              "relation": "subject to rights dispute at",
+              "to": "Stabroek",
+              "passage_id": "CVX_10k_2024.pdf|page_104|chunk_3"
+            },
+            {
+              "from": "Stabroek",
+              "relation": "developed by",
+              "to": "ExxonMobil",
+              "passage_id": "XOM_10k_2024.pdf|page_49|chunk_1"
+            }
+          ]
+        ],
+        "cost_usd": 0,
+        "latency_ms": 0,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "disney": {
+        "dataset": "finmultihopqa",
+        "question_id": "disney",
+        "arm": "curated",
+        "answer": "Disney moved from two segments to three. Sports became separate from Entertainment, and the parks business appears under Experiences.",
+        "explanation": "Disney’s two segments were Disney Media and Entertainment Distribution and Disney Parks, Experiences and Products. Disney reported three segments — Entertainment, Sports and Experiences — and recast prior periods.",
+        "citations": [
+          "DIS FY2022 segments",
+          "DIS FY2023 segments"
+        ],
+        "passage_ids": [
+          "DIS FY2022 segments",
+          "DIS FY2023 segments"
+        ],
+        "graph_paths": [
+          [
+            {
+              "from": "Disney",
+              "relation": "reported two segments in",
+              "to": "FY2022",
+              "passage_id": "DIS FY2022 segments"
+            },
+            {
+              "from": "FY2022",
+              "relation": "recast under three segments in",
+              "to": "FY2023",
+              "passage_id": "DIS FY2023 segments"
+            }
+          ]
+        ],
+        "cost_usd": 0,
+        "latency_ms": 0,
+        "input_tokens": 0,
+        "output_tokens": 0
+      }
+    }
+  },
+  "scores": {
+    "n=1948": {
+      "dataset": "finmultihopqa",
+      "split": "Official test",
+      "population": "FinMultiHopQA · Official test",
+      "questions": 1948,
+      "k": 10,
+      "retrieval_only": true,
+      "arms": {
+        "vector": {
+          "records": 1948,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 1948,
+            "metrics": {
+              "recall": {
+                "mean": 0.43
+              },
+              "chain": {
+                "mean": 0.221
+              },
+              "mrr": {
+                "mean": 0.405
+              }
+            }
+          }
+        },
+        "vector_filtered": {
+          "records": 1948,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 1948,
+            "metrics": {
+              "recall": {
+                "mean": 0.588
+              },
+              "chain": {
+                "mean": 0.344
+              },
+              "mrr": {
+                "mean": 0.578
+              }
+            }
+          }
+        },
+        "hybrid": {
+          "records": 1948,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 1948,
+            "metrics": {
+              "recall": {
+                "mean": 0.584
+              },
+              "chain": {
+                "mean": 0.338
+              },
+              "mrr": {
+                "mean": 0.55
+              }
+            }
+          }
+        },
+        "hybrid_no_walk": {
+          "records": 1948,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 1948,
+            "metrics": {
+              "recall": {
+                "mean": 0.584
+              },
+              "chain": {
+                "mean": 0.336
+              },
+              "mrr": {
+                "mean": 0.552
+              }
+            }
+          }
+        }
+      },
+      "paired": []
+    },
+    "n=360": {
+      "dataset": "finmultihopqa",
+      "split": "Judging subset",
+      "population": "FinMultiHopQA · Judging subset",
+      "questions": 360,
+      "k": 10,
+      "retrieval_only": true,
+      "arms": {
+        "vector": {
+          "records": 360,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 360,
+            "metrics": {
+              "recall": {
+                "mean": 0.411
+              },
+              "chain": {
+                "mean": 0.214
+              },
+              "mrr": {
+                "mean": 0.396
+              }
+            }
+          }
+        },
+        "vector_filtered": {
+          "records": 360,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 360,
+            "metrics": {
+              "recall": {
+                "mean": 0.57
+              },
+              "chain": {
+                "mean": 0.328
+              },
+              "mrr": {
+                "mean": 0.581
+              }
+            }
+          }
+        },
+        "selfgraph_stock": {
+          "records": 360,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 360,
+            "metrics": {
+              "recall": {
+                "mean": 0.376
+              },
+              "chain": {
+                "mean": 0.169
+              },
+              "mrr": {
+                "mean": 0.448
+              }
+            }
+          }
+        },
+        "hybrid": {
+          "records": 360,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 360,
+            "metrics": {
+              "recall": {
+                "mean": 0.574
+              },
+              "chain": {
+                "mean": 0.339
+              },
+              "mrr": {
+                "mean": 0.558
+              }
+            }
+          }
+        },
+        "hybrid_no_walk": {
+          "records": 360,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 360,
+            "metrics": {
+              "recall": {
+                "mean": 0.577
+              },
+              "chain": {
+                "mean": 0.339
+              },
+              "mrr": {
+                "mean": 0.56
+              }
+            }
+          }
+        }
+      },
+      "paired": []
+    }
+  },
+  "finrate": {
+    "held-out": {
+      "dataset": "finrate",
+      "split": "Supplementary",
+      "population": "Fin-RATE · no official test split",
+      "questions": 747,
+      "k": 10,
+      "retrieval_only": true,
+      "arms": {
+        "vector_filtered": {
+          "records": 747,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 747,
+            "metrics": {
+              "recall": {
+                "mean": 0.505737,
+                "ci95": [
+                  0.474516,
+                  0.536959
+                ]
+              },
+              "chain": {
+                "mean": 0.386881,
+                "ci95": [
+                  0.352618,
+                  0.422301
+                ]
+              },
+              "mrr": {
+                "mean": 0.353922,
+                "ci95": [
+                  0.326143,
+                  0.381701
+                ]
+              },
+              "context_wrong_company": {
+                "mean": 0.079518,
+                "ci95": [
+                  0.068129,
+                  0.090907
+                ]
+              },
+              "context_wrong_filing": {
+                "mean": 0.657028,
+                "ci95": [
+                  0.640377,
+                  0.673679
+                ]
+              }
+            }
+          }
+        },
+        "vector": {
+          "records": 747,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 747,
+            "metrics": {
+              "recall": {
+                "mean": 0.336951,
+                "ci95": [
+                  0.307584,
+                  0.366318
+                ]
+              },
+              "chain": {
+                "mean": 0.228916,
+                "ci95": [
+                  0.200219,
+                  0.260386
+                ]
+              },
+              "mrr": {
+                "mean": 0.216162,
+                "ci95": [
+                  0.192311,
+                  0.240013
+                ]
+              },
+              "context_wrong_company": {
+                "mean": 0.043106,
+                "ci95": [
+                  0.033569,
+                  0.052643
+                ]
+              },
+              "context_wrong_filing": {
+                "mean": 0.769478,
+                "ci95": [
+                  0.754102,
+                  0.784854
+                ]
+              }
+            }
+          }
+        },
+        "hybrid": {
+          "records": 747,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 747,
+            "metrics": {
+              "recall": {
+                "mean": 0.499155,
+                "ci95": [
+                  0.468087,
+                  0.530224
+                ]
+              },
+              "chain": {
+                "mean": 0.37751,
+                "ci95": [
+                  0.343457,
+                  0.412816
+                ]
+              },
+              "mrr": {
+                "mean": 0.345726,
+                "ci95": [
+                  0.318455,
+                  0.372997
+                ]
+              },
+              "context_wrong_company": {
+                "mean": 0.104284,
+                "ci95": [
+                  0.092681,
+                  0.115887
+                ]
+              },
+              "context_wrong_filing": {
+                "mean": 0.637751,
+                "ci95": [
+                  0.621635,
+                  0.653867
+                ]
+              }
+            }
+          }
+        },
+        "hybrid_no_walk": {
+          "records": 747,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 747,
+            "metrics": {
+              "recall": {
+                "mean": 0.50509,
+                "ci95": [
+                  0.473983,
+                  0.536197
+                ]
+              },
+              "chain": {
+                "mean": 0.384203,
+                "ci95": [
+                  0.349999,
+                  0.419592
+                ]
+              },
+              "mrr": {
+                "mean": 0.348939,
+                "ci95": [
+                  0.321453,
+                  0.376425
+                ]
+              },
+              "context_wrong_company": {
+                "mean": 0.09585,
+                "ci95": [
+                  0.08425,
+                  0.10745
+                ]
+              },
+              "context_wrong_filing": {
+                "mean": 0.645783,
+                "ci95": [
+                  0.62945,
+                  0.662116
+                ]
+              }
+            }
+          }
+        },
+        "selfgraph_stock": {
+          "records": 747,
+          "missing": 0,
+          "complete": true,
+          "overall": {
+            "n": 747,
+            "metrics": {
+              "recall": {
+                "mean": 0.341155,
+                "ci95": [
+                  0.311734,
+                  0.370576
+                ]
+              },
+              "chain": {
+                "mean": 0.231593,
+                "ci95": [
+                  0.202761,
+                  0.263171
+                ]
+              },
+              "mrr": {
+                "mean": 0.325904,
+                "ci95": [
+                  0.296534,
+                  0.355273
+                ]
+              },
+              "context_wrong_company": {
+                "mean": 0.266354,
+                "ci95": [
+                  0.243614,
+                  0.289094
+                ]
+              },
+              "context_wrong_filing": {
+                "mean": 0.486122,
+                "ci95": [
+                  0.464669,
+                  0.507576
+                ]
+              }
+            }
+          }
+        }
+      },
+      "paired": []
+    }
+  }
+}

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: crosshold-demo
+    runtime: docker
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: CROSSHOLD_DEMO
+        value: "1"
+      - key: CROSSHOLD_ORIGINS
+        sync: false
