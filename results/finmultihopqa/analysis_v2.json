@@ -1,0 +1,1350 @@
+{
+  "bootstrap": {
+    "method": "paired percentile bootstrap over questions",
+    "reps": 2000,
+    "seed": 20261213
+  },
+  "judge": "alternate unofficial gpt-5.6-luna",
+  "units": "fractions except scores on 0-10 and counts",
+  "stock_full_retrieval": null,
+  "failures": {
+    "retrieval": {
+      "vector": {
+        "n": 1948,
+        "failed": 1517,
+        "wrong_company": 4,
+        "wrong_year": 51,
+        "missing_evidence": 617,
+        "incomplete_chain": 845
+      },
+      "vector_filtered": {
+        "n": 1948,
+        "failed": 1278,
+        "wrong_company": 3,
+        "wrong_year": 38,
+        "missing_evidence": 294,
+        "incomplete_chain": 943
+      },
+      "hybrid_no_walk": {
+        "n": 1948,
+        "failed": 1293,
+        "wrong_company": 3,
+        "wrong_year": 36,
+        "missing_evidence": 296,
+        "incomplete_chain": 958
+      },
+      "hybrid": {
+        "n": 1948,
+        "failed": 1289,
+        "wrong_company": 3,
+        "wrong_year": 36,
+        "missing_evidence": 298,
+        "incomplete_chain": 952
+      }
+    },
+    "judged": {
+      "vector": {
+        "n": 360,
+        "failed": 329,
+        "wrong_company": 1,
+        "wrong_year": 14,
+        "missing_evidence": 119,
+        "incomplete_chain": 139,
+        "evidence_complete": 56
+      },
+      "vector_filtered": {
+        "n": 360,
+        "failed": 309,
+        "wrong_company": 1,
+        "wrong_year": 12,
+        "missing_evidence": 53,
+        "incomplete_chain": 157,
+        "evidence_complete": 86
+      },
+      "hybrid_no_walk": {
+        "n": 360,
+        "failed": 305,
+        "wrong_company": 1,
+        "wrong_year": 12,
+        "missing_evidence": 53,
+        "incomplete_chain": 151,
+        "evidence_complete": 88
+      },
+      "hybrid": {
+        "n": 360,
+        "failed": 308,
+        "wrong_company": 1,
+        "wrong_year": 12,
+        "missing_evidence": 56,
+        "incomplete_chain": 152,
+        "evidence_complete": 87
+      },
+      "selfgraph_stock": {
+        "n": 360,
+        "failed": 329,
+        "wrong_company": 10,
+        "wrong_year": 17,
+        "missing_evidence": 112,
+        "incomplete_chain": 147,
+        "evidence_complete": 43
+      }
+    }
+  },
+  "citations": {
+    "vector": {
+      "n": 360,
+      "all_retrieved_and_gold_count": 46,
+      "all_retrieved_and_gold": 0.127778,
+      "empty": 8,
+      "citation_recall": 0.376389,
+      "citation_precision": 0.33004,
+      "citation_unretrieved": 0.0
+    },
+    "vector_filtered": {
+      "n": 360,
+      "all_retrieved_and_gold_count": 63,
+      "all_retrieved_and_gold": 0.175,
+      "empty": 3,
+      "citation_recall": 0.521296,
+      "citation_precision": 0.436042,
+      "citation_unretrieved": 0.0
+    },
+    "hybrid_no_walk": {
+      "n": 360,
+      "all_retrieved_and_gold_count": 68,
+      "all_retrieved_and_gold": 0.188889,
+      "empty": 2,
+      "citation_recall": 0.530093,
+      "citation_precision": 0.444623,
+      "citation_unretrieved": 0.0
+    },
+    "hybrid": {
+      "n": 360,
+      "all_retrieved_and_gold_count": 70,
+      "all_retrieved_and_gold": 0.194444,
+      "empty": 3,
+      "citation_recall": 0.529167,
+      "citation_precision": 0.442103,
+      "citation_unretrieved": 0.0
+    },
+    "selfgraph_stock": {
+      "n": 360,
+      "all_retrieved_and_gold_count": 60,
+      "all_retrieved_and_gold": 0.166667,
+      "empty": 25,
+      "citation_recall": 0.356944,
+      "citation_precision": 0.350185,
+      "citation_unretrieved": 0.0
+    }
+  },
+  "retrieval": {
+    "all": {
+      "dimension": "overall",
+      "n": 1948,
+      "arms": {
+        "vector": {
+          "recall": 0.429757,
+          "chain": 0.221253
+        },
+        "vector_filtered": {
+          "recall": 0.587697,
+          "chain": 0.343943
+        },
+        "hybrid_no_walk": {
+          "recall": 0.583761,
+          "chain": 0.336242
+        },
+        "hybrid": {
+          "recall": 0.584446,
+          "chain": 0.338296
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "recall": {
+            "delta": 0.154689,
+            "ci95": [
+              0.139714,
+              0.168634
+            ],
+            "excludes_zero": true
+          },
+          "chain": {
+            "delta": 0.117043,
+            "ci95": [
+              0.099076,
+              0.13501
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "recall": {
+            "delta": -0.003251,
+            "ci95": [
+              -0.00813,
+              0.001626
+            ],
+            "excludes_zero": false
+          },
+          "chain": {
+            "delta": -0.005647,
+            "ci95": [
+              -0.013347,
+              0.002053
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "qualitative": {
+      "dimension": "question_type",
+      "n": 880,
+      "arms": {
+        "vector": {
+          "recall": 0.488826,
+          "chain": 0.255682
+        },
+        "vector_filtered": {
+          "recall": 0.625758,
+          "chain": 0.392045
+        },
+        "hybrid_no_walk": {
+          "recall": 0.625,
+          "chain": 0.388636
+        },
+        "hybrid": {
+          "recall": 0.626705,
+          "chain": 0.390909
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "recall": {
+            "delta": 0.137879,
+            "ci95": [
+              0.116851,
+              0.159091
+            ],
+            "excludes_zero": true
+          },
+          "chain": {
+            "delta": 0.135227,
+            "ci95": [
+              0.106818,
+              0.164773
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "recall": {
+            "delta": 0.000947,
+            "ci95": [
+              -0.006629,
+              0.008902
+            ],
+            "excludes_zero": false
+          },
+          "chain": {
+            "delta": -0.001136,
+            "ci95": [
+              -0.013636,
+              0.011364
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "quantitative": {
+      "dimension": "question_type",
+      "n": 1068,
+      "arms": {
+        "vector": {
+          "recall": 0.381086,
+          "chain": 0.192884
+        },
+        "vector_filtered": {
+          "recall": 0.556336,
+          "chain": 0.304307
+        },
+        "hybrid_no_walk": {
+          "recall": 0.549782,
+          "chain": 0.293071
+        },
+        "hybrid": {
+          "recall": 0.549625,
+          "chain": 0.294944
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "recall": {
+            "delta": 0.168539,
+            "ci95": [
+              0.149657,
+              0.18789
+            ],
+            "excludes_zero": true
+          },
+          "chain": {
+            "delta": 0.10206,
+            "ci95": [
+              0.078652,
+              0.125468
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "recall": {
+            "delta": -0.00671,
+            "ci95": [
+              -0.013265,
+              -0.0
+            ],
+            "excludes_zero": false
+          },
+          "chain": {
+            "delta": -0.009363,
+            "ci95": [
+              -0.019663,
+              0.0
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "2": {
+      "dimension": "hop_count",
+      "n": 562,
+      "arms": {
+        "vector": {
+          "recall": 0.461744,
+          "chain": 0.290036
+        },
+        "vector_filtered": {
+          "recall": 0.633452,
+          "chain": 0.446619
+        },
+        "hybrid_no_walk": {
+          "recall": 0.631673,
+          "chain": 0.44306
+        },
+        "hybrid": {
+          "recall": 0.630783,
+          "chain": 0.441281
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "recall": {
+            "delta": 0.169039,
+            "ci95": [
+              0.13968,
+              0.200178
+            ],
+            "excludes_zero": true
+          },
+          "chain": {
+            "delta": 0.151246,
+            "ci95": [
+              0.113879,
+              0.190391
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "recall": {
+            "delta": -0.002669,
+            "ci95": [
+              -0.012456,
+              0.007117
+            ],
+            "excludes_zero": false
+          },
+          "chain": {
+            "delta": -0.005338,
+            "ci95": [
+              -0.019573,
+              0.007117
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "3": {
+      "dimension": "hop_count",
+      "n": 1386,
+      "arms": {
+        "vector": {
+          "recall": 0.416787,
+          "chain": 0.193362
+        },
+        "vector_filtered": {
+          "recall": 0.569144,
+          "chain": 0.302309
+        },
+        "hybrid_no_walk": {
+          "recall": 0.564334,
+          "chain": 0.292929
+        },
+        "hybrid": {
+          "recall": 0.565657,
+          "chain": 0.296537
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "recall": {
+            "delta": 0.14887,
+            "ci95": [
+              0.132636,
+              0.165467
+            ],
+            "excludes_zero": true
+          },
+          "chain": {
+            "delta": 0.103175,
+            "ci95": [
+              0.083694,
+              0.124098
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "recall": {
+            "delta": -0.003487,
+            "ci95": [
+              -0.00938,
+              0.001807
+            ],
+            "excludes_zero": false
+          },
+          "chain": {
+            "delta": -0.005772,
+            "ci95": [
+              -0.015152,
+              0.003608
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "cross_company": {
+      "dimension": "topology",
+      "n": 502,
+      "arms": {
+        "vector": {
+          "recall": 0.275564,
+          "chain": 0.069721
+        },
+        "vector_filtered": {
+          "recall": 0.401062,
+          "chain": 0.171315
+        },
+        "hybrid_no_walk": {
+          "recall": 0.402722,
+          "chain": 0.175299
+        },
+        "hybrid": {
+          "recall": 0.405046,
+          "chain": 0.177291
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "recall": {
+            "delta": 0.129482,
+            "ci95": [
+              0.103586,
+              0.156707
+            ],
+            "excludes_zero": true
+          },
+          "chain": {
+            "delta": 0.10757,
+            "ci95": [
+              0.075697,
+              0.13745
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "recall": {
+            "delta": 0.003984,
+            "ci95": [
+              -0.00664,
+              0.014608
+            ],
+            "excludes_zero": false
+          },
+          "chain": {
+            "delta": 0.005976,
+            "ci95": [
+              -0.005976,
+              0.01992
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "cross_year": {
+      "dimension": "topology",
+      "n": 826,
+      "arms": {
+        "vector": {
+          "recall": 0.486077,
+          "chain": 0.292978
+        },
+        "vector_filtered": {
+          "recall": 0.646691,
+          "chain": 0.394673
+        },
+        "hybrid_no_walk": {
+          "recall": 0.64205,
+          "chain": 0.382567
+        },
+        "hybrid": {
+          "recall": 0.641445,
+          "chain": 0.387409
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "recall": {
+            "delta": 0.155367,
+            "ci95": [
+              0.133374,
+              0.176957
+            ],
+            "excludes_zero": true
+          },
+          "chain": {
+            "delta": 0.094431,
+            "ci95": [
+              0.065375,
+              0.122276
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "recall": {
+            "delta": -0.005246,
+            "ci95": [
+              -0.011299,
+              0.001412
+            ],
+            "excludes_zero": false
+          },
+          "chain": {
+            "delta": -0.007264,
+            "ci95": [
+              -0.01937,
+              0.004843
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "intra_doc": {
+      "dimension": "topology",
+      "n": 620,
+      "arms": {
+        "vector": {
+          "recall": 0.47957,
+          "chain": 0.248387
+        },
+        "vector_filtered": {
+          "recall": 0.660215,
+          "chain": 0.416129
+        },
+        "hybrid_no_walk": {
+          "recall": 0.652688,
+          "chain": 0.404839
+        },
+        "hybrid": {
+          "recall": 0.653763,
+          "chain": 0.403226
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "recall": {
+            "delta": 0.174194,
+            "ci95": [
+              0.148118,
+              0.199194
+            ],
+            "excludes_zero": true
+          },
+          "chain": {
+            "delta": 0.154839,
+            "ci95": [
+              0.122581,
+              0.18871
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "recall": {
+            "delta": -0.006452,
+            "ci95": [
+              -0.016136,
+              0.002151
+            ],
+            "excludes_zero": false
+          },
+          "chain": {
+            "delta": -0.012903,
+            "ci95": [
+              -0.027419,
+              0.001613
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    }
+  },
+  "judged": {
+    "all": {
+      "dimension": "overall",
+      "n": 360,
+      "arms": {
+        "vector": {
+          "answer_correct": 0.086111,
+          "answer_score": 3.597222
+        },
+        "vector_filtered": {
+          "answer_correct": 0.141667,
+          "answer_score": 4.447222
+        },
+        "hybrid_no_walk": {
+          "answer_correct": 0.152778,
+          "answer_score": 4.472222
+        },
+        "hybrid": {
+          "answer_correct": 0.144444,
+          "answer_score": 4.436111
+        },
+        "selfgraph_stock": {
+          "answer_correct": 0.086111,
+          "answer_score": 3.469444
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "answer_correct": {
+            "delta": 0.058333,
+            "ci95": [
+              0.027778,
+              0.088889
+            ],
+            "excludes_zero": true
+          },
+          "answer_score": {
+            "delta": 0.838889,
+            "ci95": [
+              0.566667,
+              1.113958
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "answer_correct": {
+            "delta": 0.002778,
+            "ci95": [
+              -0.022222,
+              0.027778
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": -0.011111,
+            "ci95": [
+              -0.166736,
+              0.144444
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "qualitative": {
+      "dimension": "question_type",
+      "n": 180,
+      "arms": {
+        "vector": {
+          "answer_correct": 0.088889,
+          "answer_score": 4.122222
+        },
+        "vector_filtered": {
+          "answer_correct": 0.127778,
+          "answer_score": 4.65
+        },
+        "hybrid_no_walk": {
+          "answer_correct": 0.133333,
+          "answer_score": 4.711111
+        },
+        "hybrid": {
+          "answer_correct": 0.144444,
+          "answer_score": 4.677778
+        },
+        "selfgraph_stock": {
+          "answer_correct": 0.088889,
+          "answer_score": 4.211111
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "answer_correct": {
+            "delta": 0.055556,
+            "ci95": [
+              0.011111,
+              0.105556
+            ],
+            "excludes_zero": true
+          },
+          "answer_score": {
+            "delta": 0.555556,
+            "ci95": [
+              0.172222,
+              0.916667
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "answer_correct": {
+            "delta": 0.016667,
+            "ci95": [
+              -0.022222,
+              0.055556
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": 0.027778,
+            "ci95": [
+              -0.238889,
+              0.272222
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "quantitative": {
+      "dimension": "question_type",
+      "n": 180,
+      "arms": {
+        "vector": {
+          "answer_correct": 0.083333,
+          "answer_score": 3.072222
+        },
+        "vector_filtered": {
+          "answer_correct": 0.155556,
+          "answer_score": 4.244444
+        },
+        "hybrid_no_walk": {
+          "answer_correct": 0.172222,
+          "answer_score": 4.233333
+        },
+        "hybrid": {
+          "answer_correct": 0.144444,
+          "answer_score": 4.194444
+        },
+        "selfgraph_stock": {
+          "answer_correct": 0.083333,
+          "answer_score": 2.727778
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "answer_correct": {
+            "delta": 0.061111,
+            "ci95": [
+              0.022222,
+              0.105556
+            ],
+            "excludes_zero": true
+          },
+          "answer_score": {
+            "delta": 1.122222,
+            "ci95": [
+              0.716389,
+              1.561111
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "answer_correct": {
+            "delta": -0.011111,
+            "ci95": [
+              -0.044444,
+              0.016667
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": -0.05,
+            "ci95": [
+              -0.227778,
+              0.122361
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "2": {
+      "dimension": "hop_count",
+      "n": 120,
+      "arms": {
+        "vector": {
+          "answer_correct": 0.125,
+          "answer_score": 3.408333
+        },
+        "vector_filtered": {
+          "answer_correct": 0.233333,
+          "answer_score": 4.7
+        },
+        "hybrid_no_walk": {
+          "answer_correct": 0.241667,
+          "answer_score": 4.675
+        },
+        "hybrid": {
+          "answer_correct": 0.225,
+          "answer_score": 4.666667
+        },
+        "selfgraph_stock": {
+          "answer_correct": 0.166667,
+          "answer_score": 3.558333
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "answer_correct": {
+            "delta": 0.1,
+            "ci95": [
+              0.05,
+              0.158333
+            ],
+            "excludes_zero": true
+          },
+          "answer_score": {
+            "delta": 1.258333,
+            "ci95": [
+              0.691458,
+              1.883333
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "answer_correct": {
+            "delta": -0.008333,
+            "ci95": [
+              -0.05,
+              0.033333
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": -0.033333,
+            "ci95": [
+              -0.266667,
+              0.2
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "3": {
+      "dimension": "hop_count",
+      "n": 240,
+      "arms": {
+        "vector": {
+          "answer_correct": 0.066667,
+          "answer_score": 3.691667
+        },
+        "vector_filtered": {
+          "answer_correct": 0.095833,
+          "answer_score": 4.320833
+        },
+        "hybrid_no_walk": {
+          "answer_correct": 0.108333,
+          "answer_score": 4.370833
+        },
+        "hybrid": {
+          "answer_correct": 0.104167,
+          "answer_score": 4.320833
+        },
+        "selfgraph_stock": {
+          "answer_correct": 0.045833,
+          "answer_score": 3.425
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "answer_correct": {
+            "delta": 0.0375,
+            "ci95": [
+              0.004167,
+              0.075
+            ],
+            "excludes_zero": true
+          },
+          "answer_score": {
+            "delta": 0.629167,
+            "ci95": [
+              0.325,
+              0.929167
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "answer_correct": {
+            "delta": 0.008333,
+            "ci95": [
+              -0.020833,
+              0.041667
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": 0,
+            "ci95": [
+              -0.204167,
+              0.2
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "cross_company": {
+      "dimension": "topology",
+      "n": 120,
+      "arms": {
+        "vector": {
+          "answer_correct": 0.033333,
+          "answer_score": 3.033333
+        },
+        "vector_filtered": {
+          "answer_correct": 0.041667,
+          "answer_score": 3.6
+        },
+        "hybrid_no_walk": {
+          "answer_correct": 0.041667,
+          "answer_score": 3.583333
+        },
+        "hybrid": {
+          "answer_correct": 0.033333,
+          "answer_score": 3.483333
+        },
+        "selfgraph_stock": {
+          "answer_correct": 0.058333,
+          "answer_score": 3.141667
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "answer_correct": {
+            "delta": 0,
+            "ci95": [
+              -0.033333,
+              0.033333
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": 0.45,
+            "ci95": [
+              0.033333,
+              0.841667
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "answer_correct": {
+            "delta": -0.008333,
+            "ci95": [
+              -0.041667,
+              0.016667
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": -0.116667,
+            "ci95": [
+              -0.341667,
+              0.1
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "cross_year": {
+      "dimension": "topology",
+      "n": 120,
+      "arms": {
+        "vector": {
+          "answer_correct": 0.075,
+          "answer_score": 3.341667
+        },
+        "vector_filtered": {
+          "answer_correct": 0.141667,
+          "answer_score": 4.341667
+        },
+        "hybrid_no_walk": {
+          "answer_correct": 0.15,
+          "answer_score": 4.408333
+        },
+        "hybrid": {
+          "answer_correct": 0.15,
+          "answer_score": 4.425
+        },
+        "selfgraph_stock": {
+          "answer_correct": 0.083333,
+          "answer_score": 3.208333
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "answer_correct": {
+            "delta": 0.075,
+            "ci95": [
+              0.033333,
+              0.125
+            ],
+            "excludes_zero": true
+          },
+          "answer_score": {
+            "delta": 1.083333,
+            "ci95": [
+              0.599792,
+              1.583333
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "answer_correct": {
+            "delta": 0.008333,
+            "ci95": [
+              -0.025,
+              0.041667
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": 0.083333,
+            "ci95": [
+              -0.216667,
+              0.375
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    },
+    "intra_doc": {
+      "dimension": "topology",
+      "n": 120,
+      "arms": {
+        "vector": {
+          "answer_correct": 0.15,
+          "answer_score": 4.416667
+        },
+        "vector_filtered": {
+          "answer_correct": 0.241667,
+          "answer_score": 5.4
+        },
+        "hybrid_no_walk": {
+          "answer_correct": 0.266667,
+          "answer_score": 5.425
+        },
+        "hybrid": {
+          "answer_correct": 0.25,
+          "answer_score": 5.4
+        },
+        "selfgraph_stock": {
+          "answer_correct": 0.116667,
+          "answer_score": 4.058333
+        }
+      },
+      "hybrid_minus": {
+        "vector": {
+          "answer_correct": {
+            "delta": 0.1,
+            "ci95": [
+              0.033333,
+              0.175
+            ],
+            "excludes_zero": true
+          },
+          "answer_score": {
+            "delta": 0.983333,
+            "ci95": [
+              0.466667,
+              1.575
+            ],
+            "excludes_zero": true
+          }
+        },
+        "vector_filtered": {
+          "answer_correct": {
+            "delta": 0.008333,
+            "ci95": [
+              -0.05,
+              0.066667
+            ],
+            "excludes_zero": false
+          },
+          "answer_score": {
+            "delta": 0,
+            "ci95": [
+              -0.275,
+              0.283333
+            ],
+            "excludes_zero": false
+          }
+        }
+      }
+    }
+  },
+  "test_retrieval": {
+    "all": {
+      "dimension": "overall",
+      "n": 360,
+      "arms": {
+        "vector": {
+          "recall": 0.411111,
+          "chain": 0.213889
+        },
+        "vector_filtered": {
+          "recall": 0.569907,
+          "chain": 0.327778
+        },
+        "hybrid_no_walk": {
+          "recall": 0.576852,
+          "chain": 0.338889
+        },
+        "hybrid": {
+          "recall": 0.574074,
+          "chain": 0.338889
+        },
+        "selfgraph_stock": {
+          "recall": 0.376389,
+          "chain": 0.169444
+        }
+      }
+    },
+    "qualitative": {
+      "dimension": "question_type",
+      "n": 180,
+      "arms": {
+        "vector": {
+          "recall": 0.47037,
+          "chain": 0.238889
+        },
+        "vector_filtered": {
+          "recall": 0.585185,
+          "chain": 0.361111
+        },
+        "hybrid_no_walk": {
+          "recall": 0.6,
+          "chain": 0.377778
+        },
+        "hybrid": {
+          "recall": 0.598148,
+          "chain": 0.377778
+        },
+        "selfgraph_stock": {
+          "recall": 0.475926,
+          "chain": 0.227778
+        }
+      }
+    },
+    "quantitative": {
+      "dimension": "question_type",
+      "n": 180,
+      "arms": {
+        "vector": {
+          "recall": 0.351852,
+          "chain": 0.188889
+        },
+        "vector_filtered": {
+          "recall": 0.55463,
+          "chain": 0.294444
+        },
+        "hybrid_no_walk": {
+          "recall": 0.553704,
+          "chain": 0.3
+        },
+        "hybrid": {
+          "recall": 0.55,
+          "chain": 0.3
+        },
+        "selfgraph_stock": {
+          "recall": 0.276852,
+          "chain": 0.111111
+        }
+      }
+    },
+    "2": {
+      "dimension": "hop_count",
+      "n": 120,
+      "arms": {
+        "vector": {
+          "recall": 0.404167,
+          "chain": 0.241667
+        },
+        "vector_filtered": {
+          "recall": 0.620833,
+          "chain": 0.416667
+        },
+        "hybrid_no_walk": {
+          "recall": 0.633333,
+          "chain": 0.433333
+        },
+        "hybrid": {
+          "recall": 0.633333,
+          "chain": 0.433333
+        },
+        "selfgraph_stock": {
+          "recall": 0.404167,
+          "chain": 0.25
+        }
+      }
+    },
+    "3": {
+      "dimension": "hop_count",
+      "n": 240,
+      "arms": {
+        "vector": {
+          "recall": 0.414583,
+          "chain": 0.2
+        },
+        "vector_filtered": {
+          "recall": 0.544444,
+          "chain": 0.283333
+        },
+        "hybrid_no_walk": {
+          "recall": 0.548611,
+          "chain": 0.291667
+        },
+        "hybrid": {
+          "recall": 0.544444,
+          "chain": 0.291667
+        },
+        "selfgraph_stock": {
+          "recall": 0.3625,
+          "chain": 0.129167
+        }
+      }
+    },
+    "cross_company": {
+      "dimension": "topology",
+      "n": 120,
+      "arms": {
+        "vector": {
+          "recall": 0.308333,
+          "chain": 0.091667
+        },
+        "vector_filtered": {
+          "recall": 0.418056,
+          "chain": 0.133333
+        },
+        "hybrid_no_walk": {
+          "recall": 0.431944,
+          "chain": 0.15
+        },
+        "hybrid": {
+          "recall": 0.434722,
+          "chain": 0.15
+        },
+        "selfgraph_stock": {
+          "recall": 0.281944,
+          "chain": 0.058333
+        }
+      }
+    },
+    "cross_year": {
+      "dimension": "topology",
+      "n": 120,
+      "arms": {
+        "vector": {
+          "recall": 0.475,
+          "chain": 0.308333
+        },
+        "vector_filtered": {
+          "recall": 0.668056,
+          "chain": 0.441667
+        },
+        "hybrid_no_walk": {
+          "recall": 0.677778,
+          "chain": 0.466667
+        },
+        "hybrid": {
+          "recall": 0.666667,
+          "chain": 0.466667
+        },
+        "selfgraph_stock": {
+          "recall": 0.444444,
+          "chain": 0.25
+        }
+      }
+    },
+    "intra_doc": {
+      "dimension": "topology",
+      "n": 120,
+      "arms": {
+        "vector": {
+          "recall": 0.45,
+          "chain": 0.241667
+        },
+        "vector_filtered": {
+          "recall": 0.623611,
+          "chain": 0.408333
+        },
+        "hybrid_no_walk": {
+          "recall": 0.620833,
+          "chain": 0.4
+        },
+        "hybrid": {
+          "recall": 0.620833,
+          "chain": 0.4
+        },
+        "selfgraph_stock": {
+          "recall": 0.402778,
+          "chain": 0.2
+        }
+      }
+    }
+  },
+  "stock_note": "Incomplete at analysis time (388 local rows observed). Excluded from full retrieval. Test retrieval uses the balanced 360 only.",
+  "citation_rule": "Nonempty cited set contained in both retrieved and gold sets, denominator 360. Macro precision is zero for empty sets.",
+  "wrong_year": "Right company in another filing by dataset label",
+  "intervals": "Official paired 95% percentile intervals, unadjusted"
+}
