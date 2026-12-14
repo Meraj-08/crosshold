@@ -508,3 +508,25 @@
   .l-step-label b { font-size: 12px; }
   .l-steps-play { display: none; }
 }
+
+/* ---- how it works: no card, a full-width picture with the text laid over it ---- */
+.l-pipe { overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.l-pipe-body { position: relative; display: block; min-height: 0; }
+.l-pipe-art { display: flex; justify-content: flex-end; min-height: 600px; padding: 0; background: none; border: 0; }
+.l-pipe-art .l-art { max-width: 860px; }
+.l-pipe-text { position: absolute; top: 24px; left: 0; z-index: 2; max-width: 400px; padding: 0 24px 24px 0; background: radial-gradient(120% 120% at 0 0, #fff 55%, rgba(255, 255, 255, 0) 80%); }
+.l-pipe-text h3 { font-size: 44px; }
+.l-pipe-text p { font-size: 18px; }
+.l-pipe .l-steps { margin-top: 8px; padding: 18px 0 0; background: none; border-top: 1px solid var(--l-line); }
+.l-pipe .l-art-answer { max-width: 600px; margin-top: 40px; }
+@media (max-width: 980px) {
+  .l-pipe-text { position: static; max-width: none; padding: 0 0 8px; background: none; }
+  .l-pipe-text h3 { font-size: 32px; }
+  .l-pipe-art { justify-content: center; min-height: 0; padding: 8px 0 0; }
+}
+@media (max-width: 640px) {
+  .l-pipe-text { padding: 0; }
+  .l-pipe-text h3 { font-size: 27px; }
+  .l-pipe-text p { font-size: 16px; }
+  .l-pipe .l-steps { padding: 12px 0 0; }
+}
