@@ -169,6 +169,82 @@ On the 200-question sample: `paper_rag_bm25` 31.0, `paper_rag` 16.5, `hybrid` 10
   be post hoc on these questions and must be labelled so.
 - Cost of this comparison at list price, on the subscription (not charged): answers $157.06, judge $115.13.
 
+## Cross-family check of the paper comparison (100 questions)
+
+We kept the five sets of Claude Sonnet 5.5 answers fixed and changed the judge to
+OpenAI `gpt-5.6-luna` through Codex. We used the same hash-pinned Fin-RATE paper
+prompt as in the preceding comparison. This is a single supplementary judge.
+The [summary](paper_comparison_retrieval_codex.json) records the 100 IDs sampled
+with seed 20261213 from the 200 BM25+R questions, per-task counts and intervals.
+
+| Arm | Correct / 100 | Accuracy (95% Wilson CI) | Hybrid minus arm, percentage points (95% paired bootstrap CI) | Untagged |
+| --- | ---: | ---: | ---: | ---: |
+| BM25+R (`paper_rag_bm25`) | 26 | 26% [18.40, 35.37] | **−16 [−25, −7]** | 0 |
+| VF+R (`paper_rag`) | 11 | 11% [6.25, 18.63] | −1 [−8, +6] | 0 |
+| `hybrid` | 10 | 10% [5.52, 17.44] | Reference | 0 |
+| `vector_filtered` | 9 | 9% [4.81, 16.23] | +1 [−3, +6] | 1 |
+| `vector` | 4 | 4% [1.57, 9.84] | **+6 [+2, +11]** | 0 |
+
+BM25+R led hybrid, and hybrid led plain vector. The intervals for VF+R and
+filtered vector both include zero. Bold intervals exclude zero across 2,000
+paired question resamples per comparison (base seed 20261213, no adjustment
+for multiple comparisons).
+
+**The Claude Opus accuracies in [PR #19](https://github.com/Meraj-08/crosshold/pull/19)
+are not directly comparable to this 100-question check.** Its main table uses
+747 questions for VF+R, hybrid, filtered vector and vector, and 200 for BM25+R.
+Its separate five-arm comparison uses 200 questions. The matched analysis below
+restricts the original Claude verdicts to the exact 100 IDs used here.
+
+All 500 answers were nonblank. They produced 482 distinct prompts and 15
+identical re-asks after rubric checks. One filtered-vector answer received
+FAILURE twice with all four key points missing and no valid primary error
+tag. We retained FAILURE in the denominator and marked it UNTAGGED under the
+[bounded re-ask rule](../../evaluation/finrate/README.md#cross-family-check-of-the-paper-comparison).
+The private audit records the affected question, arm and both replies.
+
+### Claude Opus 5.5 and OpenAI on the same 100 questions
+
+**Both judges ranked all five arms in the same order.** BM25+R led hybrid by
+23 percentage points under Claude and 16 under OpenAI. Hybrid led plain vector
+by 5 and 6 points respectively. Neither judge separated hybrid from VF+R or
+filtered vector at the 95% interval level.
+
+We verified all 1,000 Claude rows against 961 distinct cached responses using
+the original prompt and answer hashes. We then matched both judges by question
+and arm. Each accuracy is the number correct out of 100. Differences below
+are **hybrid minus the listed arm** in percentage points, with paired 95%
+percentile intervals from 2,000 question resamples using the same seeds for
+both judges. Bold intervals exclude zero without a multiple-comparison adjustment.
+
+| Arm | Claude | OpenAI | Hybrid difference under Claude | Hybrid difference under OpenAI |
+| --- | ---: | ---: | ---: | ---: |
+| BM25+R | 32% | 26% | **−23 [−32, −13]** | **−16 [−25, −7]** |
+| VF+R | 15% | 11% | −6 [−14, +1.03] | −1 [−8, +6] |
+| Hybrid | 9% | 10% | Reference | Reference |
+| Filtered vector | 8% | 9% | +1 [−3, +6] | +1 [−3, +6] |
+| Vector | 4% | 4% | **+5 [+1, +10]** | **+6 [+2, +11]** |
+
+The judges agreed on correctness for **480 of 500 answers** and on the exact
+four-way verdict for **365 of 500**. Each agreement cell shows the raw rate
+and unweighted Cohen’s κ. The last two columns count answers only that judge
+marked correct. Overall agreement pools five answers per question.
+
+| Arm | Four-way agreement (κ) | Correct vs other (κ) | Claude only | OpenAI only |
+| --- | ---: | ---: | ---: | ---: |
+| BM25+R | 78% (0.682) | 94% (0.855) | 6 | 0 |
+| VF+R | 76% (0.666) | 94% (0.736) | 5 | 1 |
+| Hybrid | 67% (0.542) | 95% (0.709) | 2 | 3 |
+| Filtered vector | 73% (0.623) | 97% (0.807) | 1 | 2 |
+| Vector | 71% (0.597) | 100% (1.000) | 0 | 0 |
+| **Overall** | **73% (0.631)** | **96% (0.821)** | **14** | **6** |
+
+The 20 correctness disagreements spanned 14 questions. DR-QA accounted for
+12 (7 Claude only, 5 OpenAI only), EC-QA for 2 (both Claude only), and LT-QA
+for 6 (5 Claude only, 1 OpenAI only). The other 115 verdict disagreements
+left accuracy unchanged. Agreement alone cannot establish which judge was right.
+The [matched summary](paper_comparison_matched_judges.json) contains aggregates only.
+
 ## Reading
 
 - Keyword fusion and reranking are what matter here: `vector_filtered` and both hybrids (whose vector list is the

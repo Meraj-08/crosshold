@@ -37,10 +37,54 @@
    "load1_max": 6.39
   },
   "hybrid": {
-   "status": "pending (re-measurement in a quiet window not yet complete)"
+   "n": 100,
+   "p50_ms": 4591.1,
+   "p90_ms": 6013.1,
+   "p95_ms": 6452.5,
+   "mean_ms": 4760.5,
+   "status": "measured",
+   "sample_seed": 20261213,
+   "load1_min": 3.78,
+   "load1_median": 5.055,
+   "load1_max": 7.78
   },
   "hybrid_no_walk": {
-   "status": "pending (re-measurement in a quiet window not yet complete)"
+   "status": "pending (machine load): every attempt passed load 8; figures below are indicative only",
+   "indicative_flagged_runs": [
+    {
+     "n": 100,
+     "p50_ms": 3670.4,
+     "p90_ms": 4973.7,
+     "p95_ms": 5405.8,
+     "mean_ms": 3795.4,
+     "load1_min": 4.26,
+     "load1_median": 5.99,
+     "load1_max": 10.54,
+     "questions_above_load_8": 21
+    },
+    {
+     "n": 100,
+     "p50_ms": 3629.8,
+     "p90_ms": 4768.9,
+     "p95_ms": 5095.2,
+     "mean_ms": 3713.3,
+     "load1_min": 4.99,
+     "load1_median": 6.845,
+     "load1_max": 10.39,
+     "questions_above_load_8": 15
+    },
+    {
+     "n": 100,
+     "p50_ms": 3979.4,
+     "p90_ms": 5593.6,
+     "p95_ms": 6514.4,
+     "mean_ms": 4191.9,
+     "load1_min": 4.45,
+     "load1_median": 6.125,
+     "load1_max": 11.79,
+     "questions_above_load_8": 35
+    }
+   ]
   }
  },
  "answer_generation": {

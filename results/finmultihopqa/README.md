@@ -128,8 +128,13 @@ ran after the judge finished, and our own scoring overlapped its first minute (m
 | `vector` | 29 ms | 36 ms | 38 ms | 3.8 / 4.1 / 4.1 |
 | `vector_filtered` | 1.86 s | 2.26 s | 2.45 s | 4.3 / 6.5 / 7.1 |
 | `selfgraph_stock` (n = 50) | 9.18 s | 10.98 s | 11.32 s | 3.5 / 4.5 / 6.4 |
-| `hybrid` (n = 100) | pending: scheduled in a quiet window at 00:00 IST | | | two 150-question attempts flagged (load to 25 and 45) |
-| `hybrid_no_walk` (n = 100) | pending: scheduled in a quiet window at 00:00 IST | | | |
+| `hybrid` (n = 100) | 4.59 s | 6.01 s | 6.45 s | 3.8 / 5.1 / 7.8 |
+| `hybrid_no_walk` (n = 100) | **pending (machine load)** | | | all 3 attempts passed load 8; see below |
+
+`hybrid_no_walk`, **indicative only** (not a measurement under the rules): its three attempts in the 00:00–00:45 IST
+quiet window each saw the 1-minute load pass 8 (max 10.5, 10.4, 11.8; 21, 15 and 35 of 100 questions above 8). Their
+p50 / p90 / p95 were 3.67 / 4.97 / 5.41 s, 3.63 / 4.77 / 5.10 s and 3.98 / 5.59 / 6.51 s. `hybrid` passed in the same
+window, and earlier, under heavier load, two 150-question `hybrid` attempts were flagged (load to 25 and 45).
 
 An earlier pass with the graph arms running in parallel and under heavy machine load is not used.
 
@@ -169,6 +174,33 @@ Caveats, all of which make (b) a poor measure of the systems' speed:
   runner's cache (atomic, never overwriting) and read back by the resumed runner. Each merged block carried its own
   check: 5 already-cached questions plus 3 more recomputed, all identical except `retrieval_ms`.
 
+## Reproduce every number from a clean clone
+
+`rows_v2/` holds the run's per-question rows: one JSON-lines file per arm and split (`<arm>_retrieval.jsonl`, 1,948
+rows; `<arm>_test.jsonl`, 360 rows) and `MANIFEST.json` (checksums, judge settings, the exact scorer call behind each
+score file). A row has the question id, arm and split, the ranked `passage_ids`, input/output tokens, `latency_ms` and
+`cost_usd`; on the test split also the cited passage ids, whether the answer was blank, and the judge's label and 0–10
+score; and `retrieval_latency_ms_fair` where the question was in that arm's fair latency sample. **No text**: no answer,
+explanation, question, reference answer, judge reason or passage text (the replay refuses any other field).
+
+```sh
+git clone https://github.com/Meraj-08/crosshold.git && cd crosshold && make eval
+```
+
+With no saved runs in `results/finmultihopqa/<arm>/` (a fresh clone has none), `make eval` replays the rows with the
+committed frozen ids, gold passage ids and twin map (`ROWS=1` forces it). It uses the Python standard library only: no
+`uv sync`, `data/`, keys, network or model. It re-scores `scores_v2_retrieval.json`, `scores_v2_test.json` and
+`scores_v2_test_judged.json` and compares each with the committed file: every metric, interval, paired test, cost and
+latency must match exactly, and it ends with `ALL METRICS MATCH THE PUBLISHED SCORES`.
+
+Three fields describe the **original run** and cannot be recomputed from rows, so they are expected to differ on a
+replay: `engine` (the commit that scored the original run), `arms.*.answers` (where it read the answers file) and
+`arms.*.answers_sha256` (the checksum of that raw answers file, which holds the unpublished generated text). None is a
+reported number. The replayed files keep the original values, copied from `rows_v2/MANIFEST.json` (not recomputed), and
+add a `replay` block holding what the replay computed for those fields, the replay's commit and the checksum of
+`MANIFEST.json`. The comparison skips only that added block. Tools: `evaluation/finmultihopqa/replay_rows.py`,
+`export_rows.py` (how the rows were made), tests in `test_replay_rows.py`.
+
 ## Files
 
 | File | What |
@@ -177,6 +209,7 @@ Caveats, all of which make (b) a poor measure of the systems' speed:
 | `scores_v2_test.json`, `report_v2_test.txt` | Scorer output, `test` split (360), retrieval + citations + cost + latency, 5 arms |
 | `latency_v2.json` | Latency summary: (a) retrieval latency pass with per-arm load, (b) answer latency, tokens and list price |
 | `manifests_v2.json` | The runner's manifests: the 5 answer runs (`test`) and the 5 retrieval runs (`retrieval`) |
+| `rows_v2/` | Per-question rows (no text) and their manifest, from which `make eval` replays every score file above |
 | `scores_v2_test_judged.json`, `report_v2_test_judged.txt` | Scorer output with the judge labels, `test` split (360), 5 arms: accuracy, all breakdowns and paired tests |
 | `judge_manifest_v2_test.json` | The judge's manifest: model, transport, prompt hash, seed, reference-file hash, answers hash per arm, 1,527 unique items |
 

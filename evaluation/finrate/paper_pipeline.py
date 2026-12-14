@@ -209,7 +209,11 @@ def answers(split, arm):
 
 
 def raw_references(ids):
-    """q_id -> (gold answer, key points) from the checksum-pinned QA files, parsed as judge.references does."""
+    return {q: (answer, points) for q, (_, answer, points) in paper_items(ids).items()}
+
+
+def paper_items(ids):
+    """Question, gold answer and key points from the checksum-pinned QA files."""
     import ast
     from datasets.finrate.adapter import SHA
     found = {}
@@ -226,7 +230,7 @@ def raw_references(ids):
                         points = ast.literal_eval(points)
                     except (ValueError, SyntaxError):
                         points = [points]
-                found[item["q_id"]] = (item["answer"], [p for p in points if isinstance(p, str) and p.strip()])
+                found[item["q_id"]] = (item["question"], item["answer"], [p for p in points if isinstance(p, str) and p.strip()])
     return found
 
 
@@ -298,8 +302,36 @@ def retrieval_metrics(ranked, gold):
     return out
 
 
-def report(args):
+def accuracy_table(arms, groups, population_name, population, verdicts, versus=None):
     from evaluation.finmultihopqa import score as shared
+    block = {}
+    for arm in arms:
+        block[arm] = {}
+        for group, qids in groups.items():
+            qids = [q for q in qids if q in set(population)]
+            got = [verdicts[arm][q] for q in qids]
+            judged = [v for v in got if v]
+            correct = sum(v == "CORRECT" for v in judged)
+            block[arm][group] = {
+                "n": len(qids), "judged": len(judged),
+                **{lab.lower(): sum(v == lab for v in judged) for lab in ("CORRECT", "PARTIAL", "INCORRECT", "FAILURE")},
+                "accuracy": round(100 * correct / len(judged), 2) if judged else None,
+                "ci95": [round(100 * x, 2) for x in shared.wilson(correct, len(judged))] if judged else None}
+    pairs = block["paired"] = {}
+    for a in arms:
+        for b in arms:
+            if a <= b or (versus and versus not in (a, b)):
+                continue
+            for group, qids in groups.items():
+                qids = [q for q in qids if q in set(population) and verdicts[a][q] and verdicts[b][q]]
+                xa = [float(verdicts[a][q] == "CORRECT") for q in qids]
+                xb = [float(verdicts[b][q] == "CORRECT") for q in qids]
+                pairs.setdefault(f"{a} - {b}", {})[group] = shared.paired(
+                    xa, xb, shared.BOOTSTRAP_REPS, f"{shared.BOOTSTRAP_SEED}|finrate-paper|{population_name}|{a}|{b}|{group}")
+    return block
+
+
+def report(args):
     ids, tasks, gold = finrate.population(args.split)
     subset = [q for q in ids if tasks[q] == "DR-QA" or len(gold[q]) <= 5]
     meta = json.loads((BASELINES / args.split / "meta.json").read_text())
@@ -329,30 +361,7 @@ def report(args):
     out["sample"] = {"rule": "first 200 held-out questions by SHA-256 of 'finrate-paper-sample:<q_id>'",
                      "questions": len(sampled)}
     for population_name, population in (("held_out", ids), ("rag_subset", subset), ("sample", sampled)):
-        block = out["accuracy"][population_name] = {}
-        for arm in args.arms:
-            block[arm] = {}
-            for group, qids in groups.items():
-                qids = [q for q in qids if q in set(population)]
-                got = [verdicts[arm][q] for q in qids]
-                judged = [v for v in got if v]
-                correct = sum(v == "CORRECT" for v in judged)
-                block[arm][group] = {
-                    "n": len(qids), "judged": len(judged),
-                    **{lab.lower(): sum(v == lab for v in judged) for lab in ("CORRECT", "PARTIAL", "INCORRECT", "FAILURE")},
-                    "accuracy": round(100 * correct / len(judged), 2) if judged else None,
-                    "ci95": [round(100 * x, 2) for x in shared.wilson(correct, len(judged))] if judged else None}
-        pairs = block["paired"] = {}
-        for a in args.arms:
-            for b in args.arms:
-                if a < b or a == b:
-                    continue
-                for group, qids in groups.items():
-                    qids = [q for q in qids if q in set(population) and verdicts[a][q] and verdicts[b][q]]
-                    xa = [float(verdicts[a][q] == "CORRECT") for q in qids]
-                    xb = [float(verdicts[b][q] == "CORRECT") for q in qids]
-                    pairs.setdefault(f"{a} - {b}", {})[group] = shared.paired(
-                        xa, xb, shared.BOOTSTRAP_REPS, f"{shared.BOOTSTRAP_SEED}|finrate-paper|{population_name}|{a}|{b}|{group}")
+        out["accuracy"][population_name] = accuracy_table(args.arms, groups, population_name, population, verdicts)
     costs = {}
     for arm in args.arms:
         rs = [r for r in answers(args.split, arm).values() if r.get("cost_usd") is not None]
