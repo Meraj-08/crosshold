@@ -104,7 +104,7 @@
 }
 @keyframes l-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .l-card-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--l-faint); }
-.l-demo-q { align-self: flex-end; max-width: 92%; margin-top: 18px; padding: 11px 16px; font-size: 14.5px; line-height: 1.45; background: var(--l-tile); border-radius: 18px 18px 4px 18px; }
+.l-demo-q { align-self: flex-end; max-width: 92%; margin-top: 0; padding: 11px 16px; font-size: 14.5px; line-height: 1.45; background: var(--l-tile); border-radius: 18px 18px 4px 18px; }
 .l-demo-a { min-height: 110px; margin: 20px 0 0; font-size: 17px; line-height: 1.6; letter-spacing: -0.01em; }
 .l-sup { margin: 0 1px 0 2px; padding: 1px 5px; font-size: 10.5px; font-weight: 700; color: var(--l-brand-ink); background: var(--l-brand-wash); border-radius: 5px; vertical-align: 5px; animation: l-pop 0.3s ease both; }
 @keyframes l-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
