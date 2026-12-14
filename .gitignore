@@ -4,6 +4,8 @@ data/
 .cache/
 results/*/*/
 !results/*/.gitkeep
+# per-question rows of the official run: ids and numbers only, no text (replayed by make eval)
+!results/finmultihopqa/rows_v2/
 .venv/
 __pycache__/
 *.pyc

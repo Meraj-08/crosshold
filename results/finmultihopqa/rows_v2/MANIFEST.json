@@ -1,0 +1,261 @@
+{
+ "about": "Per-question rows of the official FinMultiHopQA v2 run (tag freeze-fmqa-v2). No text: ids, scorer inputs and our settings only. Replay: make eval (or python3 evaluation/finmultihopqa/replay_rows.py).",
+ "source": {
+  "tag": "freeze-fmqa-v2",
+  "commit": "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+ },
+ "run_manifests_file": "results/finmultihopqa/manifests_v2.json",
+ "judge": {
+  "billing": "subscription",
+  "model": "gpt-5.6-luna",
+  "model_source": "codex exec -m",
+  "prompt_sha256": "522dfc3008e3e8d543053e128c6d5deff83cb5693df433f96bc188282d0356a8",
+  "seed": 20261213,
+  "source_sha256": "10704224aad8e836ad7b41155efeef13868811df910d260bcee180e10f565e0e",
+  "split": "test",
+  "transport": "codex"
+ },
+ "fair_latency": {
+  "seed": 20261213,
+  "samples": {
+   "vector": 150,
+   "vector_filtered": 150,
+   "selfgraph_stock": 50,
+   "hybrid": 100
+  },
+  "not_measured": [
+   "hybrid_no_walk"
+  ],
+  "note": "retrieval_latency_ms_fair: wall time of the arm's retrieve call in the fair latency pass (each arm alone, 4-thread cap); only on questions in that arm's sample"
+ },
+ "files": {
+  "vector_retrieval.jsonl": {
+   "arm": "vector",
+   "run_arm": "standin_ret_vector",
+   "split": "retrieval",
+   "rows": 1948,
+   "sha256": "e764e94951dc78ab35930b2cfb5ba967e7bb978da369ae66f9e4e52791a05817"
+  },
+  "vector_filtered_retrieval.jsonl": {
+   "arm": "vector_filtered",
+   "run_arm": "standin_ret_vector_filtered",
+   "split": "retrieval",
+   "rows": 1948,
+   "sha256": "9eec261e05607b795a7027101fbbe6e48334747b9e747ff82bb0cbbff3baa2aa"
+  },
+  "selfgraph_stock_retrieval.jsonl": {
+   "arm": "selfgraph_stock",
+   "run_arm": "standin_ret_selfgraph_stock",
+   "split": "retrieval",
+   "rows": 1948,
+   "sha256": "9eeeda70a992fc148c6aadb50cd12ba4d2939d5f01e2a3b947d8c67b472ce8f8"
+  },
+  "hybrid_retrieval.jsonl": {
+   "arm": "hybrid",
+   "run_arm": "standin_ret_hybrid",
+   "split": "retrieval",
+   "rows": 1948,
+   "sha256": "2300dc276d2c48eb73f1989b37f482e73ba52164f42eec4d522932e37da91725"
+  },
+  "hybrid_no_walk_retrieval.jsonl": {
+   "arm": "hybrid_no_walk",
+   "run_arm": "standin_ret_hybrid_no_walk",
+   "split": "retrieval",
+   "rows": 1948,
+   "sha256": "d17288d29228d82e06a4e501d34aed5aac0e1ee7da9ab8e3988d9a68ee1e5b7f"
+  },
+  "vector_test.jsonl": {
+   "arm": "vector",
+   "run_arm": "vector",
+   "split": "test",
+   "rows": 360,
+   "sha256": "0cb5865e22f1b7febdc5e0d152fa997efcf0470b35696fde924de3e896e0c5f1"
+  },
+  "vector_filtered_test.jsonl": {
+   "arm": "vector_filtered",
+   "run_arm": "vector_filtered",
+   "split": "test",
+   "rows": 360,
+   "sha256": "95f51775e4ce1c5f49e741d74270c56eb4f8a130a57657e50d60abd9bee30a66"
+  },
+  "selfgraph_stock_test.jsonl": {
+   "arm": "selfgraph_stock",
+   "run_arm": "selfgraph_stock",
+   "split": "test",
+   "rows": 360,
+   "sha256": "b4ba1140f067266f38277ebdaede550154d02e10d37de0bd692cb6723a3d095c"
+  },
+  "hybrid_test.jsonl": {
+   "arm": "hybrid",
+   "run_arm": "hybrid",
+   "split": "test",
+   "rows": 360,
+   "sha256": "a3017df09e4b9bfc2dbf641310c82d68e46addf4fd93667d974b2111fa30edd6"
+  },
+  "hybrid_no_walk_test.jsonl": {
+   "arm": "hybrid_no_walk",
+   "run_arm": "hybrid_no_walk",
+   "split": "test",
+   "rows": 360,
+   "sha256": "59ffe20e649e18c847d7f651f89fdbc150ee25769a4c408ebf2a8f9f3b2267e2"
+  }
+ },
+ "replays": [
+  {
+   "output": "scores_v2_retrieval.json",
+   "split": "retrieval",
+   "retrieval_only": true,
+   "labels": false,
+   "arms": [
+    "standin_ret_vector",
+    "standin_ret_vector_filtered",
+    "standin_ret_selfgraph_stock",
+    "standin_ret_hybrid",
+    "standin_ret_hybrid_no_walk"
+   ],
+   "pairs": [
+    [
+     "standin_ret_vector_filtered",
+     "standin_ret_vector"
+    ],
+    [
+     "standin_ret_selfgraph_stock",
+     "standin_ret_vector"
+    ],
+    [
+     "standin_ret_hybrid",
+     "standin_ret_vector"
+    ],
+    [
+     "standin_ret_hybrid_no_walk",
+     "standin_ret_vector"
+    ],
+    [
+     "standin_ret_selfgraph_stock",
+     "standin_ret_vector_filtered"
+    ],
+    [
+     "standin_ret_hybrid",
+     "standin_ret_vector_filtered"
+    ],
+    [
+     "standin_ret_hybrid_no_walk",
+     "standin_ret_vector_filtered"
+    ],
+    [
+     "standin_ret_hybrid",
+     "standin_ret_hybrid_no_walk"
+    ]
+   ],
+   "k": 10,
+   "bootstrap_reps": 2000,
+   "seed": 20261213,
+   "require_complete": true,
+   "run_manifests": "retrieval_split_stage1"
+  },
+  {
+   "output": "scores_v2_test.json",
+   "split": "test",
+   "retrieval_only": false,
+   "labels": false,
+   "arms": [
+    "vector",
+    "vector_filtered",
+    "selfgraph_stock",
+    "hybrid",
+    "hybrid_no_walk"
+   ],
+   "pairs": [
+    [
+     "vector_filtered",
+     "vector"
+    ],
+    [
+     "selfgraph_stock",
+     "vector"
+    ],
+    [
+     "hybrid",
+     "vector"
+    ],
+    [
+     "hybrid_no_walk",
+     "vector"
+    ],
+    [
+     "selfgraph_stock",
+     "vector_filtered"
+    ],
+    [
+     "hybrid",
+     "vector_filtered"
+    ],
+    [
+     "hybrid_no_walk",
+     "vector_filtered"
+    ],
+    [
+     "hybrid",
+     "hybrid_no_walk"
+    ]
+   ],
+   "k": 10,
+   "bootstrap_reps": 2000,
+   "seed": 20261213,
+   "require_complete": true,
+   "run_manifests": "answers_test_split"
+  },
+  {
+   "output": "scores_v2_test_judged.json",
+   "split": "test",
+   "retrieval_only": false,
+   "labels": true,
+   "arms": [
+    "vector",
+    "vector_filtered",
+    "selfgraph_stock",
+    "hybrid",
+    "hybrid_no_walk"
+   ],
+   "pairs": [
+    [
+     "vector_filtered",
+     "vector"
+    ],
+    [
+     "selfgraph_stock",
+     "vector"
+    ],
+    [
+     "hybrid",
+     "vector"
+    ],
+    [
+     "hybrid_no_walk",
+     "vector"
+    ],
+    [
+     "selfgraph_stock",
+     "vector_filtered"
+    ],
+    [
+     "hybrid",
+     "vector_filtered"
+    ],
+    [
+     "hybrid_no_walk",
+     "vector_filtered"
+    ],
+    [
+     "hybrid",
+     "hybrid_no_walk"
+    ]
+   ],
+   "k": 10,
+   "bootstrap_reps": 2000,
+   "seed": 20261213,
+   "require_complete": true,
+   "run_manifests": "answers_test_split"
+  }
+ ]
+}
