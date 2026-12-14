@@ -4,8 +4,10 @@ Fin-RATE has no designated official test split, so these numbers are reported ap
 Population, corpus and freeze: [datasets/finrate/README.md](../../datasets/finrate/README.md).
 Scoring rules: [evaluation/finrate/README.md](../../evaluation/finrate/README.md).
 
-**No answer-accuracy claim.** No judge labels exist for these answers, so the tables give retrieval and
-citation metrics only (parent-section level, as the scorer defines them).
+Answer accuracy comes from an **unofficial judge**: Claude Opus 5.5 through `claude -p`, grading against Fin-RATE's
+reference answer and key points with the FinMultiHopQA judge prompt unchanged. It is from the same model family as
+the answer model, so it may favour that model's style; it grades every arm the same way, so comparisons between
+arms hold better than the absolute numbers. Fin-RATE's own judge (a GPT model) was not run.
 
 ## Run
 
@@ -58,6 +60,23 @@ By task, Recall@10:
 
 EC-QA stays low for every arm: its questions need several long sections from two companies, more than the
 6,000-token budget holds (see the dataset README).
+
+## Answer accuracy (held-out, 747; unofficial Opus judge)
+
+| Arm | Correct | Partial | Score / 10 | DR-QA correct | EC-QA correct | LT-QA correct |
+| --- | --- | --- | --- | --- | --- | --- |
+| `hybrid` | **0.124** [0.103, 0.150] | 0.469 | 3.29 | **0.246** | 0.007 | 0.088 |
+| `hybrid_no_walk` | 0.123 [0.102, 0.149] | 0.471 | **3.31** | 0.238 | 0.007 | **0.091** |
+| `vector_filtered` | 0.119 [0.098, 0.144] | **0.485** | **3.31** | 0.234 | 0.007 | 0.086 |
+| `vector` | 0.090 [0.071, 0.112] | 0.382 | 2.55 | 0.201 | 0.000 | 0.050 |
+| `selfgraph_stock` | 0.078 [0.061, 0.099] | 0.369 | 2.36 | 0.184 | 0.000 | 0.036 |
+
+- The three arms on the fused list are tied on answers: every pairwise difference ≤ 0.005 correct, p ≥ 0.35.
+- Against plain `vector` they answer about 3 points more questions fully correctly (p ≤ 0.002) and score about
+  0.75 higher out of 10 (p ≈ 1e-15); against `selfgraph_stock`, 4–5 points and 0.93–0.95 (p ≤ 4e-5).
+- Answers are mostly partial. EC-QA (two companies, several long sections) is almost never fully correct.
+- Dev (39) agrees: 0.128 correct for `vector_filtered`, both hybrids and `selfgraph_stock`, 0.051 for `vector`.
+- Judge cost: 3,430 verdicts (unique answers over both splits), $49.75 at list price, not charged (subscription).
 
 ## Wrong-company and wrong-filing evidence (held-out, 747)
 
