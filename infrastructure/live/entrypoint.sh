@@ -30,4 +30,4 @@ fi
 mkdir -p "$CROSSHOLD_STATE/graph"
 cp "$DATA/graph/${CROSSHOLD_GRAPH:-fmqa-sonnet55-full-70ce62d-a71e.kuzu}" "$CROSSHOLD_STATE/graph/"
 export CROSSHOLD_STORE="kuzu:$CROSSHOLD_STATE/graph/${CROSSHOLD_GRAPH:-fmqa-sonnet55-full-70ce62d-a71e.kuzu}"
-exec python -m uvicorn backend.app:app --host 0.0.0.0 --port "${PORT:-7860}" --workers 1 --no-server-header
+exec python -m uvicorn backend.app:app --host 0.0.0.0 --port "${PORT:-7860}" --workers 1 --no-server-header --no-proxy-headers

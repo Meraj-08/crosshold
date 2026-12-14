@@ -6,7 +6,7 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_PROJECT_ENVIRONMENT=/opt/venv PATH=/opt/venv/bin:$PATH \
     CROSSHOLD_MODE=live CROSSHOLD_ROOT=/app CROSSHOLD_STATE=/tmp/crosshold \
-    CROSSHOLD_NAMESPACE=fmqa-sonnet55-full-70ce62d-a71e CROSSHOLD_TRUST_PROXY=1 PORT=7860
+    CROSSHOLD_NAMESPACE=fmqa-sonnet55-full-70ce62d-a71e CROSSHOLD_TRUST_PROXY=0 PORT=7860
 RUN pip install --no-cache-dir uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./

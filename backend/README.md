@@ -42,7 +42,7 @@ Guards and settings (environment):
 | --- | --- | --- |
 | `CROSSHOLD_DAILY_CAP_USD` | `10` | spend per **UTC day**. Each call reserves its worst case (full context plus 8,000 output tokens, about $0.13) before it is made and settles to its real cost after; a failed call counts its worst case. Persisted in `$CROSSHOLD_STATE/ledger.json` |
 | `CROSSHOLD_RATE_PER_MIN`, `CROSSHOLD_RATE_PER_DAY` | `5`, `30` | per client address |
-| `CROSSHOLD_TRUST_PROXY` | unset (`1` in the image) | use the last `X-Forwarded-For` entry, the one the host's proxy appends |
+| `CROSSHOLD_TRUST_PROXY` | off (including Docker) | use the last `X-Forwarded-For` entry, the one the host's proxy appends |
 | `CROSSHOLD_CONCURRENCY`, `CROSSHOLD_TIMEOUT_S` | `2`, `120` | questions in flight (graph retrieval runs one at a time); seconds per question |
 | `CROSSHOLD_ORIGINS` | none | extra CORS origins. Always allowed: `https://crosshold.vercel.app` and this team's Vercel previews |
 | `ANTHROPIC_API_KEY` | required | read by the Anthropic client only; never logged or returned. Use a separate key with a console spend limit |
@@ -373,3 +373,29 @@ No contract fixes these. They are what the service does until both owners agree 
 6. `filing_reference` on `/evidence`.
 7. The request defaults are `top_k` 10 and the provisional generation budget of 6,000 tokens.
 8. `/ask` is a POST with a JSON body; every other route is a GET with query parameters.
+
+### Mac quick tunnel for testing
+
+Use a dedicated checkout in `~/crosshold-live/app` with its virtual environment.
+Link its `data`, `.cache/vector` and `.cache/fastembed` directories to the corresponding
+directories in `~/crosshold-live-data`. Keep the original graph under that bundle's
+`graph/`. The launcher copies it to private state on first use. Set `CROSSHOLD_ENV_FILE`
+to an existing private file containing `ANTHROPIC_API_KEY` (default `~/crosshold-live/.env`).
+Never commit this file. Install cloudflared and run from the checkout:
+
+```sh
+.venv/bin/python infrastructure/live/mac.py start
+.venv/bin/python infrastructure/live/mac.py status
+.venv/bin/python infrastructure/live/mac.py stop
+```
+
+The supervisor runs caffeinate and one Uvicorn worker on loopback. It requires a random
+Host override from cloudflared before accepting Cloudflare's client address. Direct
+requests are refused. Keep the Mac awake and online. Quick tunnels are temporary and
+have no uptime guarantee. After public health succeeds, the current URL appears in
+`~/crosshold-live/live-endpoint.json`. Refresh the frontend endpoint when it changes.
+Preserve `~/crosshold-live/state/ledger.json` across restarts. Rate counters are in memory.
+
+A successful live Ask response includes `cached`. True means the model reply came from
+disk, false means it was generated for this request. Cost and latency on a cache hit
+include the original model call. Older servers may omit the flag.

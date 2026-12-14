@@ -1,13 +1,15 @@
 """The live mode's guards with a mocked model and retriever: spend cap, rate and load limits, fallback statuses,
 input limits, CORS, and that neither the API key nor exception text ever reaches a response."""
-import asyncio, hashlib, json, os, shutil, tempfile, unittest
+import threading, time, asyncio, hashlib, json, os, shutil, tempfile, unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from fastapi.testclient import TestClient
 
 from backend import live as L
 from engine.generation.context import Answer
+from engine.generation.generate import AnswerClient
 
 SECRET = "sk-ant-api03-THIS-MUST-NEVER-APPEAR"
 CORPUS = {f"CVX_10k_2024.pdf|page_{i}|chunk_1": {"passage_id": f"CVX_10k_2024.pdf|page_{i}|chunk_1", "company": "CVX",
@@ -87,6 +89,21 @@ class Live(unittest.TestCase):
             self.assertNotIn(passage["text"], r.text)
         self.assertNoSecret(r)
 
+    def test_live_then_cached_answer(self):
+        parse = mock.AsyncMock(return_value=SimpleNamespace(
+            parsed_output=Answer(answer="Revenue rose.", explanation="See P1.", citations=["P1"]),
+            usage=SimpleNamespace(input_tokens=900, output_tokens=40), stop_reason="end_turn"))
+        provider = SimpleNamespace(messages=SimpleNamespace(parse=parse))
+        self.client_model = AnswerClient(L.MODEL, self.tmp / "replies", client=provider)
+        service, client = self.app()
+        first = self.ask(client).json()
+        second = self.ask(client).json()
+        self.assertIs(first["cached"], False)
+        self.assertIs(second["cached"], True)
+        self.assertEqual(first["answer"], second["answer"])
+        parse.assert_awaited_once()
+        self.assertEqual(service.ledger.paid_calls, 1)
+
     def test_health_reports_mode_budget_and_readiness_without_the_key(self):
         service, client = self.app(ready=False)
         r = client.get("/health")
@@ -163,6 +180,78 @@ class Live(unittest.TestCase):
         service.in_flight = 1
         r = self.ask(client)
         self.assertEqual((r.status_code, r.json()["status"]), (429, "busy"))
+
+    def test_reservation_recovery_and_release(self):
+        path = self.tmp / "ledger.json"
+        ledger = L.DailyLedger(path, 10)
+        ledger.reserve(5)
+        ledger.reserve(4)
+        ledger.settle(5, 3)
+        recovered = L.DailyLedger(path, 10)
+        self.assertEqual(recovered.spent, 7)
+        with self.assertRaises(L.BudgetExceeded):
+            recovered.reserve(4)
+        ledger.release(4)
+        self.assertEqual(L.DailyLedger(path, 10).remaining(), 7)
+        with mock.patch.object(ledger, "_save", side_effect=OSError), self.assertRaises(OSError):
+            ledger.reserve(2)
+        self.assertEqual(ledger.remaining(), 7)
+
+    def test_cloudflare_requires_authenticated_loopback(self):
+        service, client = self.app(CROSSHOLD_ORIGIN_HOST="private.invalid", CROSSHOLD_RATE_PER_MIN="1")
+        self.assertEqual(client.get("/health", headers={"host": "private.invalid"}).status_code, 403)
+        local = TestClient(client.app, client=("127.0.0.1", 1234))
+        self.assertEqual(self.ask(local, ip="1.2.3.4").status_code, 403)
+        self.assertEqual(local.get("/health", headers=[("host", "private.invalid"), ("host", "other")]).status_code, 403)
+        local.headers.update({"host": "private.invalid", "cf-connecting-ip": "198.51.100.7"})
+        self.assertEqual(self.ask(local, ip="1.2.3.4").status_code, 200)
+        self.assertEqual(self.ask(local, ip="5.6.7.8").status_code, 429)
+        local.headers["cf-connecting-ip"] = "198.51.100.8"
+        self.assertEqual(self.ask(local).status_code, 200)
+
+    def test_direct_proxy_defaults(self):
+        root = Path(__file__).resolve().parents[2]
+        self.assertNotIn("CROSSHOLD_TRUST_PROXY=1", (root / "Dockerfile.live").read_text())
+        self.assertIn("--no-proxy-headers", (root / "infrastructure/live/entrypoint.sh").read_text())
+        _, client = self.app(CROSSHOLD_RATE_PER_MIN="1")
+        self.assertEqual(self.ask(client, ip="198.51.100.7").status_code, 200)
+        self.assertEqual(self.ask(client, ip="198.51.100.8").status_code, 429)
+
+    def test_timeout_retains_capacity_and_skips_expired_queue(self):
+        service, client = self.app(CROSSHOLD_TIMEOUT_S="0.1")
+        gate = threading.Event()
+        calls = []
+
+        def blocked(question, *args):
+            calls.append(question)
+            gate.wait(3)
+            return fake_retrieve(question, *args)
+
+        service.retrieve = blocked
+        with client:
+            try:
+                self.assertEqual(self.ask(client, "first").status_code, 504)
+                self.assertEqual(self.ask(client, "queued").status_code, 504)
+                self.assertEqual(self.ask(client, "third").json()["status"], "busy")
+            finally:
+                gate.set()
+            for _ in range(100):
+                if not service.in_flight:
+                    break
+                time.sleep(.01)
+            self.assertEqual(service.in_flight, 0)
+            self.assertEqual(calls, ["first"])
+            self.assertEqual(self.client_model.calls, 0)
+
+    def test_short_passage_and_generated_copy(self):
+        service, client = self.app()
+        pid = list(CORPUS)[1]
+        for source in ("Chevron   reported $200 billion.", "P1 states it."):
+            self.assertEqual(L.snippet(source, "Chevron"), "")
+            with mock.patch.dict(CORPUS[pid], text=source):
+                response = self.ask(client)
+                self.assertEqual(response.status_code, 502)
+                self.assertTrue(response.json()["fallback"])
 
     def test_timeout(self):
         self.client_model.delay = 2

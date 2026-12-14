@@ -14,7 +14,7 @@ Guards:
               CROSSHOLD_DAILY_CAP_USD (default 10). A failed call counts its worst case. When the next call could pass
               the cap, /ask answers status "capped" without calling the model.
   rate        per client IP: CROSSHOLD_RATE_PER_MIN (default 5) and CROSSHOLD_RATE_PER_DAY (default 30) requests.
-              Behind a proxy set CROSSHOLD_TRUST_PROXY=1: the last X-Forwarded-For entry, which the platform's proxy
+              Only behind an isolated proxy that controls the last address set CROSSHOLD_TRUST_PROXY=1: the last X-Forwarded-For entry, which the platform's proxy
               appends, is used, so a client cannot choose its own address.
   load        at most CROSSHOLD_CONCURRENCY (default 2) questions in flight, graph retrieval one at a time; a request
               beyond that gets status "busy" at once. CROSSHOLD_TIMEOUT_S (default 120) per question.
@@ -28,6 +28,8 @@ Text exposed (FinMultiHopQA corpus text is CC-BY-NC 4.0): the model's answer and
 snippet of at most 300 characters with its filing reference (company, form, fiscal year, page); the entity and relation
 names on graph paths; passage ids. Never whole passages, questions or reference answers of the benchmark.
 """
+import secrets
+import ipaddress
 import asyncio, datetime, json, logging, os, re, threading, time
 from collections import deque
 from pathlib import Path
@@ -64,7 +66,7 @@ def utc_day():
 
 class DailyLedger(Budget):
     """The generator's reserve-then-settle Budget, capped per UTC day and persisted, so a restart keeps the day's
-    spend. Reservations of calls in flight live in memory only; a call that fails counts its worst case."""
+    spend. Unsettled reservations count as spent on recovery; a call that fails counts its worst case."""
 
     def __init__(self, path, max_usd, today=utc_day):
         super().__init__(max_usd)
@@ -82,13 +84,18 @@ class DailyLedger(Budget):
     def _save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"day": self.day, "spent_usd": round(self.spent, 6), "calls": self.paid_calls}))
+        tmp.write_text(json.dumps({"day": self.day, "spent_usd": self.spent + self.reserved, "calls": self.paid_calls}))
         os.replace(tmp, self.path)
 
     def reserve(self, usd):
         with self.lock:
             self._roll()
             super().reserve(usd)
+            try:
+                self._save()
+            except Exception:
+                super().release(usd)
+                raise
 
     def settle(self, reserved_usd, actual_usd):
         with self.lock:
@@ -98,6 +105,7 @@ class DailyLedger(Budget):
     def release(self, reserved_usd):
         with self.lock:
             super().release(reserved_usd)
+            self._save()
 
     def remaining(self):
         with self.lock:
@@ -137,6 +145,8 @@ def snippet(text, focus, limit=SNIPPET_CHARS):
     words = {w.lower() for w in WORD.findall(focus or "")}
     best = max(sentences, key=lambda s: len(words & {w.lower() for w in WORD.findall(s)}))
     best = re.sub(r"\s+", " ", best)
+    if len(best) <= limit and best == " ".join((text or "").split()):
+        return ""
     return best if len(best) <= limit else best[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
@@ -185,6 +195,15 @@ class LiveService:
     # ---- requests ----
 
     def client_key(self, request):
+        if self.env.get("CROSSHOLD_ORIGIN_HOST"):
+            # The origin middleware authenticates cloudflared. Ignore user XFF.
+            values = request.headers.getlist("cf-connecting-ip")
+            if len(values) == 1:
+                try:
+                    return str(ipaddress.ip_address(values[0]))
+                except ValueError:
+                    pass
+            return "unknown"
         if self.trust_proxy:
             forwarded = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
             if forwarded:
@@ -208,25 +227,33 @@ class LiveService:
         from engine.generation.generate import PROMPT_OVERHEAD_TOKENS, cost_usd
         return cost_usd(MODEL, CONTEXT_BUDGET * 4 + PROMPT_OVERHEAD_TOKENS, MAX_TOKENS)
 
-    def _retrieve(self, question):
+    def _retrieve(self, question, deadline, cancelled):
         with self.retrieval_lock:
+            if cancelled.is_set() or time.monotonic() >= deadline:
+                raise asyncio.TimeoutError
             return self.retrieve(question, DATASET, TOP_K, CONTEXT_BUDGET)
 
-    async def answer(self, question):
-        retrieval = await asyncio.to_thread(self._retrieve, question)
+    async def answer(self, question, worker):
+        retrieval = await asyncio.shield(worker)
         generator = Generator(self.client, self.corpus, context_budget=CONTEXT_BUDGET, budget=self.ledger)
-        return await generator.answer(question, retrieval, ARM, dataset=DATASET)
+        record, details = await generator.answer_with_details(question, retrieval, ARM, dataset=DATASET)
+        return {**record, "cached": details["from_disk"]}
 
     def public(self, record, question):
         """The response: generated answer, citations with short attributed snippets, graph paths, cost and time."""
         focus = f"{question} {record['answer']}"
+        generated = " ".join(f"{record['answer']} {record['explanation']}".casefold().split())
+        for pid in set(record["passage_ids"]) | set(record["citations"]):
+            source = " ".join(self.corpus.get(pid, {}).get("text", "").casefold().split())
+            if source and source in generated:
+                return refusal(502, "error", "the answer included a complete passage")
         evidence = []
         for pid in record["citations"][:MAX_SNIPPETS]:
             p = self.corpus.get(pid) or {}
             evidence.append({"passage_id": pid, "filing_reference": filing_reference(p) if p else None,
                              "snippet": snippet(p.get("text", ""), focus)})
         return {"status": "ok", "fallback": False, "dataset": DATASET, "arm": ARM, "model": MODEL,
-                "question": question, "answer": record["answer"], "explanation": record["explanation"],
+                "cached": record["cached"], "question": question, "answer": record["answer"], "explanation": record["explanation"],
                 "citations": record["citations"], "evidence": evidence,
                 "retrieved": [{"passage_id": pid, "filing_reference": filing_reference(self.corpus[pid]) if pid in self.corpus else None}
                               for pid in record["passage_ids"]],
@@ -248,6 +275,17 @@ def create_live_app(service=None, start=True):
     app.add_middleware(CORSMiddleware, allow_origins=ORIGINS + extra, allow_origin_regex=ORIGIN_REGEX,
                        allow_methods=["GET", "POST"], allow_headers=["content-type"])
     app.state.service = service
+    origin_host = service.env.get("CROSSHOLD_ORIGIN_HOST")
+    if origin_host:
+        @app.middleware("http")
+        async def require_tunnel(request: Request, call_next):
+            hosts = request.headers.getlist("host")
+            if (not request.client or request.client.host != "127.0.0.1" or len(hosts) != 1
+                    or not secrets.compare_digest(hosts[0].encode(), origin_host.encode())):
+                return refusal(403, "forbidden", "invalid origin")
+            return await call_next(request)
+
+
     if start:
         threading.Thread(target=service.load, name="live-warmup", daemon=True).start()
 
@@ -282,9 +320,18 @@ def create_live_app(service=None, start=True):
             return refusal(503, "capped", "today's live budget is used up; showing saved answers instead")
         if service.in_flight >= service.slots:
             return refusal(429, "busy", "the live engine is busy; try again in a minute")
+        cancelled = threading.Event()
+        deadline = time.monotonic() + service.timeout
+        worker = asyncio.create_task(asyncio.to_thread(service._retrieve, question, deadline, cancelled))
         service.in_flight += 1
+
+        def release(done):
+            service.in_flight -= 1
+            if not done.cancelled():
+                done.exception()  # consume late failures after a timeout
+
         try:
-            record = await asyncio.wait_for(service.answer(question), service.timeout)
+            record = await asyncio.wait_for(service.answer(question, worker), service.timeout)
             log.info("answered: %d ms, $%.4f", record["latency_ms"], record["cost_usd"])
             return service.public(record, question)
         except BudgetExceeded:
@@ -295,6 +342,10 @@ def create_live_app(service=None, start=True):
             log.error("ask failed: %s", type(e).__name__)
             return refusal(502, "error", "the live engine could not answer; showing saved answers instead")
         finally:
-            service.in_flight -= 1
+            cancelled.set()
+            if worker.done():
+                release(worker)
+            else:
+                worker.add_done_callback(release)
 
     return app
