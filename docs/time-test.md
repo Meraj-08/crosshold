@@ -35,7 +35,7 @@ A quick (~10-minute) side-by-side timing check comparing **Crosshold** ([live de
 | ID | Task | Verified completion criteria (both arms) |
 | --- | --- | --- |
 | **T1** | **Southern Company → Chevron (Pascagoula supply)** | Find the retail electricity supply relationship between Southern Company (Mississippi Power) and Chevron's Pascagoula refinery through at least 2038, **and** locate the dated supporting 10-K passage (with filing date) on SEC EDGAR. |
-| **T2** | **ConocoPhillips & Chevron (Alba JV stakes)** | Find **both** ConocoPhillips' and Chevron's reported Alba venture/field stakes (Alba Plant LLC / Alba field), **and** locate the dated 10-K passage(s) (with filing dates) for both figures on SEC EDGAR. |
+| **T2** | **ConocoPhillips & Chevron (Alba Plant LLC JV stakes)** | Find **both** ConocoPhillips' and Chevron's ownership percentages in **Alba Plant LLC** (do not mix in Chevron's separate Alba *field* interest), **and** locate the dated ConocoPhillips FY2024 10-K passage reporting both Alba Plant LLC percentages (with filing date) on SEC EDGAR. |
 | **T3** | **Disney segment shift (three segments)** | Find **when** Walt Disney Company moved from two reportable segments to three segments (Entertainment, Sports, Experiences), **and** locate the dated passages (with filing dates) in the prior two-segment 10-K and the first three-segment 10-K on SEC EDGAR. |
 
 ## Results template
