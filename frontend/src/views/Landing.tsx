@@ -779,87 +779,140 @@ const signed = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).t
 const range = (x: Est) => `${signed(x.lo)} to ${signed(x.hi)}`
 const pText = (p: number) => (p < 0.001 ? 'p < 0.001' : 'p ' + p.toFixed(3))
 
-/* ---------- benchmarks: one bar chart per measure, bars from zero, 95% intervals ---------- */
+/* ---------- benchmarks: a scoreboard, one tab per measure ---------- */
 
-type Bar = { name: string; x: Est; kind: 'ours' | 'base' | 'paper'; note?: string }
-type Chart = { id: string; title: string; sub: string; scale: number; unit: string; bars: Bar[]; diffs: [string, Diff][]; wide?: boolean }
+type Sys = { name: string; how: string; x: Est; kind: 'ours' | 'base' | 'paper'; tokens?: number; note?: string }
+type Board = { id: string; tab: string; meta: string; scale: number; unit: string; systems: Sys[]; diffs: [string, Diff][] }
 
 const metric = (id: string) => METRICS.find((m) => m.id === id)!
-const three = (m: Metric, notes: string[] = []): Bar[] => [
-  { name: 'Crosshold', x: m.ours, kind: 'ours', note: notes[0] },
-  { name: 'Filter only', x: m.filter, kind: 'base', note: notes[1] },
-  { name: 'Vector RAG', x: m.vector, kind: 'base', note: notes[2] },
+const three = (m: Metric, tokens: number[] = []): Sys[] => [
+  { name: 'Crosshold', how: 'filter + graph paths', x: m.ours, kind: 'ours', tokens: tokens[0] },
+  { name: 'Filter only', how: 'company and year filter', x: m.filter, kind: 'base', tokens: tokens[1] },
+  { name: 'Vector RAG', how: 'plain similarity search', x: m.vector, kind: 'base', tokens: tokens[2] },
 ]
 const versus = (m: Metric): [string, Diff][] => [
   ['vector RAG', m.vsVector],
   ['filter only', m.vsFilter],
 ]
 
-const CHARTS: Chart[] = [
-  { id: 'recall', title: 'Evidence found', sub: 'Recall@10 · FinMultiHopQA · 1,948 questions', scale: 70, unit: '%', bars: three(metric('recall')), diffs: versus(metric('recall')) },
-  { id: 'chain', title: 'Whole chain found', sub: 'All needed passages in top 10 · 1,948 questions', scale: 40, unit: '%', bars: three(metric('chain')), diffs: versus(metric('chain')) },
-  { id: 'mrr', title: 'First right passage', sub: 'MRR@10 × 100 · FinMultiHopQA · 1,948 questions', scale: 70, unit: '', bars: three(metric('mrr')), diffs: versus(metric('mrr')) },
-  { id: 'fmqa', title: 'Correct answers', sub: 'FinMultiHopQA · 360 questions, judged blind', scale: 20, unit: '%', bars: three(metric('fmqa')), diffs: versus(metric('fmqa')) },
+const BOARDS: Board[] = [
+  { id: 'recall', tab: 'Evidence found', meta: 'Recall@10 · FinMultiHopQA · 1,948 questions', scale: 100, unit: '%', systems: three(metric('recall')), diffs: versus(metric('recall')) },
+  { id: 'chain', tab: 'Whole chain', meta: 'Every needed passage in the top 10 · FinMultiHopQA · 1,948 questions', scale: 100, unit: '%', systems: three(metric('chain')), diffs: versus(metric('chain')) },
+  { id: 'mrr', tab: 'First right passage', meta: 'MRR@10 × 100 · FinMultiHopQA · 1,948 questions', scale: 100, unit: '', systems: three(metric('mrr')), diffs: versus(metric('mrr')) },
+  { id: 'fmqa', tab: 'Correct answers', meta: 'Fully correct, judged blind · FinMultiHopQA · 360 questions', scale: 100, unit: '%', systems: three(metric('fmqa')), diffs: versus(metric('fmqa')) },
   {
     id: 'finrate',
-    title: 'Correct answers on Fin-RATE',
-    sub: '747 held-out questions, judged with the paper’s prompt · filing text read per answer under each name',
-    scale: 40,
+    tab: 'Fin-RATE',
+    meta: 'Correct, judged with the paper’s prompt · Fin-RATE · 747 held-out questions',
+    scale: 100,
     unit: '%',
-    wide: true,
-    bars: [
-      ...three(metric('finrate'), ['8.3k tokens', '8.3k tokens', '8.0k tokens']),
-      { name: 'Paper, VF+R', x: e(20.6, 17.9, 23.7), kind: 'paper', note: '51k tokens' },
-      { name: 'Paper, BM25+R', x: e(31.0, 25.0, 37.7), kind: 'paper', note: '154k tokens · n\u00a0=\u00a0200' },
+    systems: [
+      ...three(metric('finrate'), [8321, 8291, 8026]),
+      { name: 'Paper, VF+R', how: 'top 5 whole sections', x: e(20.6, 17.9, 23.7), kind: 'paper', tokens: 51141 },
+      { name: 'Paper, BM25+R', how: 'BM25, 200-question sample', x: e(31.0, 25.0, 37.7), kind: 'paper', tokens: 153659 },
     ],
     diffs: [...versus(metric('finrate')), ['paper, VF+R', d(-10.3, -13.5, -7.1, 4.8e-10, 'loss')]],
   },
 ]
+const MAX_TOKENS = 153659
 
-const WORD: Record<Verdict, string> = { win: 'Ahead', tie: 'Tie', loss: 'Behind' }
+const WORD: Record<Verdict, string> = { win: 'Ahead of', tie: 'Tie with', loss: 'Behind' }
 
-function BarChart({ c }: { c: Chart }) {
-  const pct = (v: number) => (v / c.scale) * 100 + '%'
-  const fmt = (v: number) => v.toFixed(1) + c.unit
+const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Counts up to `to` once `on`, and again whenever `run` changes, easing out over ~0.9 s. */
+function useCountUp(to: number, run: string, on: boolean) {
+  const [still] = useState(reduceMotion)
+  const [at, setAt] = useState({ run: '', t: 0 })
+  useEffect(() => {
+    if (!on || still) return
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - t0) / 900)
+      setAt({ run, t })
+      if (t < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [run, on, still])
+  if (still) return to
+  const t = at.run === run ? at.t : 0
+  return to * (1 - Math.pow(1 - t, 3))
+}
+
+function Score({ s, b, on }: { s: Sys; b: Board; on: boolean }) {
+  const n = useCountUp(s.x.v, b.id, on)
+  const pct = (v: number) => (v / b.scale) * 100 + '%'
+  const [whole, frac] = n.toFixed(1).split('.')
   return (
-    <figure className={'l-bc' + (c.wide ? ' wide' : '')}>
-      <figcaption>
-        <h3>{c.title}</h3>
-        <p>{c.sub}</p>
-      </figcaption>
-      <div className="l-bc-plot">
-        {c.bars.map((b, k) => (
-          <div
-            key={b.name}
-            className={'l-bc-row ' + b.kind}
-            style={{ ['--k' as string]: k }}
-            title={`${b.name}: ${fmt(b.x.v)}, 95% CI ${fmt(b.x.lo)} to ${fmt(b.x.hi)}`}
-          >
-            <span className="l-bc-name">
-              {b.name}
-              {b.note && <small>{b.note}</small>}
-            </span>
-            <span className="l-bc-track">
-              <i style={{ width: pct(b.x.v) }} />
-              <s style={{ left: pct(b.x.lo), width: ((b.x.hi - b.x.lo) / c.scale) * 100 + '%' }} />
-            </span>
-            <em>{fmt(b.x.v)}</em>
-          </div>
+    <div className={'l-sb-col ' + s.kind} title={`${s.name}: ${s.x.v.toFixed(1)}${b.unit}, 95% CI ${s.x.lo.toFixed(1)} to ${s.x.hi.toFixed(1)}`}>
+      <div className="l-sb-who">
+        <b>{s.name}</b>
+        <span>{s.how}</span>
+      </div>
+      <div className="l-sb-num">
+        {whole}
+        <small>
+          .{frac}
+          {b.unit}
+        </small>
+      </div>
+      <div className="l-sb-track" aria-hidden>
+        <i style={{ width: pct(s.x.v) }} />
+        <s style={{ left: pct(s.x.lo), width: ((s.x.hi - s.x.lo) / b.scale) * 100 + '%' }} />
+      </div>
+      <div className="l-sb-ci">
+        95% CI {s.x.lo.toFixed(1)} to {s.x.hi.toFixed(1)}
+        {s.note && <> · {s.note}</>}
+      </div>
+      {s.tokens && (
+        <div className="l-sb-read">
+          <span>Reads</span>
+          <span className="l-sb-read-bar" aria-hidden>
+            <i style={{ width: (s.tokens / MAX_TOKENS) * 100 + '%' }} />
+          </span>
+          <b>{s.tokens >= 10000 ? Math.round(s.tokens / 1000) : (s.tokens / 1000).toFixed(1)}k tokens</b>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Scoreboard() {
+  const [at, setAt] = useState(0)
+  const [ref, seen] = useSeen<HTMLDivElement>(0.25)
+  const b = BOARDS[at]
+  return (
+    <div ref={ref} className="l-sb">
+      <div className="l-sb-top">
+        <div className="l-sb-tabs" role="tablist" aria-label="Measure">
+          {BOARDS.map((x, k) => (
+            <button key={x.id} role="tab" aria-selected={k === at} className={k === at ? 'on' : ''} onClick={() => setAt(k)}>
+              {x.tab}
+            </button>
+          ))}
+        </div>
+        <span className="l-sb-meta">{b.meta}</span>
+      </div>
+      <div className={'l-sb-grid n' + b.systems.length} role="tabpanel" key={b.id}>
+        {b.systems.map((s) => (
+          <Score key={s.name} s={s} b={b} on={seen} />
         ))}
       </div>
-      <ul className="l-bc-diffs">
-        {c.diffs.map(([who, x]) => (
-          <li key={who} title={pText(x.p)}>
-            <span>vs {who}</span>
-            <span className="l-bc-num">
-              <b>{signed(x.v)}</b>
-              <small>{range(x)}</small>
+      <div className="l-sb-verdicts">
+        {b.diffs.map(([who, x]) => (
+          <span key={who} className={'l-sb-pill ' + x.verdict} title={pText(x.p)}>
+            <b>
+              {WORD[x.verdict]} {who}
+            </b>
+            <span>
+              {signed(x.v)} points · 95% CI {range(x)}
             </span>
-            <i className={x.verdict}>{WORD[x.verdict]}</i>
-          </li>
+          </span>
         ))}
-      </ul>
-    </figure>
+      </div>
+    </div>
   )
 }
 
@@ -868,24 +921,22 @@ function Benchmarks() {
     <section id="trust" className="l-section l-bench-section">
       <div className="l-wrap">
         <Reveal className="l-bench-head">
-          <span className="l-eyebrow">Benchmarks</span>
-          <h2>Ahead of vector RAG on every test.</h2>
+          <span className="l-eyebrow">Benchmarks · FinMultiHopQA and Fin-RATE</span>
+          <h2>
+            Ahead of vector RAG, <span className="l-sb-mark">on every test.</span>
+          </h2>
           <p className="l-sub">
             Held-out questions over SEC filings. Same answer model, same passage budget, blind judge. The company and year
             filter alone ties with Crosshold, and the Fin-RATE paper’s pipeline answers more by reading far more text.
           </p>
         </Reveal>
-        <div className="l-bc-list">
-          {CHARTS.map((c) => (
-            <Reveal key={c.id} className={c.wide ? 'l-bc-full' : ''}>
-              <BarChart c={c} />
-            </Reveal>
-          ))}
-        </div>
+        <Reveal>
+          <Scoreboard />
+        </Reveal>
         <Reveal className="l-bench-foot">
           <p>
-            Bars start at zero. Lines show the 95% bootstrap interval. Differences are in points, paired over the same
-            questions; a tie means the interval crosses zero.
+            Bars run from 0 to 100; the thin line is the 95% bootstrap interval. Differences are in points, paired over the
+            same questions; a tie means the interval crosses zero.
           </p>
           <div className="l-bench-links">
             <a className="l-link" href="#/benchmarks">
@@ -894,7 +945,7 @@ function Benchmarks() {
           </div>
           <details className="l-tables">
             <summary>
-              Show every number as a table <ChevronDown size={16} />
+              Every number, as tables <ChevronDown size={16} />
             </summary>
             <EveryNumber />
           </details>
