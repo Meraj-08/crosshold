@@ -79,7 +79,9 @@ arms give identical output when the walk finds nothing.
 ## Shared rules (all three arms)
 
 - **Text**: generation header and original passage with outer whitespace stripped. Table padding is preserved.
-- **Tokens**: sum of `ceil(characters / 4)` per passage, including the rank label, header and two preceding newlines after the first passage. The provisional default is 6,000.
+- **Tokens**: sum of `ceil(characters / 4)` per passage, each run of whitespace counted as one character (`estimate_tokens` in
+  `engine/generation/context.py`, the same estimator generation uses), including the rank label, header and two preceding
+  newlines after the first passage. The text sent keeps its padding; only the estimate collapses it. The provisional default is 6,000.
 - **Budget**: best first; take a passage if fewer than `top_k` are taken and it fits in what is
   left of `token_budget`; otherwise skip it and try the next. Passages are never cut.
 - **passage_ids**: benchmark ids; pieces (`<passage_id>#n`) map back to their passage.

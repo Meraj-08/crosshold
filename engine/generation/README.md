@@ -101,7 +101,11 @@ The model returns three fields: `answer`, `explanation` and `citations`, the las
 
 The budget covers the passages. The system prompt (about 280 tokens) and the question are outside it.
 
-Tokens are **estimated as one per four characters**, rounded up. A real count needs the model's tokenizer, which
+Tokens are **estimated as one per four characters**, rounded up, with **each run of whitespace counted as one
+character**. The text is sent unedited, table padding included; a tokenizer encodes a run of spaces in far fewer
+tokens than characters / 4, and counting raw padding made a wide table cost up to 16 times its content (one passage,
+126,000 characters, 1,909 estimated tokens once its padding is collapsed). The same estimator is the retrieval
+budget's (`engine/hybrid/budget.py`), for every arm. A real count needs the model's tokenizer, which
 needs the network. The true input and output tokens of every question are recorded once the model has answered.
 The counter is a parameter of `build_context`, so a shared one can replace it.
 
@@ -228,7 +232,7 @@ These are proposals until both owners agree.
 
 1. The prompt in `SYSTEM_PROMPT`, including "say which part is missing instead of guessing".
 2. The context rule above: cut the first passage that does not fit, then stop.
-3. The token estimate of one per four characters.
+3. The token estimate of one per four characters, whitespace runs counted once.
 4. **The context budget.** At 6,000 estimated tokens about seven average passages fit; ten need about 8,500. On the
    tuning questions the stand-in retriever, which favours long passages, had five of its ten shown on average, and
    a passage was cut in most questions. Whatever the value, the retrieval scores still use all ten.

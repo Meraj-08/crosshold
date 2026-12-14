@@ -1,6 +1,7 @@
 """Retrieval tests on a small hand-built graph in the in-memory store. No network, no model."""
 import dataclasses
 import json
+import re
 
 import pytest
 
@@ -271,11 +272,24 @@ def test_table_budget_matches_generation():
     assert shown == {"P1": P6} and "[P1] " + text in prompt
 
 
+def test_padded_table_that_fits_is_kept():
+    """Whitespace padding does not count: a wide table passage fits by its content, the same for budget and generation."""
+    from engine.generation.context import build_context
+
+    passage = dict(rows()[P6], text=("| Revenue" + " " * 20000 + "| 1,234 |\n") * 3)
+    text = passage_text(passage)
+    tokens = estimate_tokens("[P1] " + text)
+    assert tokens < 60 and len(text) > 4 * 6000
+    assert apply_budget([P6], {P6: text}, 1, 6000) == ([P6], tokens)
+    prompt, shown = build_context("Q", [passage], 6000)
+    assert shown == {"P1": P6} and "[P1] " + text in prompt
+
+
 def test_separator_can_push_second_passage_over_budget():
     from engine.generation.context import build_context
 
     first, second = rows()[P1], dict(rows()[P6])
-    while len("[P2] " + passage_text(second)) % 4:
+    while len(re.sub(r"\s+", " ", "[P2] " + passage_text(second))) % 4:  # whitespace runs count once
         second["text"] += "x"
     texts = {P1: passage_text(first), P6: passage_text(second)}
     limit = estimate_tokens("[P1] " + texts[P1]) + estimate_tokens("[P2] " + texts[P6])

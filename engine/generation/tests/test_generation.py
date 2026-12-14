@@ -61,6 +61,17 @@ class Context(Offline):
         self.assertLessEqual(C.estimate_tokens(blocks), budget)
         self.assertGreater(C.estimate_tokens(blocks), budget - 20)   # the cut uses the room that was left
 
+    def test_estimate_counts_each_whitespace_run_once_and_text_is_sent_unedited(self):
+        self.assertEqual(C.estimate_tokens("| a" + " " * 400 + "| b |\n\n"), C.estimate_tokens("| a | b | "))
+        padded = dict(PASSAGES[0], text="| Revenue" + " " * 4000 + "| 1,234 |")
+        block = C.ranked_text(1, C.passage_text(padded))
+        cost = C.estimate_tokens(block)
+        self.assertLess(cost, 30)
+        text, shown = C.build_context("Q?", [padded], cost)
+        self.assertEqual(shown, {"P1": IDS[0]})
+        self.assertIn(block, text)                        # the padding is still sent; only the estimate ignores it
+        self.assertNotIn(C.CUT_MARKER, text)
+
     def test_a_cut_too_short_to_be_useful_is_left_out(self):
         first = C.estimate_tokens(C.PASSAGE_TEMPLATE.format(rank=1, header=C.header(PASSAGES[0]), text=PASSAGES[0]["text"]))
         text, shown = C.build_context("Q?", PASSAGES[:3], first + C.MIN_TRUNCATED_TOKENS - 5)
