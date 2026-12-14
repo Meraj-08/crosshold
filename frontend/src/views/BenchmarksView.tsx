@@ -28,9 +28,9 @@ const METRIC_LABELS: Record<string, string> = {
   chain: 'Whole chain@k',
   recall_twin: 'Recall@k (twin)',
   chain_twin: 'Whole chain@k (twin)',
-  answer_correct: 'Answer correct',
+  answer_correct: 'Correct %',
   answer_partial: 'Answer partial',
-  answer_score: 'Answer score (0–10)',
+  answer_score: 'Mean score (0–10)',
   citation_recall: 'Citation recall',
   citation_precision: 'Citation precision',
   citation_chain: 'Cited whole chain',
@@ -100,7 +100,7 @@ export function BenchmarksView({ demo, dataset, openPassage }: Props) {
       .then((body) => {
         setList(body.benchmarks)
         setListNotice({ placeholder: body.placeholder, notice: body.notice })
-        if (body.benchmarks[0]) setSelected(body.benchmarks[0].name)
+        if (body.benchmarks[0]) setSelected((body.benchmarks.find(b => demo && !b.retrieval_only) ?? body.benchmarks[0]).name)
       })
       .catch((err: Error) => setError(err.message))
   }, [dataset])
@@ -116,7 +116,7 @@ export function BenchmarksView({ demo, dataset, openPassage }: Props) {
 
   return (
     <div className="benchmarks">
-      {demo && <p>Answer accuracy pending. Select Fin-RATE above for supplementary retrieval results.</p>}
+      {demo && dataset === 'finmultihopqa' && <p>Accuracy uses the balanced 360-question subset. Correct means 10/10. Recorded answer latency includes retrieval and varies with machine load.</p>}
       <ErrorBox error={error} />
       <Notice placeholder={listNotice.placeholder} notice={listNotice.notice} />
       {list === null && !error && <Spinner />}
@@ -162,7 +162,7 @@ function Result({ result }: { result: BenchmarkResult }) {
           <span className="muted small">
             {result.questions.toLocaleString()} questions · k = {result.k}
             {result.retrieval_only && ' · retrieval only'}
-            {result.judge && ` · judge ${result.judge.model}`}
+            {result.judge && ` · judge ${result.judge.model === 'gpt-5.6-luna' ? 'unofficial ' : ''}${result.judge.model}`}
           </span>
         </div>
         <div className="table-wrap">
@@ -177,7 +177,7 @@ function Result({ result }: { result: BenchmarkResult }) {
                   </th>
                 ))}
                 <th className="num">Cost / q</th>
-                <th className="num">Latency p50 / p95</th>
+                <th className="num">{result.retrieval_only ? 'Retrieval' : 'Answer'} latency p50 / p95</th>
               </tr>
             </thead>
             <tbody>
@@ -200,14 +200,17 @@ function Result({ result }: { result: BenchmarkResult }) {
                       const s = r.overall.metrics[m]
                       return (
                         <td key={m} className={'num' + (s && s.mean === best(m) && arms.length > 1 ? ' best' : '')}>
-                          {fmt(s?.mean)}
-                          <Interval ci={s?.ci95} />
+                          {m === 'answer_correct' && s ? `${fmt(s.mean * 100, 1)}%` : fmt(s?.mean, m === 'answer_score' ? 2 : 3)}
+                          {m === 'answer_correct' && s?.ci95
+                            ? <span className="ci">[{s.ci95.map(v => fmt(v * 100, 1) + '%').join(', ')}]</span>
+                            : <Interval ci={s?.ci95} />}
                         </td>
                       )
                     })}
                     <td className="num">{formatUsd(cost?.mean)}</td>
                     <td className="num">
-                      {formatMs(latency?.median)} / {formatMs(latency?.p95)}
+                      {!latency && result.retrieval_only && result.dataset === 'finmultihopqa'
+                        ? 'pending' : `${formatMs(latency?.median)} / ${formatMs(latency?.p95)}`}
                     </td>
                   </tr>
                 )

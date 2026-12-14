@@ -1,3 +1,5 @@
+Live demo: https://crosshold.vercel.app/
+
 # Crosshold
 
 Crosshold is a graph RAG tool for financial analysts built on [HydraDB](https://github.com/hydra-db/hydradb) and [SelfGraph](https://github.com/hydra-db/selfgraph). Ask what connects companies on a watchlist, follow an evidence path through a shared investment or regulation to the cited SEC filing passages, and use the disclosure timeline to compare how successive filings describe the same fiscal period.
