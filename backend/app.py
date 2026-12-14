@@ -208,4 +208,12 @@ def create_app(root=None, engine=None):
     return app
 
 
-app = create_app()
+def _make_app():
+    """CROSSHOLD_MODE=live: the public live service in backend/live.py (/health and /ask only). Otherwise create_app()."""
+    if os.getenv("CROSSHOLD_MODE") == "live":
+        from .live import create_live_app
+        return create_live_app()
+    return create_app()
+
+
+app = _make_app()

@@ -11,3 +11,15 @@ engine/**
 engine/generation/**
 !engine/generation/__init__.py
 !engine/generation/context.py
+# Live mode image (Dockerfile.live): code and the lock file only. Data (graph, index, corpus) is never in the image:
+# it is mounted at /data or downloaded at startup from a private dataset (infrastructure/live/).
+!Dockerfile.live
+!pyproject.toml
+!uv.lock
+engine/**/tests/
+!engine/**/
+!engine/**/*.py
+!infrastructure/
+infrastructure/**
+!infrastructure/live/
+!infrastructure/live/*
