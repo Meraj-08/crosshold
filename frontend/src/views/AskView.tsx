@@ -290,61 +290,61 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
   }, [results])
 
   return (
-    <div className={demo ? 'saved-demo' : 'ask-layout'}>
-      {!demo && (
-        <aside className={'watchlist panel' + (expanded ? ' expanded' : '')}>
-          <div className="watch-head">
-            <Bookmark size={18} />
-            <h2>Watchlist</h2>
-            <span className="count">{watched.length}</span>
-            <button
-              className="text-btn bulk"
-              disabled={!companies.length}
-              onClick={() => setWatchlist(all ? [] : companies.map((c) => c.company))}
-            >
-              {all ? 'Clear all' : 'Select all'}
-            </button>
-            <button className="text-btn expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-              {expanded ? 'Done' : 'Edit'} <ChevronDown size={15} />
-            </button>
-          </div>
-          <div className="watch-body">
-            <div className="watch-caption">Select companies to add to your question.</div>
-            {companiesError ? (
-              <div className="watch-error">
-                Couldn’t load companies.{' '}
-                <button className="text-btn" onClick={() => setRetry((n) => n + 1)}>
-                  Retry
-                </button>
-              </div>
-            ) : !companies.length ? (
-              <Spinner label="Loading companies" />
-            ) : null}
-            <ul className="company-list">
-              {companies.map((c) => {
-                const ticker = c.company
-                const on = watchlist.includes(ticker)
-                return (
-                  <li key={ticker}>
-                    <label className={'company-row' + (linked.has(ticker) ? ' linked' : '')}>
-                      <CompanyMark ticker={ticker} />
-                      <span className="name">
-                        {COMPANY_NAMES[ticker] ?? ticker}
-                        <span className="ticker">
-                          {ticker}
-                          {linked.has(ticker) && ' · On path'}
-                        </span>
+    <div className="ask-layout">
+      <aside className={'watchlist panel' + (expanded ? ' expanded' : '')}>
+        <div className="watch-head">
+          <Bookmark size={18} />
+          <h2>Watchlist</h2>
+          <span className="count">{watched.length}</span>
+          <button
+            className="text-btn bulk"
+            disabled={!companies.length}
+            onClick={() => setWatchlist(all ? [] : companies.map((c) => c.company))}
+          >
+            {all ? 'Clear all' : 'Select all'}
+          </button>
+          <button className="text-btn expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Done' : 'Edit'} <ChevronDown size={15} />
+          </button>
+        </div>
+        <div className="watch-body">
+          <div className="watch-caption">{demo ? 'Companies on the answer path are marked below.' : 'Select companies to add to your question.'}</div>
+          {companiesError ? (
+            <div className="watch-error">
+              Couldn’t load companies.{' '}
+              <button className="text-btn" onClick={() => setRetry((n) => n + 1)}>
+                Retry
+              </button>
+            </div>
+          ) : !companies.length ? (
+            <Spinner label="Loading companies" />
+          ) : null}
+          <ul className="company-list">
+            {companies.map((c) => {
+              const ticker = c.company
+              const on = watchlist.includes(ticker)
+              return (
+                <li key={ticker}>
+                  <label className={'company-row' + (linked.has(ticker) ? ' linked' : '')}>
+                    <CompanyMark ticker={ticker} />
+                    <span className="name">
+                      {COMPANY_NAMES[ticker] ?? ticker}
+                      <span className="ticker">
+                        {ticker}
+                        {linked.has(ticker) && ' · On path'}
                       </span>
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        onChange={() => setWatchlist((list) => (on ? list.filter((t) => t !== ticker) : [...list, ticker]))}
-                      />
-                    </label>
-                  </li>
-                )
-              })}
-            </ul>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => setWatchlist((list) => (on ? list.filter((t) => t !== ticker) : [...list, ticker]))}
+                    />
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+          {!demo && (
             <button
               className="insert-btn"
               disabled={!missingNames.length || busy}
@@ -357,21 +357,21 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
               <CirclePlus size={16} />
               Add to question
             </button>
-          </div>
-          {!!filings && (
-            <div className="coverage">
-              <FileText size={15} />
-              {filings.toLocaleString()} filings{' '}
-              {years.length > 0 && (
-                <>
-                  {' '}
-                  · {Math.min(...years)}–{Math.max(...years)}
-                </>
-              )}
-            </div>
           )}
-        </aside>
-      )}
+        </div>
+        {!!filings && (
+          <div className="coverage">
+            <FileText size={15} />
+            {filings.toLocaleString()} filings{' '}
+            {years.length > 0 && (
+              <>
+                {' '}
+                · {Math.min(...years)}–{Math.max(...years)}
+              </>
+            )}
+          </div>
+        )}
+      </aside>
 
       <section className="ask-main">
         {demo ? (
