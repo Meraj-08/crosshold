@@ -5,6 +5,7 @@ import os
 import stat
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 
 from engine.extraction.claude_code import ClaudeCodeClient, ClaudeCodeError
 from engine.extraction.llm import CachedAnthropic
+from engine.extraction.pilot import build_client
 
 
 class Facts(BaseModel):
@@ -99,12 +101,30 @@ def test_errors_are_raised(tmp):
 
 
 def test_selected_by_environment_and_cached_like_the_api(tmp):
+    """Built the way the extraction pilot builds its real-api client."""
     env = {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(tmp, OK)), "CROSSHOLD_LLM_TRANSPORT": "claude-code"}
+    args = SimpleNamespace(cache_dir=str(tmp / "cache"), dataset="fm", real_api=True, model="claude-sonnet-5-5", effort="low",
+                           max_tokens=100, concurrency=2, max_usd=1.0)
     with mock.patch.dict(os.environ, env), mock.patch("anthropic.AsyncAnthropic", side_effect=AssertionError("API client built")):
-        client = CachedAnthropic("claude-sonnet-5-5", tmp / "cache")
+        client = build_client(args).inner
         first = asyncio.run(client.generate(system="SYS", user="TEXT", output=Facts))
+        [saved] = (tmp / "cache" / "claude-sonnet-5-5").glob("*/*.json")
+        assert json.loads(saved.read_text())["transport"] == "claude-code"
         second = asyncio.run(client.generate(system="SYS", user="TEXT", output=Facts))
-    assert first == second == Facts(owner="Chevron", percent=36.4)
-    assert len(calls(tmp)) == 1  # the second reply came from the cache
-    rows = [json.loads(line) for line in (tmp / "cache" / "usage.jsonl").read_text().splitlines()]
-    assert [(r["transport"], r["cached"]) for r in rows] == [("claude-code", False), ("claude-code", True)]
+        old = json.loads(saved.read_text())
+        del old["transport"]                      # a reply saved before the field existed still reads
+        saved.write_text(json.dumps(old))
+        third = asyncio.run(client.generate(system="SYS", user="TEXT", output=Facts))
+    assert first == second == third == Facts(owner="Chevron", percent=36.4)
+    assert len(calls(tmp)) == 1  # the later replies came from the cache
+    rows = [json.loads(line) for line in (tmp / "cache" / "claude-sonnet-5-5" / "usage.jsonl").read_text().splitlines()]
+    assert [(r["transport"], r["cached"]) for r in rows] == [("claude-code", False), ("claude-code", True), ("claude-code", True)]
+
+
+def test_a_plain_client_ignores_the_variable(tmp):
+    api = SimpleNamespace(messages=None)
+    with mock.patch.dict(os.environ, {"CROSSHOLD_LLM_TRANSPORT": "claude-code"}), \
+            mock.patch("anthropic.AsyncAnthropic", return_value=api) as built:
+        client = CachedAnthropic("claude-sonnet-5-5", tmp / "cache")
+    built.assert_called_once_with(max_retries=0)
+    assert (client._client, client.transport) == (api, "api")

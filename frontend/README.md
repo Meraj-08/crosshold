@@ -21,17 +21,18 @@ CROSSHOLD_ENGINE=generation CROSSHOLD_RETRIEVE=engine.hybrid.vector_arms:vector_
 ```
 
 For the full demo, where each system chip on the Watchlist runs its own retriever over the extracted graph and a real model
-writes the answer (on a Claude subscription, without an API key):
+writes the answer through the Anthropic API (credentials from `ant auth login` or `ANTHROPIC_API_KEY`):
 
 ```bash
 CROSSHOLD_ENGINE=generation CROSSHOLD_ARMS=contract CROSSHOLD_HISTORY=vector \
 CROSSHOLD_RETRIEVE=engine.hybrid.vector_arms:vector_filtered \
 CROSSHOLD_STORE=kuzu:$PWD/.cache/graph/finmultihopqa-sub.kuzu \
-CROSSHOLD_MODEL=claude-sonnet-5-5 CROSSHOLD_ALLOW_API_CALLS=1 CROSSHOLD_MAX_USD=5 CROSSHOLD_LLM_TRANSPORT=claude-code \
+CROSSHOLD_MODEL=claude-sonnet-5-5 CROSSHOLD_ALLOW_API_CALLS=1 CROSSHOLD_MAX_USD=5 \
 make serve
 ```
 
-`CROSSHOLD_ARMS=contract` loads all five contract arms; without it every request uses `CROSSHOLD_RETRIEVE` and the page
+`CROSSHOLD_LLM_TRANSPORT=claude-code` is for extraction only; the answer model refuses it, so every arm answers through the
+same API. `CROSSHOLD_ARMS=contract` loads all five contract arms; without it every request uses `CROSSHOLD_RETRIEVE` and the page
 says so under the question box. Answers are cached, so asking the same question again is instant and free.
 
 ## Views

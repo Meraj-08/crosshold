@@ -1,6 +1,7 @@
 """A transport for CachedAnthropic that runs each request through headless Claude Code (`claude -p`).
 
-Selected with CROSSHOLD_LLM_TRANSPORT=claude-code. It bills the signed-in Claude subscription instead of an API key,
+Selected with CROSSHOLD_LLM_TRANSPORT=claude-code, for extraction only: engine/extraction/pilot.py passes it to
+CachedAnthropic, and answer generation refuses the variable. It bills the signed-in Claude subscription instead of an API key,
 so no ANTHROPIC_API_KEY is needed; ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN are removed from the child's environment
 so a key set in the shell is never billed. Everything above the transport is unchanged: the cache key (model, effort,
 system prompt, user text, output schema), the saved replies, the usage log, the budget cap and the reports. Costs

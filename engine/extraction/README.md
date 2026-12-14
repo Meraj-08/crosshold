@@ -32,10 +32,14 @@ using the prices in `llm.py`. Replies are cached in `.cache/extraction/<dataset>
 `usage.jsonl`), so rerunning the same ids is free. Reports go to
 `results/<dataset>/pilot/<model>/report.{md,json}`.
 
-**Without an API key.** `CROSSHOLD_LLM_TRANSPORT=claude-code` sends each request through headless Claude Code
-(`claude -p`, [claude_code.py](claude_code.py)) on the signed-in Claude subscription: same model, prompt, output schema,
-cache and cap, no tools, no MCP servers, no settings. The cap and the reports then count list-price equivalents of the
-tokens, not charges; usage rows carry `"transport": "claude-code"`. Without Docker, write the graph to a local file:
+**Without an API key.** `CROSSHOLD_LLM_TRANSPORT=claude-code` sends each extraction request of a `--real-api` pilot
+through headless Claude Code (`claude -p`, [claude_code.py](claude_code.py)) on the signed-in Claude subscription: same
+model, prompt, output schema, cache and cap, no tools, no MCP servers, no settings. `ANTHROPIC_API_KEY` and
+`ANTHROPIC_AUTH_TOKEN` are removed from its environment, so a key in the shell is never billed. The cap and the reports
+then count list-price equivalents of the tokens, not charges; usage rows, saved replies and the pilot report carry
+`"transport": "claude-code"`. It applies to extraction only: `llm.py` never reads the variable, and answer generation
+(`engine.generation`, the backend) refuses to start with it set, because the answer model goes through the API for every
+arm. Without Docker, write the graph to a local file:
 
 ```bash
 CROSSHOLD_LLM_TRANSPORT=claude-code uv run python -m engine.extraction.pilot --dataset finmultihopqa --ids all \
