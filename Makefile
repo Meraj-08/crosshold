@@ -7,6 +7,11 @@ PORT ?= 8000
 .PHONY: freeze check questions answers score audit test test-generation serve test-backend ingest eval eval-fresh
 .PHONY: pilot pilot-dryrun test-extraction graph-standin retrieve-offline test-retrieval
 
+ifeq ($(DATASET),finrate)
+# SUPPLEMENTARY. Isolate Python from downloaded files and local user site packages.
+freeze check questions:
+	$(PY) -I datasets/finrate/adapter.py $@
+else
 freeze:        ## rebuild the frozen slice and corpus for DATASET
 	$(PY) datasets/$(DATASET)/freeze_slice.py data/$(DATASET)/test.parquet
 
@@ -15,6 +20,25 @@ check:         ## check the rebuilt corpus against the passage contract and the 
 
 questions:     ## export question ids and text of the frozen slice to data/DATASET/questions.jsonl
 	$(PY) datasets/$(DATASET)/export_questions.py data/$(DATASET)/test.parquet
+
+endif
+
+.PHONY: finrate-window-graph finrate-window-smoke
+finrate-window-graph:  ## SUPPLEMENTARY Fin-RATE, local Kuzu with deterministic facts only
+	$(MAKE) check DATASET=finrate
+	@test ! -e .cache/graph/finrate-v1-standin.kuzu
+	$(PY) -I -c 'import sys; sys.path.insert(0, "."); from engine.extraction.pilot import main; sys.exit(main())' \
+		--dataset finrate --ids all --stand-in --max-usd 1000 --store kuzu:.cache/graph/finrate-v1-standin.kuzu \
+		--out .cache/graph/finrate-v1-report
+
+finrate-window-smoke:  ## SUPPLEMENTARY Fin-RATE, five offline arms on dev and held-out splits
+	$(MAKE) check DATASET=finrate
+	$(PY) -I evaluation/finrate/window_smoke.py
+
+.PHONY: finrate-smoke
+finrate-smoke:
+	$(MAKE) check DATASET=finrate
+	$(PY) -I evaluation/finrate/smoke.py
 
 .PHONY: judge
 judge:         ## offline by default, one split and one or more arms
@@ -28,14 +52,14 @@ answers:       ## answer one split with one arm, offline by default: make answer
 
 score:         ## score saved answers on one population: make score SPLIT=dev ARMS="vector hybrid"
 	$(if $(SPLIT),,$(error SPLIT is required: dev, retrieval or test))
-	$(PY) evaluation/$(DATASET)/score.py --split $(SPLIT) $(ARMS) $(SCORE_ARGS)
+	$(PY) $(if $(filter finrate,$(DATASET)),-I) evaluation/$(DATASET)/score.py --split $(SPLIT) $(ARMS) $(SCORE_ARGS)
 
 audit:         ## evaluator only: count year-label and duplicate-filing effects; check twins.json and question_tags.json
 	$(PY) evaluation/$(DATASET)/label_audit.py
 
 test:          ## unit tests for DATASET on synthetic data: the scorer, then the question export
-	$(PY) -m unittest discover -s evaluation/$(DATASET)
-	$(PY) -m unittest discover -s datasets/$(DATASET)
+	$(PY) $(if $(filter finrate,$(DATASET)),-I) -m unittest discover -s evaluation/$(DATASET)
+	$(PY) $(if $(filter finrate,$(DATASET)),-I) -m unittest discover -s datasets/$(DATASET)
 
 test-generation: ## tests of answer generation, with no network
 	$(PY) -m unittest discover -s engine/generation -t .

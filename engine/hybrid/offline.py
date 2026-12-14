@@ -31,13 +31,14 @@ def stand_in_vector(dataset: str, corpus_file: str | None = None) -> LexicalStan
     return _vectors[key]
 
 
-def offline_retrievers(store: str, dataset: str, corpus_file: str | None = None, namespace: str | None = None) -> dict:
+def offline_retrievers(store: str, dataset: str, corpus_file: str | None = None, namespace: str | None = None,
+                       *, window_version=None) -> dict:
     vec = stand_in_vector(dataset, corpus_file)
     common = {"store": store, "corpus_file": corpus_file, "namespace": namespace}
     retrievers = {}
     for method in ARMS:
         options = {} if method == "selfgraph_stock" else {"vector": vec, "allow_stand_in": True}
-        retrieve = make_retriever(method, **common, **options)
+        retrieve = make_retriever(method, window_version=window_version, **common, **options)
         retrieve.stand_in = True
         retrieve.arm = "standin_" + method
         retrieve.dataset = dataset

@@ -76,6 +76,8 @@ export interface AnswerRecord {
   latency_ms: number
   input_tokens: number
   output_tokens: number
+  model?: string
+  transport?: string
 }
 
 export interface Retrieval {

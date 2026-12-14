@@ -4,7 +4,7 @@ The root has six passages, five questions (three tuning, two reported) and, in t
 repository keeps them, a gold file and a reference-answer file holding a secret that no test run may
 open or reproduce.
 """
-import asyncio, json, sys
+import asyncio, json, stat, sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -109,3 +109,33 @@ sys.addaudithook(lambda event, args: opened.append(str(args[0])) if event == "op
 def forbidden_opens(since=0):
     """Paths opened since position `since` in the log that the generator must never read."""
     return [p for p in opened[since:] if "gold_passages" in p or "reference_answers" in p or p.endswith(".parquet")]
+
+
+def fake_claude(directory, fail_on=None, error="API Error: 429 rate_limit_error: Rate limited", input_tokens=2500):
+    """A `claude` executable for CROSSHOLD_CLAUDE_BIN: it logs each call (argv, stdin, environment) to calls.jsonl and
+    answers like `claude -p --output-format json`, citing P1. A prompt containing `fail_on` gets an error result
+    with `error` as its text. Edit config.json beside it to change either between calls."""
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "config.json").write_text(json.dumps({"fail_on": fail_on, "error": error, "input_tokens": input_tokens}))
+    script = directory / "claude"
+    script.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, os, sys\n"
+        f"here = {str(directory)!r}\n"
+        "config = json.load(open(os.path.join(here, 'config.json')))\n"
+        "stdin = sys.stdin.read()\n"
+        "open(os.path.join(here, 'calls.jsonl'), 'a').write(json.dumps({'argv': sys.argv[1:], 'stdin': stdin, 'env': dict(os.environ)}) + '\\n')\n"
+        "if config['fail_on'] and config['fail_on'] in stdin:\n"
+        "    print(json.dumps({'type': 'result', 'is_error': True, 'subtype': 'error_during_execution', 'result': config['error']}))\n"
+        "    sys.exit(1)\n"
+        "reply = {'answer': 'A made-up answer.', 'explanation': 'A made-up explanation.', 'citations': ['P1']}\n"
+        "print(json.dumps({'type': 'result', 'is_error': False, 'stop_reason': 'end_turn', 'result': '', 'structured_output': reply,\n"
+        "                  'usage': {'input_tokens': config['input_tokens'], 'output_tokens': 60}}))\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    return script
+
+
+def claude_calls(directory):
+    path = Path(directory) / "calls.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []

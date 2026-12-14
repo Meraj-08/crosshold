@@ -128,3 +128,85 @@ def test_a_plain_client_ignores_the_variable(tmp):
         client = CachedAnthropic("claude-sonnet-5-5", tmp / "cache")
     built.assert_called_once_with(max_retries=0)
     assert (client._client, client.transport) == (api, "api")
+
+
+def flaky_claude(tmp: Path, failures: int, error: dict | None = None, stderr: str = "") -> Path:
+    """A `claude` that fails `failures` times (an error result, or nothing on stdout and `stderr`), then answers OK."""
+    count = tmp / "count"
+    count.write_text("0")
+    script = tmp / "claude"
+    script.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, sys\n"
+        f"n = int(open({str(count)!r}).read()); open({str(count)!r}, 'w').write(str(n + 1))\n"
+        f"if n < {failures}:\n"
+        f"    error = {json.dumps(json.dumps(error)) if error else None}\n"
+        "    if error: print(error)\n"
+        f"    sys.stderr.write({stderr!r}); sys.exit(1)\n"
+        f"print({json.dumps(json.dumps(OK))})\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    return script
+
+
+def ask(client):
+    return asyncio.run(client.messages.parse(model="m", max_tokens=1, system="s", messages=[{"role": "user", "content": "u"}],
+                                             output_format=Facts))
+
+
+RATE_LIMITED = {"type": "result", "is_error": True, "subtype": "error_during_execution", "api_error_status": 429,
+                "result": "API Error: 429 rate_limit_error"}
+
+
+@pytest.mark.parametrize("error,stderr", [(RATE_LIMITED, ""), ({**RATE_LIMITED, "api_error_status": 529, "result": "Overloaded"}, ""),
+                                          (None, "Claude AI usage limit reached|1765000000"), (None, "Error: 503 Service Unavailable")])
+def test_transient_failures_are_asked_again_with_backoff(tmp, error, stderr):
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(flaky_claude(tmp, 3, error, stderr))}):
+        client = ClaudeCodeClient(retries=4, base_delay=2, max_delay=5, sleep=sleep)
+        assert ask(client).parsed_output == Facts(owner="Chevron", percent=36.4)
+    assert client.messages.attempts == 4
+    assert 1 <= waits[0] <= 2 and 2 <= waits[1] <= 4 and 2.5 <= waits[2] <= 5   # doubling, capped, with jitter
+
+
+def test_retries_are_bounded_and_the_error_says_it_is_transient(tmp):
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(flaky_claude(tmp, 10, RATE_LIMITED))}):
+        client = ClaudeCodeClient(retries=2, sleep=sleep)
+        with pytest.raises(ClaudeCodeError, match="429") as raised:
+            ask(client)
+    assert (client.messages.attempts, len(waits), raised.value.transient, raised.value.kind) == (3, 2, True, "rate_limit")
+
+
+def test_other_failures_are_not_asked_again(tmp):
+    async def sleep(seconds):
+        raise AssertionError("slept")
+
+    for reply in ({**OK, "structured_output": {"owner": 1}}, {**OK, "is_error": True, "subtype": "error", "result": "bad request"}):
+        with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(tmp, reply))}):
+            client = ClaudeCodeClient(retries=3, sleep=sleep)
+            with pytest.raises(ClaudeCodeError) as raised:
+                ask(client)
+        assert (client.messages.attempts, raised.value.transient) == (1, False)
+    refusal = {**OK, "stop_reason": "refusal", "structured_output": None}
+    with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(tmp, refusal))}):
+        client = ClaudeCodeClient(retries=3, sleep=sleep)
+        assert ask(client).stop_reason == "refusal"            # returned once, for CachedAnthropic to raise Refused
+    assert client.messages.attempts == 1
+
+
+def test_a_timeout_is_transient(tmp):
+    script = tmp / "slow"
+    script.write_text("#!/bin/sh\nexec sleep 30\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(script)}), mock.patch("engine.extraction.claude_code.TIMEOUT_S", 0.3):
+        with pytest.raises(ClaudeCodeError) as raised:
+            ask(ClaudeCodeClient())
+    assert raised.value.kind == "timeout"
