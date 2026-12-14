@@ -1,15 +1,16 @@
 # Crosshold
 
-**What connects the companies on your watchlist, traced through their SEC filings.**
+**Crosshold beats vector RAG on FinMultiHopQA's official test split: Recall@10 0.584 vs 0.430 (+0.155, 95% CI +0.140 to +0.169, n = 1,948); fully correct answers 14.4% vs 8.6% (n = 360) · Live: https://crosshold.vercel.app/**
 
-Ask what links two companies, follow the path through a shared contract, venture or regulation to the cited 10-K passage, and see how successive filings describe the same fiscal period. Built on [HydraDB](https://github.com/hydra-db/hydradb) and [SelfGraph](https://github.com/hydra-db/selfgraph).
+**A company- and year-filtered vector baseline ties it (Recall@10 0.588; 14.2% fully correct). The graph's value is cited cross-company paths and the filing timeline, not extra recall.**
 
-**[Open the live demo →](https://crosshold.vercel.app/)**
+Crosshold shows what connects the companies on a watchlist. Follow the path through a shared contract, venture or regulation to the cited 10-K passage, and see how successive filings describe the same fiscal period. Built on [HydraDB](https://github.com/hydra-db/hydradb) and [SelfGraph](https://github.com/hydra-db/selfgraph).
 
 [![Live demo](https://img.shields.io/badge/demo-live-2ea44f)](https://crosshold.vercel.app/)
 [![Benchmark](https://img.shields.io/badge/benchmark-FinMultiHopQA-1f6feb)](https://huggingface.co/datasets/domyn/FinMultiHopQA)
 [![Split](https://img.shields.io/badge/split-official%20test%20·%201%2C948%20questions-1f6feb)](results/finmultihopqa/README.md)
 [![Frozen](https://img.shields.io/badge/frozen-freeze--fmqa--v2-6e7781)](https://github.com/Meraj-08/crosshold/tree/freeze-fmqa-v2)
+[![Go-to-market](https://img.shields.io/badge/go--to--market-docs%2FGTM.md-8250df)](docs/GTM.md)
 [![License](https://img.shields.io/badge/license-MIT-6e7781)](LICENSE)
 
 <!-- TODO(Kamran): add a screenshot or short GIF of the live demo here (Research view following a cross-company path, then Filing history). -->
@@ -17,34 +18,38 @@ Ask what links two companies, follow the path through a shared contract, venture
 | | |
 | --- | --- |
 | **Use it** | https://crosshold.vercel.app/ · [Research](https://crosshold.vercel.app/#/ask) · [Filing history](https://crosshold.vercel.app/#/history) · [Benchmarks](https://crosshold.vercel.app/#/benchmarks) |
-| **Headline** | Recall@10 **0.430 → 0.584** and complete evidence chains **0.221 → 0.338** over plain vector RAG, on 1,948 official test questions. Fully correct answers **8.6% → 14.4%** on 360 judged questions. |
-| **The catch** | A strong filtered baseline (company and year scoping, keyword search, reranker) **ties** us. Most of the gain is that scoping; the graph walk adds no measurable retrieval value. |
-| **Rerun it** | `make eval` recomputes every score from the saved run files, with no model calls ([Reproduce](#reproduce)) |
-| **Evidence** | [`results/finmultihopqa/`](results/finmultihopqa/README.md), frozen at tag [`freeze-fmqa-v2`](https://github.com/Meraj-08/crosshold/tree/freeze-fmqa-v2) (`6193ce5`) |
+| **Who it is for** | Buy-side and credit analysts covering a cross-sector watchlist. Persona, pain, pricing hypothesis and pilot plan: **[docs/GTM.md](docs/GTM.md)** |
+| **Headline** | Complete evidence chains 0.221 → 0.338 (+53%) and fully correct answers 1.7× plain vector RAG |
+| **The catch** | The filtered baseline ties us, and the graph walk adds no measurable retrieval value. See [Where we lose](#where-we-lose-and-limits). |
+| **Evidence** | [`results/finmultihopqa/`](results/finmultihopqa/README.md): every score with intervals and paired tests, frozen at tag [`freeze-fmqa-v2`](https://github.com/Meraj-08/crosshold/tree/freeze-fmqa-v2) (`6193ce5`) |
+| **Rerun** | What a clean clone can and cannot rerun: [Reproduce](#reproduce) |
 
 ## Judge it in 90 seconds
 
-1. **See the product.** Open [Research](https://crosshold.vercel.app/#/ask) and ask what connects Chevron to the rest of the watchlist. Every link opens its filing passage. Then open [Filing history](https://crosshold.vercel.app/#/history) for Disney's segments.
-2. **Check the numbers.** [Benchmarks](https://crosshold.vercel.app/#/benchmarks) shows every system on every question. The same figures, with intervals and paired tests, are in [`results/finmultihopqa/README.md`](results/finmultihopqa/README.md).
-3. **Read the honest result.** The tie with the filtered baseline and the no-gain graph walk are in [Honest findings](#honest-findings). The design doc predicted the tie [before the test](docs/DESIGN.md#systems-compared).
-4. **Rerun the scores.** `make eval`, from the saved run manifests and responses ([Reproduce](#reproduce)).
-5. **See the buyer.** Persona, pain, pricing hypothesis and pilot plan: [`docs/GTM.md`](docs/GTM.md).
+**The buyer's question:** *"Which other companies on my watchlist is Chevron tied to by contract or ownership, and where does each filing say so?"*
 
-## Results at a glance
+1. **Ask it.** Open [Research](https://crosshold.vercel.app/#/ask) and click the three example questions: Southern Company supplying Chevron at Pascagoula (customer contract), ConocoPhillips and Chevron in the Alba venture (joint venture), and Hess connecting Chevron and ExxonMobil at Stabroek (a contract right over Chevron's deal). Each answer draws the relationship path between the companies.
+2. **Open the evidence.** Each step of the path opens the passage behind it, with the filing and page. The hosted demo shows a summary of each passage, because benchmark text stays out of the public site; the filings' own words are quoted [below](#what-only-the-graph-shows).
+3. **Check the dates.** Open [Filing history](https://crosshold.vercel.app/#/history) and pick a "public as of" date: Disney's segment change shows which filings were public on that day.
+4. **Check the numbers.** [Benchmarks](https://crosshold.vercel.app/#/benchmarks) shows every system on every question, and [`results/finmultihopqa/README.md`](results/finmultihopqa/README.md) has the same figures with intervals.
+
+## Results
 
 FinMultiHopQA official test split, frozen at [`freeze-fmqa-v2`](https://github.com/Meraj-08/crosshold/tree/freeze-fmqa-v2). Every arm uses the same passages, prompt, answer model (`claude-sonnet-5-5`), top 10 and 6,000-token evidence budget.
 
-### Retrieval · 1,948 questions
+| Arm | What it is | Fully correct¹ | Mean score / 10¹ | Recall@10² | Complete chain@10² | $ / answer³ | p50 latency⁴ | p95 latency⁴ |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `vector` | Dense vector search (required baseline) | 8.6% | 3.60 | 0.430 | 0.221 | $0.0295 | 29 ms | 38 ms |
+| `vector_filtered` | Dense + keyword, company and year filter, reranker (fair control) | 14.2% | 4.45 | **0.588** | **0.344** | $0.0303 | 1.86 s | 2.45 s |
+| `selfgraph_stock` | SelfGraph retrieval as shipped | 8.6% | 3.47 | 0.353 | 0.134 | $0.0247 | 9.18 s | 11.32 s |
+| **`hybrid`** | `vector_filtered`'s list, re-ranked by the HydraDB graph (main system) | 14.4% | 4.44 | 0.584 | 0.338 | $0.0303 | 4.59 s | 6.45 s |
+| `hybrid_no_walk` | `hybrid` with the graph walk off (no-graph control) | **15.3%** | **4.47** | 0.584 | 0.336 | $0.0300 | –⁵ | –⁵ |
 
-| Arm | What it is | Recall@10 | Complete chain@10 | MRR@10 |
-| --- | --- | ---: | ---: | ---: |
-| `vector` | Dense vector search (required baseline) | 0.430 | 0.221 | 0.405 |
-| `vector_filtered` | Dense + keyword, company and year filter, reranker (strongest fair baseline) | **0.588** | **0.344** | **0.578** |
-| `selfgraph_stock` | SelfGraph retrieval as shipped | 0.353 | 0.134 | 0.445 |
-| `hybrid` | `vector_filtered`'s list, re-ranked by the HydraDB graph (main system) | 0.584 | 0.338 | 0.550 |
-| `hybrid_no_walk` | `hybrid` with the graph walk off (control) | 0.584 | 0.336 | 0.552 |
-
-Complete chain = every required passage in the top 10.
+1. Answer accuracy on the 360-question judged sample (20 questions from each of 18 partitions, mirroring the [paper's expert calibration](https://arxiv.org/abs/2510.02906)). Judge: `gpt-5.6-luna` via Codex, an unofficial single judge. Fully correct = 10/10. 95% intervals: `vector` [6.1, 12.0], `vector_filtered` [10.9, 18.1], `selfgraph_stock` [6.1, 12.0], `hybrid` [11.2, 18.5], `hybrid_no_walk` [11.9, 19.4].
+2. Retrieval on all 1,948 reported questions. Complete chain = every required passage in the top 10.
+3. Answer generation at list price, from the 360-question run; $0 was charged (subscription transport). The graph ingest is a one-off $14.50, amortised separately in [Cost](#cost).
+4. Retrieval only, each arm alone on a fixed seeded sample with the same 4-thread cap: n = 150 for `vector` and `vector_filtered`, 50 for `selfgraph_stock`, 100 for `hybrid` ([method](results/finmultihopqa/README.md#latency)). `hybrid` comes from PR #31.
+5. `hybrid_no_walk` latency is pending: every attempt so far passed the machine-load limit, so none counts as a measurement.
 
 ```mermaid
 xychart-beta
@@ -55,33 +60,27 @@ xychart-beta
     line [0.221, 0.134, 0.338, 0.336, 0.344]
 ```
 
-| `hybrid` compared with | Recall@10 | Complete chain@10 | MRR@10 |
+**Paired differences**, `hybrid` minus each arm on the same questions (bootstrap 95% intervals, 2,000 resamples, seed `20261213`):
+
+| `hybrid` vs | Recall@10 (1,948) | Complete chain@10 (1,948) | Fully correct (360) |
 | --- | ---: | ---: | ---: |
-| `vector` | **+0.155** [+0.140, +0.169] · **+36%** | **+0.117** [+0.099, +0.135] · **+53%** | +0.145 [+0.127, +0.163] |
-| `vector_filtered` | −0.003 [−0.008, +0.002], p = 0.20 · tie | −0.006 [−0.013, +0.002], p = 0.15 · tie | −0.028 [−0.037, −0.019], p < 1e−8 |
-| `hybrid_no_walk` | +0.001, p = 0.69 · tie | +0.002, p = 0.39 · tie | −0.003, p = 0.37 · tie |
+| `vector` | **+0.155** [+0.140, +0.169] · **+36%** | **+0.117** [+0.099, +0.135] · **+53%** | **+5.8 pts** [+2.8, +8.9], p < 0.001 · **1.7×** |
+| `vector_filtered` | −0.003 [−0.008, +0.002], p = 0.20 · tie | −0.006 [−0.013, +0.002], p = 0.15 · tie | +0.3 pts [−2.2, +2.8], p = 0.83 · tie |
+| `hybrid_no_walk` | +0.001, p = 0.69 · tie | +0.002, p = 0.39 · tie | −0.8 pts, p = 0.61 · tie |
 
-Paired bootstrap 95% intervals (2,000 resamples, seed `20261213`).
+## Where we lose, and limits
 
-### Answers · 360 judged questions
-
-The 360-question sample takes 20 questions from each of 18 partitions, mirroring the [paper's expert calibration](https://arxiv.org/abs/2510.02906).
-
-| Arm | Fully correct (10/10) | Partial | Incorrect | Mean score / 10 |
-| --- | ---: | ---: | ---: | ---: |
-| `vector` | 8.6% [6.1, 12.0] | 59.2% | 32.2% | 3.60 |
-| `vector_filtered` | 14.2% [10.9, 18.1] | 65.0% | 20.8% | 4.45 |
-| `selfgraph_stock` | 8.6% [6.1, 12.0] | 56.4% | 35.0% | 3.47 |
-| `hybrid` | 14.4% [11.2, 18.5] | 64.2% | 21.4% | 4.44 |
-| `hybrid_no_walk` | **15.3%** [11.9, 19.4] | 64.2% | 20.5% | **4.47** |
-
-- `hybrid` vs `vector`: **+5.8 points** fully correct [+2.8, +8.9], p < 0.001, about **1.7×**. Mean score +0.84.
-- `hybrid` vs `vector_filtered`: +0.3 points [−2.2, +2.8], p = 0.83. **Tie.**
-- Judge: `gpt-5.6-luna` via Codex, an **unofficial** single judge (the paper uses an ensemble). Same prompt and seed for every arm, so comparisons between arms hold better than absolute numbers.
+- **The fair control ties us.** `vector_filtered` matches `hybrid` on recall, complete chains and answers, and ranks the first relevant passage higher (MRR 0.578 vs 0.550, p < 1e−8). The design doc [predicted this tie](docs/DESIGN.md#systems-compared) before the test.
+- **The graph walk adds nothing measurable.** `hybrid` and `hybrid_no_walk` tie on every retrieval and answer measure. Most of the gain over plain RAG is company and year scoping (`vector_filtered` alone: +0.158 Recall@10).
+- **Cross-company questions are hard for everyone.** Every arm answers only 3.3–5.8% of them fully correctly (n = 120 per arm), against 24.2–26.7% within one filing for `vector_filtered` and both hybrids ([judged report](results/finmultihopqa/report_v2_test_judged.txt)). On all 1,948 questions, `hybrid`'s complete chains reach 0.177 cross-company vs 0.387 cross-year ([retrieval report](results/finmultihopqa/report_v2_retrieval.txt)).
+- **On Fin-RATE, the paper's own pipelines beat us on accuracy at 5–14× the cost:** 20.6% vs our 10.3%. They hand the model 5 whole sections (~51k tokens) where we hand 6,000 tokens. Retrieval is tied: its best retriever, BM25+R, puts gold in the top 10 for 66.8% of questions against our 65.1–65.3% ([Fin-RATE](#fin-rate--supplementary)).
+- **One unofficial judge.** The paper uses a judge ensemble; we use `gpt-5.6-luna` alone, with one prompt and seed for every arm. Comparisons between arms hold better than the absolute percentages.
+- **Token budget caveat.** The 6,000-token estimator collapses whitespace for counting, but the model receives padded tables unchanged, so actual input can exceed the budget.
+- **SelfGraph's stock retrieval alone is below plain vector search** on recall and complete chains (it ranks its first hit higher: MRR 0.445 vs 0.405).
 
 ## What only the graph shows
 
-The benchmark scores retrieval. The product case is the path between companies and the dated record, which a ranked passage list does not show. Three cross-company links in the corpus, each with its filing passage:
+The benchmark scores retrieval. The product case is the path between companies and the dated record, which a ranked passage list does not show. Three cross-company links in the corpus:
 
 | Link | What the filing says |
 | --- | --- |
@@ -107,24 +106,20 @@ flowchart LR
     F --> X["SelfGraph extraction<br/>claude-sonnet-5-5<br/>1,385 calls · $14.50"]
     X --> G[("HydraDB graph<br/>4,328 nodes · 12,299 edges")]
     F --> V[("Vector index<br/>bge-base-en-v1.5 + BM25<br/>5,053 chunks")]
-    G --> A{"5 retrieval arms<br/>top 10 · 6,000-token budget"}
-    V --> A
-    A --> L["Answer generation<br/>claude-sonnet-5-5"]
-    A --> S["Retrieval scoring<br/>Recall@10 · complete chain · MRR"]
+    V --> VF["vector_filtered<br/>company + year filter, reranker"]
+    VF --> H["hybrid<br/>graph re-rank + one bridge passage"]
+    G --> H
+    VF --> HN["hybrid_no_walk<br/>no-graph control"]
+    H --> L["Answers<br/>claude-sonnet-5-5 · top 10 · 6,000 tokens"]
+    HN --> L
+    VF --> L
     L --> J["Judge<br/>gpt-5.6-luna (unofficial)"]
 ```
 
 - **Graph.** SelfGraph extracts entities and relations from each passage and writes them to HydraDB. The scored run replayed the same extraction into Kuzu at $0.
 - **Main arm.** `hybrid` takes `vector_filtered`'s ranked list and lets the graph re-rank it within a bound: a graph-reached passage rises at most five places, and at most one bridge passage is inserted, reached from two or more entities the question names ([design](docs/DESIGN.md#systems-compared)).
+- **Controls.** `hybrid_no_walk` is the same with the walk off, and `vector_filtered` is the same list with no graph at all. `vector` and `selfgraph_stock` run the same answer step (not drawn above).
 - **Product.** The [backend](backend/README.md) serves the Research, Filing history and Benchmarks views of the [frontend](frontend/README.md).
-
-## Honest findings
-
-- **The graph walk adds no measurable retrieval value.** `hybrid` and `hybrid_no_walk` tie on every measure (p ≥ 0.37). The design doc predicted a tie with the filtered baseline before testing, and the test confirmed it.
-- **Most of the gain is company and year scoping.** `vector_filtered` alone is +0.158 Recall@10 over `vector`; `hybrid` adds nothing significant on top and ranks the first relevant passage slightly lower (MRR −0.028).
-- **Cross-company questions are the hardest.** For `hybrid`, complete chains reach 0.177 on cross-company questions against 0.387 cross-year and 0.403 within one filing ([`report_v2_retrieval.txt`](results/finmultihopqa/report_v2_retrieval.txt)).
-- **SelfGraph's stock retrieval alone is below plain vector search** on recall and complete chains, though it ranks its first hit higher (MRR 0.445 vs 0.405).
-- **The graph's value is inspection**: the path between companies and the dated disclosure record. That is a product claim, not a benchmark result.
 
 ## Fin-RATE · supplementary
 
@@ -140,41 +135,42 @@ Fin-RATE has no official test split, so it is reported apart. On 747 held-out qu
 
 **Against the Fin-RATE paper's own pipelines,** rebuilt on our corpus and questions with the paper's judge prompt:
 
-- **Our retrieval is ahead of its best end-to-end retriever:** 65% of questions have gold in our top 10 against 36% for its VF+R. Its BM25+R matches ours (+1.5).
-- **Its pipelines answer more questions correctly:** 20.6% against our 10.3% (+10.3 points, p ≈ 5e-10). They hand the model 5 whole sections (~51k tokens) where we hand 10 windows within a 6,000-token budget.
-- **That costs about 5× more per answer** ($0.109 against $0.023). A larger context budget is the obvious next experiment.
+| Pipeline | Gold in top 10 | Accuracy | Input tokens / answer | $ / answer |
+| --- | ---: | ---: | ---: | ---: |
+| Paper BM25+R, 5 whole chunks (200-question sample) | 66.8% | 31.0% | 153,659 | $0.316 |
+| Paper VF+R, 5 whole chunks | 36.0% | 20.6% | 51,141 | $0.109 |
+| Our `hybrid` | 65.1% | 10.3% | 8,321 | $0.023 |
 
-## Latency
-
-Retrieval, each arm alone on a fixed seeded sample, same 4-thread cap ([method](results/finmultihopqa/README.md#latency)):
-
-| Arm | p50 | p95 |
-| --- | ---: | ---: |
-| `vector` | 29 ms | 38 ms |
-| `vector_filtered` | 1.86 s | 2.45 s |
-| `selfgraph_stock` (n = 50) | 9.18 s | 11.32 s |
-| `hybrid` | pending | pending |
-| `hybrid_no_walk` | pending | pending |
+Retrieval is tied with the paper's best retriever. Its accuracy lead comes from handing the model far more text at 5–14× the cost. A larger context budget is the obvious next experiment.
 
 ## Cost
 
 | | |
 | --- | --- |
-| Graph ingest (one-off) | **$14.50** real spend: 1,385 `claude-sonnet-5-5` calls, 4.07M input + 0.64M output tokens |
+| Graph ingest (one-off) | **$14.50** real spend: 1,385 `claude-sonnet-5-5` calls, 4.07M input + 0.64M output tokens. Amortised: $0.0074 per reported question (÷ 1,948) or $0.040 per test question (÷ 360) |
 | Answer per question | $0.025–0.030 at list price; $0 charged (subscription transport) |
 | Vector index | $0 (local model) |
 
 ## Method and fairness
 
 - **Selection.** The [FinMultiHopQA slice](datasets/finmultihopqa/freeze_slice.py) covers 8 companies, 2,143 passages and 1,948 retrieval questions from the official test split. Tuning used only 90 dev questions.
-- **Controls.** Every arm uses the same source text, prompt, answer model (`claude-sonnet-5-5` via `claude -p`), estimated 6,000-token evidence budget and grader. The estimator collapses whitespace for counting, but the model receives padded tables unchanged. Actual input tokens can exceed the budget.
+- **Controls.** Every arm uses the same source text, prompt, answer model (`claude-sonnet-5-5` via `claude -p`), estimated 6,000-token evidence budget and grader.
 - **Grading.** We use a single unofficial judge (`gpt-5.6-luna` via Codex). The paper uses an ensemble.
 - **Freeze.** We discarded the provisional run unscored. [Post-freeze review fixes](docs/DESIGN.md#post-freeze-review-fixes) corrected table token estimates, passage ranking after chunk deduplication, year matching and error-rate highlighting before official scoring.
 - **Resume.** For `selfgraph_stock`, rerunning the same answer command retains completed answers and retries throttled questions. See the [runner notes](engine/generation/README.md).
 
 ## Reproduce
 
-Save the [official test Parquet](https://huggingface.co/datasets/domyn/FinMultiHopQA) as `data/finmultihopqa/test.parquet`. FinMultiHopQA is CC-BY-NC. Benchmark text stays local and is excluded from this repository.
+What you can rerun depends on what you have. Benchmark text and generated answers are not in this repository: FinMultiHopQA is CC-BY-NC, and answers quote it.
+
+| You have | You can | How |
+| --- | --- | --- |
+| A clean clone | Read every score, interval, paired test and report, and audit each run's settings (prompts with checksums, model ids, commits). Scores cannot be recomputed: the committed files hold aggregates, not per-question rows. | [`results/finmultihopqa/`](results/finmultihopqa/README.md), `manifests_v2.json`, `judge_manifest_v2_test.json` |
+| + the public test Parquet (free) | Rebuild the frozen slice and check it against the committed manifest, then build the vector index at $0 | `make setup`, `make freeze`, `make check`, `make vector-index` |
+| + model access and a dollar cap | Rebuild the graph and regenerate answers from the saved run settings | `make ingest REAL_API=1 MAX_USD=…`, then `make eval-fresh REAL_API=1 MAX_USD=…` |
+| + the saved run folders | Recompute every score from saved answers, with no model calls | `make eval` |
+
+Save the [official test Parquet](https://huggingface.co/datasets/domyn/FinMultiHopQA) as `data/finmultihopqa/test.parquet`, then:
 
 ```bash
 make setup
@@ -183,7 +179,7 @@ make check
 make vector-index
 ```
 
-**Replay** requires saved run manifests and responses in `results/finmultihopqa/`, which are absent from a clean checkout. `make eval` recomputes scores from those files without model calls.
+**Replay** (`make eval`) needs the saved run folders `results/finmultihopqa/<arm>/` (each a `manifest.json` and `answers.jsonl`). They are absent from a clean clone, and without them `make eval` stops with "no saved runs".
 
 **Fresh runs cost money.** Set `MAX_USD` to a positive dollar cap per command and configure model credentials. Use a new graph namespace for ingestion and keep it for retrieval. Plain `make ingest` uses a stand-in extractor. The paid commands below build the graph and regenerate responses from saved run settings. For an initial run, see the [answer runner](engine/generation/README.md).
 
@@ -210,7 +206,7 @@ Bugs we found in SelfGraph while building Crosshold, reported and fixed upstream
 
 ## More
 
-- [Go-to-market](docs/GTM.md): who it is for, the pain, alternatives, pricing hypothesis and pilot plan
+- **[Go-to-market](docs/GTM.md):** who it is for, the pain, alternatives, pricing hypothesis and pilot plan
 - [Design and evaluation protocol](docs/DESIGN.md)
 - [Deploying the demo](docs/DEPLOY.md)
 
