@@ -165,3 +165,24 @@ def test_grid_scores_each_setting_against_its_vector_list(tmp_path):
     md = (tmp_path / "grid" / "grid.md").read_text()
     assert "STAND-IN GRAPH" in md and "| bm25 | **alone** |" in md
     assert json.loads((tmp_path / "grid" / "grid.json").read_text())["questions"] == len(DEV)
+
+
+def test_bm25_list_matches_engine_vector_bm25_without_embeddings(tmp_path, monkeypatch):
+    """The grid's BM25 list scores passages by their best chunk with engine/vector's chunking and BM25."""
+    from engine.generation.tests.support import CORPUS, FM, build_root
+    from engine.hybrid import grid
+    from engine.vector.index import BM25, chunk_corpus
+    root = build_root(tmp_path)
+    monkeypatch.setenv("CROSSHOLD_ROOT", str(root))
+    grid._bm25.clear()
+    got = grid.search_bm25("General Motors joint ventures", FM, 3)
+    chunks = chunk_corpus(list(CORPUS.values()))
+    scores = BM25([c.text for c in chunks]).scores("General Motors joint ventures")
+    best = {}
+    for c, s in zip(chunks, scores):
+        if s > 0:
+            best[c.passage_id] = max(best.get(c.passage_id, 0), float(s))
+    expected = sorted(best, key=lambda p: (-best[p], p))[:3]
+    assert [p for p, _ in got] == expected and got[0][0].startswith("GM_")
+    assert grid.available_lists(FM, ["dense", "filtered", "bm25"]) == ["bm25"]   # no embeddings in the made-up root
+    grid._bm25.clear()

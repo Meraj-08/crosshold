@@ -46,13 +46,37 @@ DATASET = "finmultihopqa"
 LISTS = ("dense", "filtered", "bm25")
 
 
+_bm25: dict[str, tuple] = {}
+
+
 def search_bm25(query: str, dataset: str, k: int) -> list[tuple[str, float]]:
-    """BM25 alone over Kamran's chunk index: the keyword half of vector_filtered, without filter or reranker."""
-    from engine.vector import _best_per_passage, _top, load
-    index = load(dataset)
-    scores = index.bm25.scores(query)
-    order = _top(scores, scores > 0, k)
-    return [(pid, float(scores[i])) for pid, i in _best_per_passage(index, order, k)]
+    """BM25 alone: the keyword half of vector_filtered, without filter or reranker. It uses engine/vector's own
+    chunking and BM25 over the same chunks, built here without the embeddings, so it runs where the dense index
+    has not been built; each passage is scored by its best chunk, as in engine.vector."""
+    import numpy as np
+    from engine.vector.index import BM25, chunk_corpus, corpus_path, read_corpus
+    if dataset not in _bm25:
+        chunks = chunk_corpus(read_corpus(corpus_path(dataset)))
+        _bm25[dataset] = (chunks, BM25([c.text for c in chunks]))
+    chunks, bm25 = _bm25[dataset]
+    scores = bm25.scores(query)
+    idx = np.flatnonzero(scores > 0)
+    order = idx[np.lexsort((idx, -scores[idx]))]
+    best: dict[str, float] = {}
+    for i in order:
+        pid = chunks[int(i)].passage_id
+        if pid not in best:
+            best[pid] = float(scores[i])
+            if len(best) >= k:
+                break
+    return list(best.items())
+
+
+def available_lists(dataset: str, wanted) -> list[str]:
+    """The vector lists that can run here. Dense and filtered need engine/vector's built embeddings."""
+    from engine.vector.index import index_dir
+    have_dense = (index_dir(dataset) / "embeddings.npy").is_file()
+    return [name for name in wanted if name == "bm25" or have_dense]
 
 
 def vector_search(name: str):
@@ -215,8 +239,14 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.store.startswith("kuzu:") and not Path(args.store[5:]).exists():
         ap.error(f"no graph at {args.store[5:]}")
+    lists = available_lists(args.dataset, args.lists)
+    skipped = [name for name in args.lists if name not in lists]
+    if skipped:
+        print(f"skipping {', '.join(skipped)}: no dense index; build it with `make vector-index` (local model, no spend)", file=sys.stderr)
+    if not lists:
+        ap.error("no vector list can run")
     try:
-        report = run_grid(args.store, dataset=args.dataset, lists=args.lists, top_k=args.top_k, token_budget=args.token_budget,
+        report = run_grid(args.store, dataset=args.dataset, lists=lists, top_k=args.top_k, token_budget=args.token_budget,
                           out=args.out, namespace=args.namespace, bootstrap_reps=args.bootstrap_reps)
     finally:
         runtime().close()
