@@ -109,7 +109,9 @@ The benchmark's own file names get this wrong: `DIS_10k_2023.pdf` and `DIS_10k_2
 
 ## How a question is answered
 
-<p align="center"><img src="docs/img/answer-flow.svg" width="640" alt="How a question is answered: filing passages go through SelfGraph extraction into a HydraDB graph, and into a vector and keyword index. A question produces a vector list scoped to its companies and years (dense + BM25, reranked) and a graph walk from the companies and entities it names. The graph re-ranks the list: a passage rises at most 5 places, plus at most 1 bridge passage. The top passages within 6,000 tokens go to the answer model, which returns the answer, the graph path and the cited passages with their source filings."></p>
+<a href="docs/img/answer-flow.svg"><img src="docs/img/answer-flow.svg" width="100%" alt="How a question is answered: a question draws a vector list from the vector and keyword index of the filing passages, scoped to its companies and years and reranked, and a graph walk over the HydraDB graph built by SelfGraph, from the entities it names. The graph re-ranks the list: a passage rises up to 5 places, plus at most 1 bridge passage. The answer model gets the top passages within 6,000 tokens and returns the answer, the graph path and the cited filings."></a>
+
+<sub>On a phone, tap the diagram to open it full size.</sub>
 
 Crosshold reads every filing passage twice: SelfGraph turns it into entities and relations in HydraDB, and a vector and keyword index keeps the text searchable.
 
@@ -123,19 +125,17 @@ A control, `hybrid_no_walk`, switches the walk off and keeps everything else, so
 Rendered with mermaid-cli from [`docs/img/answer-flow.mmd`](docs/img/answer-flow.mmd) and [`docs/img/mermaid-config-answer-flow.json`](docs/img/mermaid-config-answer-flow.json) (PNG: [`answer-flow.png`](docs/img/answer-flow.png)). The frozen configuration is in [`engine/hybrid/README.md`](engine/hybrid/README.md#frozen-configuration-freeze-fmqa-v2).
 
 ```text
-flowchart TB
-    A["Filing passages"] --> B["SelfGraph extraction"]
-    B --> C[("HydraDB graph")]
-    A --> D[("Vector and<br/>keyword index")]
-    Q["Question"] --> V["Vector list<br/>scoped to its companies<br/>and years, reranked"]
-    Q --> E["Graph walk<br/>from the entities<br/>the question names"]
-    D --> V
+flowchart LR
+    D[("Vector + keyword index<br/>of the filing passages")]
+    Q["Question"]
+    C[("HydraDB graph<br/>built by SelfGraph")]
+    D --> V["Vector list, reranked<br/>scoped to its companies + years"]
+    Q --> V
+    Q --> E["Graph walk<br/>from the entities it names"]
     C --> E
-    V --> G["Graph re-ranks the list<br/>a passage rises at most 5 places,<br/>plus at most 1 bridge passage"]
+    V --> G["Graph re-ranks the list<br/>up 5 places, +1 bridge"]
     E --> G
-    G --> K["Context<br/>top passages within 6,000 tokens"]
-    K --> H["Answer model"]
-    H --> I["Answer, graph path and cited passages<br/>with their source filings"]
+    G --> H["Answer model, 6,000 tokens<br/>answer + graph path + cited filings"]
 ```
 
 </details>

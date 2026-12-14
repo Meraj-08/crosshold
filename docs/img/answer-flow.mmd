@@ -1,13 +1,11 @@
-flowchart TB
-    A["Filing passages"] --> B["SelfGraph extraction"]
-    B --> C[("HydraDB graph")]
-    A --> D[("Vector and<br/>keyword index")]
-    Q["Question"] --> V["Vector list<br/>scoped to its companies<br/>and years, reranked"]
-    Q --> E["Graph walk<br/>from the entities<br/>the question names"]
-    D --> V
+flowchart LR
+    D[("Vector + keyword index<br/>of the filing passages")]
+    Q["Question"]
+    C[("HydraDB graph<br/>built by SelfGraph")]
+    D --> V["Vector list, reranked<br/>scoped to its companies + years"]
+    Q --> V
+    Q --> E["Graph walk<br/>from the entities it names"]
     C --> E
-    V --> G["Graph re-ranks the list<br/>a passage rises at most 5 places,<br/>plus at most 1 bridge passage"]
+    V --> G["Graph re-ranks the list<br/>up 5 places, +1 bridge"]
     E --> G
-    G --> K["Context<br/>top passages within 6,000 tokens"]
-    K --> H["Answer model"]
-    H --> I["Answer, graph path and cited passages<br/>with their source filings"]
+    G --> H["Answer model, 6,000 tokens<br/>answer + graph path + cited filings"]
