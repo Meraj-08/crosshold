@@ -3,6 +3,7 @@
     search(query, dataset, k)           -> [(passage_id, score), ...] best first      the `vector` arm, and hybrid's vector list
     search_filtered(query, dataset, k)  -> the same shape                              the `vector_filtered` arm
     build(dataset)                      -> index meta                                  make vector-index / make ingest
+    existing(dataset)                   -> meta of the current index, never embeds     make ingest after make vector-index
 
 Both functions get the question text only (contracts section 3) and return benchmark passage ids,
 each passage scored by its best chunk. engine/hybrid/vector_arms.py turns the list into a retrieval
@@ -36,7 +37,7 @@ import numpy as np
 from engine.graph.entry import _anchor_companies, _years  # shared resolution rules, same as the graph arms
 from engine.reranker import RERANK_MODEL, rerank
 
-from .index import EMBED_MODEL, VectorIndex, build, load
+from .index import EMBED_MODEL, VectorIndex, build, existing, load
 
 FUSE_K = 100
 RRF_K = 60
@@ -45,7 +46,7 @@ RRF_K = 60
 # helps at the top of the list and hurts further down, where the fused order is the better signal.
 RERANK_N = 15
 
-__all__ = ["search", "search_filtered", "build", "resolve", "EMBED_MODEL", "RERANK_MODEL"]
+__all__ = ["search", "search_filtered", "build", "existing", "resolve", "EMBED_MODEL", "RERANK_MODEL"]
 
 
 def _best_per_passage(index: VectorIndex, order: np.ndarray, limit: int) -> list[tuple[str, int]]:
