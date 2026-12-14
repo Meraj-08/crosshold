@@ -1,8 +1,7 @@
 # FinMultiHopQA results — official run (freeze-fmqa-v2)
 
 Retrieval scores on the 1,948 reported questions, retrieval and answer figures on the balanced 360-question `test`
-split, latency, and the run manifests. **Answer accuracy (judge) is not here yet**: the judge is still running and its
-results follow in a separate PR.
+split, answer accuracy on those 360 from an alternate judge, latency, and the run manifests.
 
 Scoring rules: [evaluation/finmultihopqa/README.md](../../evaluation/finmultihopqa/README.md).
 Nothing in this directory holds benchmark text: only question ids, metrics and our settings (checked file by file, see
@@ -61,6 +60,44 @@ on MRR. The graph walk (`hybrid` vs `hybrid_no_walk`) makes no measurable differ
 No arm cited a passage outside its own retrieved list. Intervals and every paired test are in `scores_v2_test.json` and
 `report_v2_test.txt`. On the 360 subset, `hybrid` − `vector_filtered` is +0.004 recall (p = 0.46), +0.011 whole chain
 (p = 0.29) and −0.022 MRR (p = 0.035).
+
+## Answer accuracy, 360 test questions (judged)
+
+Judge: `gpt-5.6-luna` through `codex exec` on a ChatGPT subscription (`CROSSHOLD_JUDGE_TRANSPORT=codex`, 2 to 4
+workers over the run, which does not affect verdicts; $0 API). It is an **alternate, unofficial judge**: the account rejected the proposed `gpt-5.4-mini` snapshot, and the
+benchmark's own judge ensemble was not run. It grades every arm with the same prompt (sha256 `522dfc30…`), seed
+20261213 and the blind triple (question, reference, candidate), so comparisons between arms hold better than the
+absolute numbers. 1,527 unique triples (identical answers share one verdict), 0 blank answers.
+
+| Arm | Correct (10/10) | Partial (1–9) | Incorrect (0) | Mean score 0–10 |
+| --- | --- | --- | --- | --- |
+| `vector` | 8.6% [6.1, 12.0] | 59.2% | 32.2% | 3.60 [3.27, 3.93] |
+| `vector_filtered` | 14.2% [10.9, 18.1] | 65.0% | 20.8% | 4.45 [4.12, 4.78] |
+| `selfgraph_stock` | 8.6% [6.1, 12.0] | 56.4% | 35.0% | 3.47 [3.14, 3.80] |
+| `hybrid` | 14.4% [11.2, 18.5] | 64.2% | 21.4% | 4.44 [4.10, 4.77] |
+| `hybrid_no_walk` | **15.3%** [11.9, 19.4] | 64.2% | 20.5% | **4.47** [4.13, 4.81] |
+
+Paired differences, A − B (paired bootstrap 95% interval, 2,000 resamples; p from McNemar / sign-flip):
+
+| A − B | Correct | Mean score |
+| --- | --- | --- |
+| `hybrid` − `vector` | +0.058 [+0.028, +0.089], p < 0.001 | +0.84 [+0.57, +1.11], p < 1e−7 |
+| `hybrid_no_walk` − `vector` | +0.067 [+0.033, +0.100], p < 0.001 | +0.88 [+0.60, +1.17], p < 1e−7 |
+| `vector_filtered` − `vector` | +0.056 [+0.025, +0.089], p < 0.001 | +0.85 [+0.57, +1.14], p < 1e−7 |
+| `hybrid` − `vector_filtered` | +0.003 [−0.022, +0.028], p = 0.83 | −0.01 [−0.17, +0.14], p = 0.89 |
+| `hybrid_no_walk` − `vector_filtered` | +0.011 [−0.008, +0.033], p = 0.32 | +0.03 [−0.11, +0.17], p = 0.73 |
+| `selfgraph_stock` − `vector_filtered` | −0.056 [−0.092, −0.019], p = 0.003 | −0.98 [−1.27, −0.66], p < 1e−8 |
+| `hybrid` − `hybrid_no_walk` | −0.008 [−0.031, +0.011], p = 0.61 | −0.04 [−0.16, +0.08], p = 0.55 |
+
+Reading: the answers follow retrieval. Both hybrid arms and `vector_filtered` beat `vector` clearly and tie with each
+other; `selfgraph_stock` is at `vector`'s level. Most answers are judged Partial: the rubric gives 10 only when every
+material part is right.
+
+**Re-asked verdicts.** The judge stores each reply before checking it. Two replies broke the rubric (label `Correct`
+with score 9; 10 is required for Correct). Each was moved aside (kept), and its triple was asked again with the same
+command, prompt and seed: `hybrid` `quantitative_3hop_intra_doc_type1-00463` and `vector_filtered`
+`qualitative_2hop_intra_doc-00143`. No other verdict was changed. One single `codex` call timeout was resumed from the
+cache. Judge reasons and per-question labels are kept private (they can quote reference answers).
 
 ## Cost per question
 
@@ -131,6 +168,8 @@ Caveats, all of which make (b) a poor measure of the systems' speed:
 | `scores_v2_test.json`, `report_v2_test.txt` | Scorer output, `test` split (360), retrieval + citations + cost + latency, 5 arms |
 | `latency_v2.json` | Latency summary: (a) retrieval latency pass with per-arm load, (b) answer latency, tokens and list price |
 | `manifests_v2.json` | The runner's manifests: the 5 answer runs (`test`) and the 5 retrieval runs (`retrieval`) |
+| `scores_v2_test_judged.json`, `report_v2_test_judged.txt` | Scorer output with the judge labels, `test` split (360), 5 arms: accuracy, all breakdowns and paired tests |
+| `judge_manifest_v2_test.json` | The judge's manifest: model, transport, prompt hash, seed, reference-file hash, answers hash per arm, 1,527 unique items |
 
 Leak check before publishing: every string of 40+ characters in these files was searched for in the corpus text, and
 every benchmark question and every reference answer (8+ characters) was searched for in the files: 0 hits; no passage

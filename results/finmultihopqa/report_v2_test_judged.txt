@@ -1,0 +1,377 @@
+FinMultiHopQA scores. Split: test (balanced subset of the reported questions), 360 questions, cutoff k=10
+Answer judge: gpt-5.6-luna (prompt SHA256 522dfc3008e3e8d543053e128c6d5deff83cb5693df433f96bc188282d0356a8)
+
+vector: 360 of 360 questions answered
+                                       n  Recall@10               MRR@10                  Whole chain@10          Correct                 Partial                 Score / 10              
+  all questions                      360  0.411 [0.371, 0.451]    0.396 [0.353, 0.440]    0.214 [0.175, 0.259]    0.086 [0.061, 0.120]    0.592 [0.540, 0.641]    3.597 [3.268, 3.926]    
+  question_type=qualitative          180  0.470 [0.416, 0.525]    0.484 [0.422, 0.546]    0.239 [0.182, 0.306]    0.089 [0.055, 0.140]    0.694 [0.624, 0.757]    4.122 [3.680, 4.564]    
+  question_type=quantitative         180  0.352 [0.295, 0.409]    0.308 [0.251, 0.366]    0.189 [0.138, 0.252]    0.083 [0.051, 0.133]    0.489 [0.417, 0.561]    3.072 [2.592, 3.552]    
+  hop_count=2                        120  0.404 [0.332, 0.477]    0.363 [0.287, 0.440]    0.242 [0.174, 0.326]    0.125 [0.077, 0.196]    0.442 [0.356, 0.531]    3.408 [2.768, 4.049]    
+  hop_count=3                        240  0.415 [0.367, 0.462]    0.413 [0.360, 0.465]    0.200 [0.154, 0.255]    0.067 [0.041, 0.106]    0.667 [0.605, 0.723]    3.692 [3.313, 4.070]    
+  topology=cross_company             120  0.308 [0.249, 0.368]    0.334 [0.261, 0.407]    0.092 [0.052, 0.157]    0.033 [0.013, 0.083]    0.625 [0.536, 0.706]    3.033 [2.536, 3.531]    
+  topology=cross_year                120  0.475 [0.400, 0.550]    0.426 [0.348, 0.503]    0.308 [0.233, 0.396]    0.075 [0.040, 0.136]    0.542 [0.453, 0.628]    3.342 [2.760, 3.923]    
+  topology=intra_doc                 120  0.450 [0.381, 0.519]    0.429 [0.355, 0.503]    0.242 [0.174, 0.326]    0.150 [0.097, 0.225]    0.608 [0.519, 0.691]    4.417 [3.805, 5.028]    
+  sector=Communication Services       17  0.539 [0.313, 0.765]    0.314 [0.128, 0.500]    0.353 [0.173, 0.587]    0.118 [0.033, 0.343]    0.647 [0.413, 0.827]    4.647 [2.885, 6.409]    
+  sector=Consumer Discretionary       33  0.616 [0.483, 0.750]    0.625 [0.484, 0.766]    0.424 [0.272, 0.592]    0.182 [0.086, 0.344]    0.727 [0.558, 0.849]    5.000 [3.904, 6.096]    
+  sector=Energy                      157  0.402 [0.341, 0.464]    0.393 [0.326, 0.461]    0.210 [0.154, 0.280]    0.076 [0.044, 0.129]    0.561 [0.482, 0.636]    3.414 [2.910, 3.918]    
+  sector=Utilities                   153  0.362 [0.304, 0.419]    0.359 [0.295, 0.424]    0.157 [0.108, 0.223]    0.072 [0.041, 0.124]    0.588 [0.509, 0.663]    3.366 [2.875, 3.857]    
+  label_status=correct               186  0.375 [0.324, 0.427]    0.353 [0.295, 0.410]    0.167 [0.120, 0.227]    0.086 [0.054, 0.135]    0.618 [0.547, 0.685]    3.667 [3.213, 4.120]    
+  label_status=disney_2023_2024       14  0.607 [0.358, 0.856]    0.364 [0.146, 0.582]    0.429 [0.214, 0.674]    0.143 [0.040, 0.399]    0.643 [0.388, 0.837]    5.143 [3.119, 7.167]    
+  label_status=seven_2022            160  0.435 [0.373, 0.498]    0.450 [0.382, 0.518]    0.250 [0.189, 0.322]    0.081 [0.048, 0.134]    0.556 [0.479, 0.631]    3.381 [2.886, 3.877]    
+  twin-aware, beside the strict figures above: Recall@10 0.413 [0.373, 0.453], whole chain 0.219 [0.180, 0.265]
+    where the gold is in the Disney filing held twice (n=14): Recall@10 strict 0.607, twin-aware 0.655; whole chain strict 0.429, twin-aware 0.571
+  outcome per question: complete 21.4%, incomplete chain 41.1%, wrong company 0.3%, right company, another filing 4.2%, missing evidence 33.1%
+  gold passages missed, by cause: wrong company 5.6%, right company, another filing 9.9%, missing evidence 43.4%
+  citations: recall 0.376 [0.339, 0.414], precision 0.330 [0.295, 0.365], whole chain 16.4%, cites an unretrieved passage 0.0%
+  failures, retrieval (the whole chain is not in the first 10): 283 of 360 (wrong company 1, wrong year (right company, another filing) 15, missing evidence 119, incomplete chain 148)
+    qualitative: 137 of 180 (wrong company 1, wrong year (right company, another filing) 9, missing evidence 39, incomplete chain 88)
+    quantitative: 146 of 180 (wrong company 0, wrong year (right company, another filing) 6, missing evidence 80, incomplete chain 60)
+  failures, answers (not judged Correct): 329 of 360 (wrong company 1, wrong year (right company, another filing) 14, missing evidence 119, incomplete chain 139, evidence complete 56)
+    qualitative: 164 of 180 (wrong company 1, wrong year (right company, another filing) 8, missing evidence 39, incomplete chain 81, evidence complete 35)
+    quantitative: 165 of 180 (wrong company 0, wrong year (right company, another filing) 6, missing evidence 80, incomplete chain 58, evidence complete 21)
+    judge-dependent, not counted: incompatible definition, calculation error
+  per question (n=360): $0.029509, 10,712 tokens in, 809 out, latency median 8,522 ms, p95 11,776 ms
+  totals: $10.6232, 3,856,260 tokens in, 291,070 out
+
+vector_filtered: 360 of 360 questions answered
+                                       n  Recall@10               MRR@10                  Whole chain@10          Correct                 Partial                 Score / 10              
+  all questions                      360  0.570 [0.532, 0.608]    0.581 [0.539, 0.622]    0.328 [0.281, 0.378]    0.142 [0.109, 0.181]    0.650 [0.599, 0.697]    4.447 [4.116, 4.779]    
+  question_type=qualitative          180  0.585 [0.530, 0.640]    0.593 [0.534, 0.652]    0.361 [0.295, 0.434]    0.128 [0.087, 0.184]    0.694 [0.624, 0.757]    4.650 [4.198, 5.102]    
+  question_type=quantitative         180  0.555 [0.502, 0.607]    0.568 [0.509, 0.628]    0.294 [0.233, 0.365]    0.156 [0.110, 0.216]    0.606 [0.533, 0.674]    4.244 [3.757, 4.732]    
+  hop_count=2                        120  0.621 [0.555, 0.687]    0.561 [0.487, 0.635]    0.417 [0.332, 0.506]    0.233 [0.167, 0.317]    0.492 [0.404, 0.580]    4.700 [4.019, 5.381]    
+  hop_count=3                        240  0.544 [0.499, 0.590]    0.590 [0.540, 0.641]    0.283 [0.230, 0.343]    0.096 [0.065, 0.140]    0.729 [0.670, 0.781]    4.321 [3.956, 4.686]    
+  topology=cross_company             120  0.418 [0.361, 0.475]    0.514 [0.440, 0.588]    0.133 [0.084, 0.206]    0.042 [0.018, 0.094]    0.750 [0.666, 0.819]    3.600 [3.139, 4.061]    
+  topology=cross_year                120  0.668 [0.605, 0.731]    0.626 [0.555, 0.698]    0.442 [0.356, 0.531]    0.142 [0.090, 0.215]    0.617 [0.527, 0.699]    4.342 [3.750, 4.934]    
+  topology=intra_doc                 120  0.624 [0.556, 0.692]    0.601 [0.529, 0.674]    0.408 [0.325, 0.498]    0.242 [0.174, 0.326]    0.583 [0.494, 0.668]    5.400 [4.774, 6.026]    
+  sector=Communication Services       17  0.824 [0.674, 0.973]    0.747 [0.574, 0.920]    0.647 [0.413, 0.827]    0.176 [0.062, 0.410]    0.765 [0.527, 0.904]    5.941 [4.551, 7.331]    
+  sector=Consumer Discretionary       33  0.697 [0.584, 0.810]    0.649 [0.512, 0.786]    0.455 [0.298, 0.620]    0.273 [0.151, 0.442]    0.667 [0.496, 0.802]    5.818 [4.713, 6.923]    
+  sector=Energy                      157  0.587 [0.530, 0.644]    0.580 [0.516, 0.643]    0.344 [0.274, 0.421]    0.134 [0.089, 0.196]    0.643 [0.566, 0.714]    4.306 [3.805, 4.807]    
+  sector=Utilities                   153  0.497 [0.439, 0.554]    0.549 [0.482, 0.615]    0.248 [0.187, 0.322]    0.118 [0.076, 0.178]    0.641 [0.562, 0.712]    4.131 [3.620, 4.641]    
+  label_status=correct               186  0.521 [0.468, 0.573]    0.538 [0.479, 0.596]    0.274 [0.215, 0.342]    0.161 [0.115, 0.221]    0.656 [0.585, 0.720]    4.629 [4.164, 5.094]    
+  label_status=disney_2023_2024       14  0.833 [0.652, 1.000]    0.750 [0.562, 0.938]    0.714 [0.454, 0.883]    0.214 [0.076, 0.476]    0.714 [0.454, 0.883]    6.286 [4.630, 7.941]    
+  label_status=seven_2022            160  0.604 [0.549, 0.659]    0.616 [0.553, 0.678]    0.356 [0.286, 0.433]    0.113 [0.072, 0.171]    0.637 [0.561, 0.708]    4.075 [3.582, 4.568]    
+  twin-aware, beside the strict figures above: Recall@10 0.571 [0.534, 0.609], whole chain 0.328 [0.281, 0.378]
+    where the gold is in the Disney filing held twice (n=14): Recall@10 strict 0.833, twin-aware 0.869; whole chain strict 0.714, twin-aware 0.714
+  outcome per question: complete 32.8%, incomplete chain 48.6%, wrong company 0.3%, right company, another filing 3.6%, missing evidence 14.7%
+  gold passages missed, by cause: wrong company 6.8%, right company, another filing 7.1%, missing evidence 29.1%
+  citations: recall 0.521 [0.485, 0.558], precision 0.436 [0.401, 0.471], whole chain 25.6%, cites an unretrieved passage 0.0%
+  failures, retrieval (the whole chain is not in the first 10): 242 of 360 (wrong company 1, wrong year (right company, another filing) 13, missing evidence 53, incomplete chain 175)
+    qualitative: 115 of 180 (wrong company 1, wrong year (right company, another filing) 10, missing evidence 23, incomplete chain 81)
+    quantitative: 127 of 180 (wrong company 0, wrong year (right company, another filing) 3, missing evidence 30, incomplete chain 94)
+  failures, answers (not judged Correct): 309 of 360 (wrong company 1, wrong year (right company, another filing) 12, missing evidence 53, incomplete chain 157, evidence complete 86)
+    qualitative: 157 of 180 (wrong company 1, wrong year (right company, another filing) 10, missing evidence 23, incomplete chain 72, evidence complete 51)
+    quantitative: 152 of 180 (wrong company 0, wrong year (right company, another filing) 2, missing evidence 30, incomplete chain 85, evidence complete 35)
+    judge-dependent, not counted: incompatible definition, calculation error
+  per question (n=360): $0.030303, 10,884 tokens in, 854 out, latency median 29,892 ms, p95 72,388 ms
+  totals: $10.9092, 3,918,223 tokens in, 307,275 out
+
+selfgraph_stock: 360 of 360 questions answered
+                                       n  Recall@10               MRR@10                  Whole chain@10          Correct                 Partial                 Score / 10              
+  all questions                      360  0.376 [0.339, 0.414]    0.448 [0.403, 0.493]    0.169 [0.134, 0.212]    0.086 [0.061, 0.120]    0.564 [0.512, 0.614]    3.469 [3.135, 3.804]    
+  question_type=qualitative          180  0.476 [0.423, 0.529]    0.544 [0.482, 0.605]    0.228 [0.173, 0.294]    0.089 [0.055, 0.140]    0.672 [0.601, 0.737]    4.211 [3.752, 4.670]    
+  question_type=quantitative         180  0.277 [0.226, 0.327]    0.352 [0.288, 0.416]    0.111 [0.073, 0.165]    0.083 [0.051, 0.133]    0.456 [0.384, 0.528]    2.728 [2.263, 3.193]    
+  hop_count=2                        120  0.404 [0.331, 0.478]    0.417 [0.337, 0.497]    0.250 [0.181, 0.334]    0.167 [0.111, 0.243]    0.383 [0.301, 0.473]    3.558 [2.870, 4.247]    
+  hop_count=3                        240  0.362 [0.319, 0.406]    0.463 [0.408, 0.518]    0.129 [0.093, 0.178]    0.046 [0.026, 0.080]    0.654 [0.592, 0.711]    3.425 [3.057, 3.793]    
+  topology=cross_company             120  0.282 [0.228, 0.336]    0.383 [0.305, 0.460]    0.058 [0.029, 0.116]    0.058 [0.029, 0.116]    0.633 [0.544, 0.714]    3.142 [2.635, 3.649]    
+  topology=cross_year                120  0.444 [0.373, 0.516]    0.475 [0.397, 0.554]    0.250 [0.181, 0.334]    0.083 [0.046, 0.147]    0.500 [0.412, 0.588]    3.208 [2.615, 3.802]    
+  topology=intra_doc                 120  0.403 [0.335, 0.471]    0.486 [0.406, 0.566]    0.200 [0.138, 0.280]    0.117 [0.071, 0.186]    0.558 [0.469, 0.644]    4.058 [3.428, 4.689]    
+  sector=Communication Services       17  0.412 [0.199, 0.624]    0.384 [0.175, 0.593]    0.235 [0.096, 0.473]    0.176 [0.062, 0.410]    0.529 [0.310, 0.738]    4.000 [2.120, 5.880]    
+  sector=Consumer Discretionary       33  0.535 [0.395, 0.675]    0.571 [0.426, 0.715]    0.364 [0.222, 0.534]    0.121 [0.048, 0.273]    0.636 [0.466, 0.778]    4.091 [2.934, 5.248]    
+  sector=Energy                      157  0.400 [0.343, 0.457]    0.472 [0.402, 0.541]    0.166 [0.116, 0.232]    0.076 [0.044, 0.129]    0.580 [0.501, 0.654]    3.510 [3.014, 4.005]    
+  sector=Utilities                   153  0.314 [0.258, 0.369]    0.404 [0.334, 0.475]    0.124 [0.081, 0.186]    0.078 [0.045, 0.132]    0.536 [0.457, 0.613]    3.235 [2.716, 3.755]    
+  label_status=correct               186  0.333 [0.282, 0.385]    0.409 [0.346, 0.473]    0.140 [0.097, 0.197]    0.075 [0.045, 0.122]    0.570 [0.498, 0.639]    3.392 [2.935, 3.849]    
+  label_status=disney_2023_2024       14  0.476 [0.232, 0.720]    0.395 [0.171, 0.620]    0.286 [0.117, 0.546]    0.214 [0.076, 0.476]    0.571 [0.326, 0.786]    4.571 [2.438, 6.704]    
+  label_status=seven_2022            160  0.418 [0.361, 0.475]    0.497 [0.429, 0.566]    0.194 [0.140, 0.262]    0.087 [0.053, 0.142]    0.556 [0.479, 0.631]    3.462 [2.954, 3.971]    
+  twin-aware, beside the strict figures above: Recall@10 0.376 [0.339, 0.414], whole chain 0.169 [0.134, 0.212]
+    where the gold is in the Disney filing held twice (n=14): Recall@10 strict 0.476, twin-aware 0.476; whole chain strict 0.286, twin-aware 0.286
+  outcome per question: complete 16.9%, incomplete chain 43.9%, wrong company 2.8%, right company, another filing 4.7%, missing evidence 31.7%
+  gold passages missed, by cause: wrong company 10.2%, right company, another filing 12.8%, missing evidence 39.3%
+  citations: recall 0.357 [0.320, 0.394], precision 0.350 [0.312, 0.388], whole chain 15.0%, cites an unretrieved passage 0.0%
+  failures, retrieval (the whole chain is not in the first 10): 299 of 360 (wrong company 10, wrong year (right company, another filing) 17, missing evidence 114, incomplete chain 158)
+    qualitative: 139 of 180 (wrong company 4, wrong year (right company, another filing) 7, missing evidence 35, incomplete chain 93)
+    quantitative: 160 of 180 (wrong company 6, wrong year (right company, another filing) 10, missing evidence 79, incomplete chain 65)
+  failures, answers (not judged Correct): 329 of 360 (wrong company 10, wrong year (right company, another filing) 17, missing evidence 112, incomplete chain 147, evidence complete 43)
+    qualitative: 164 of 180 (wrong company 4, wrong year (right company, another filing) 7, missing evidence 35, incomplete chain 88, evidence complete 30)
+    quantitative: 165 of 180 (wrong company 6, wrong year (right company, another filing) 10, missing evidence 77, incomplete chain 59, evidence complete 13)
+    judge-dependent, not counted: incompatible definition, calculation error
+  per question (n=360): $0.024710, 8,795 tokens in, 712 out, latency median 25,446 ms, p95 52,626 ms
+  totals: $8.8956, 3,166,034 tokens in, 256,350 out
+
+hybrid: 360 of 360 questions answered
+                                       n  Recall@10               MRR@10                  Whole chain@10          Correct                 Partial                 Score / 10              
+  all questions                      360  0.574 [0.536, 0.612]    0.558 [0.516, 0.600]    0.339 [0.292, 0.389]    0.144 [0.112, 0.185]    0.642 [0.591, 0.689]    4.436 [4.100, 4.772]    
+  question_type=qualitative          180  0.598 [0.543, 0.653]    0.561 [0.502, 0.619]    0.378 [0.310, 0.450]    0.144 [0.101, 0.203]    0.656 [0.584, 0.721]    4.678 [4.203, 5.152]    
+  question_type=quantitative         180  0.550 [0.497, 0.603]    0.556 [0.495, 0.616]    0.300 [0.238, 0.371]    0.144 [0.101, 0.203]    0.628 [0.555, 0.695]    4.194 [3.716, 4.673]    
+  hop_count=2                        120  0.633 [0.567, 0.699]    0.552 [0.478, 0.627]    0.433 [0.348, 0.523]    0.225 [0.159, 0.308]    0.467 [0.380, 0.556]    4.667 [3.972, 5.362]    
+  hop_count=3                        240  0.544 [0.498, 0.591]    0.561 [0.510, 0.612]    0.292 [0.238, 0.352]    0.104 [0.072, 0.149]    0.729 [0.670, 0.781]    4.321 [3.952, 4.690]    
+  topology=cross_company             120  0.435 [0.376, 0.494]    0.484 [0.410, 0.558]    0.150 [0.097, 0.225]    0.033 [0.013, 0.083]    0.742 [0.657, 0.812]    3.483 [3.033, 3.934]    
+  topology=cross_year                120  0.667 [0.601, 0.733]    0.627 [0.555, 0.699]    0.467 [0.380, 0.556]    0.150 [0.097, 0.225]    0.617 [0.527, 0.699]    4.425 [3.827, 5.023]    
+  topology=intra_doc                 120  0.621 [0.553, 0.688]    0.564 [0.492, 0.635]    0.400 [0.317, 0.489]    0.250 [0.181, 0.334]    0.567 [0.477, 0.652]    5.400 [4.755, 6.045]    
+  sector=Communication Services       17  0.863 [0.726, 0.999]    0.737 [0.560, 0.915]    0.706 [0.469, 0.867]    0.294 [0.133, 0.531]    0.706 [0.469, 0.867]    5.882 [4.341, 7.424]    
+  sector=Consumer Discretionary       33  0.707 [0.596, 0.818]    0.664 [0.530, 0.798]    0.455 [0.298, 0.620]    0.212 [0.107, 0.378]    0.758 [0.590, 0.872]    5.758 [4.739, 6.776]    
+  sector=Energy                      157  0.583 [0.524, 0.642]    0.558 [0.494, 0.622]    0.350 [0.280, 0.428]    0.134 [0.089, 0.196]    0.631 [0.553, 0.702]    4.363 [3.846, 4.880]    
+  sector=Utilities                   153  0.504 [0.446, 0.563]    0.515 [0.450, 0.581]    0.261 [0.198, 0.336]    0.124 [0.081, 0.186]    0.621 [0.542, 0.694]    4.065 [3.551, 4.580]    
+  label_status=correct               186  0.525 [0.472, 0.578]    0.506 [0.448, 0.564]    0.280 [0.220, 0.348]    0.151 [0.106, 0.209]    0.645 [0.574, 0.710]    4.522 [4.049, 4.994]    
+  label_status=disney_2023_2024       14  0.857 [0.693, 1.000]    0.738 [0.543, 0.933]    0.714 [0.454, 0.883]    0.357 [0.163, 0.612]    0.643 [0.388, 0.837]    6.143 [4.264, 8.022]    
+  label_status=seven_2022            160  0.606 [0.549, 0.663]    0.604 [0.540, 0.667]    0.375 [0.304, 0.452]    0.119 [0.077, 0.178]    0.637 [0.561, 0.708]    4.188 [3.690, 4.685]    
+  twin-aware, beside the strict figures above: Recall@10 0.575 [0.537, 0.614], whole chain 0.339 [0.292, 0.389]
+    where the gold is in the Disney filing held twice (n=14): Recall@10 strict 0.857, twin-aware 0.893; whole chain strict 0.714, twin-aware 0.714
+  outcome per question: complete 33.9%, incomplete chain 46.7%, wrong company 0.3%, right company, another filing 3.6%, missing evidence 15.6%
+  gold passages missed, by cause: wrong company 6.0%, right company, another filing 7.0%, missing evidence 29.5%
+  citations: recall 0.529 [0.492, 0.566], precision 0.442 [0.406, 0.478], whole chain 27.2%, cites an unretrieved passage 0.0%
+  failures, retrieval (the whole chain is not in the first 10): 238 of 360 (wrong company 1, wrong year (right company, another filing) 13, missing evidence 56, incomplete chain 168)
+    qualitative: 112 of 180 (wrong company 1, wrong year (right company, another filing) 10, missing evidence 23, incomplete chain 78)
+    quantitative: 126 of 180 (wrong company 0, wrong year (right company, another filing) 3, missing evidence 33, incomplete chain 90)
+  failures, answers (not judged Correct): 308 of 360 (wrong company 1, wrong year (right company, another filing) 12, missing evidence 56, incomplete chain 152, evidence complete 87)
+    qualitative: 154 of 180 (wrong company 1, wrong year (right company, another filing) 10, missing evidence 23, incomplete chain 68, evidence complete 52)
+    quantitative: 154 of 180 (wrong company 0, wrong year (right company, another filing) 2, missing evidence 33, incomplete chain 84, evidence complete 35)
+    judge-dependent, not counted: incompatible definition, calculation error
+  per question (n=360): $0.030321, 10,835 tokens in, 865 out, latency median 20,778 ms, p95 48,177 ms
+  totals: $10.9155, 3,900,479 tokens in, 311,455 out
+
+hybrid_no_walk: 360 of 360 questions answered
+                                       n  Recall@10               MRR@10                  Whole chain@10          Correct                 Partial                 Score / 10              
+  all questions                      360  0.577 [0.539, 0.615]    0.560 [0.519, 0.602]    0.339 [0.292, 0.389]    0.153 [0.119, 0.194]    0.642 [0.591, 0.689]    4.472 [4.134, 4.811]    
+  question_type=qualitative          180  0.600 [0.545, 0.655]    0.560 [0.501, 0.618]    0.378 [0.310, 0.450]    0.133 [0.091, 0.191]    0.689 [0.618, 0.752]    4.711 [4.249, 5.173]    
+  question_type=quantitative         180  0.554 [0.501, 0.606]    0.561 [0.501, 0.621]    0.300 [0.238, 0.371]    0.172 [0.124, 0.234]    0.594 [0.521, 0.663]    4.233 [3.736, 4.731]    
+  hop_count=2                        120  0.633 [0.567, 0.699]    0.551 [0.477, 0.625]    0.433 [0.348, 0.523]    0.242 [0.174, 0.326]    0.458 [0.372, 0.547]    4.675 [3.972, 5.378]    
+  hop_count=3                        240  0.549 [0.502, 0.595]    0.565 [0.514, 0.616]    0.292 [0.238, 0.352]    0.108 [0.075, 0.154]    0.733 [0.674, 0.785]    4.371 [4.001, 4.741]    
+  topology=cross_company             120  0.432 [0.373, 0.491]    0.486 [0.412, 0.560]    0.150 [0.097, 0.225]    0.042 [0.018, 0.094]    0.750 [0.666, 0.819]    3.583 [3.117, 4.049]    
+  topology=cross_year                120  0.678 [0.614, 0.741]    0.633 [0.562, 0.705]    0.467 [0.380, 0.556]    0.150 [0.097, 0.225]    0.625 [0.536, 0.706]    4.408 [3.811, 5.006]    
+  topology=intra_doc                 120  0.621 [0.553, 0.688]    0.562 [0.491, 0.633]    0.400 [0.317, 0.489]    0.267 [0.196, 0.352]    0.550 [0.461, 0.636]    5.425 [4.775, 6.075]    
+  sector=Communication Services       17  0.863 [0.726, 0.999]    0.708 [0.531, 0.884]    0.706 [0.469, 0.867]    0.235 [0.096, 0.473]    0.765 [0.527, 0.904]    5.765 [4.350, 7.179]    
+  sector=Consumer Discretionary       33  0.707 [0.596, 0.818]    0.639 [0.504, 0.773]    0.455 [0.298, 0.620]    0.242 [0.128, 0.410]    0.697 [0.527, 0.826]    5.758 [4.661, 6.854]    
+  sector=Energy                      157  0.585 [0.527, 0.643]    0.564 [0.500, 0.628]    0.350 [0.280, 0.428]    0.146 [0.100, 0.210]    0.611 [0.533, 0.684]    4.363 [3.835, 4.891]    
+  sector=Utilities                   153  0.509 [0.451, 0.567]    0.523 [0.458, 0.589]    0.261 [0.198, 0.336]    0.131 [0.086, 0.193]    0.647 [0.569, 0.718]    4.163 [3.653, 4.674]    
+  label_status=correct               186  0.523 [0.470, 0.577]    0.513 [0.455, 0.572]    0.280 [0.220, 0.348]    0.172 [0.125, 0.233]    0.640 [0.569, 0.705]    4.511 [4.033, 4.988]    
+  label_status=disney_2023_2024       14  0.857 [0.693, 1.000]    0.702 [0.509, 0.896]    0.714 [0.454, 0.883]    0.286 [0.117, 0.546]    0.714 [0.454, 0.883]    6.000 [4.275, 7.725]    
+  label_status=seven_2022            160  0.615 [0.559, 0.670]    0.603 [0.540, 0.666]    0.375 [0.304, 0.452]    0.119 [0.077, 0.178]    0.637 [0.561, 0.708]    4.294 [3.788, 4.799]    
+  twin-aware, beside the strict figures above: Recall@10 0.578 [0.540, 0.616], whole chain 0.339 [0.292, 0.389]
+    where the gold is in the Disney filing held twice (n=14): Recall@10 strict 0.857, twin-aware 0.893; whole chain strict 0.714, twin-aware 0.714
+  outcome per question: complete 33.9%, incomplete chain 47.5%, wrong company 0.3%, right company, another filing 3.6%, missing evidence 14.7%
+  gold passages missed, by cause: wrong company 6.2%, right company, another filing 7.2%, missing evidence 28.9%
+  citations: recall 0.530 [0.493, 0.567], precision 0.445 [0.409, 0.480], whole chain 26.4%, cites an unretrieved passage 0.0%
+  failures, retrieval (the whole chain is not in the first 10): 238 of 360 (wrong company 1, wrong year (right company, another filing) 13, missing evidence 53, incomplete chain 171)
+    qualitative: 112 of 180 (wrong company 1, wrong year (right company, another filing) 10, missing evidence 22, incomplete chain 79)
+    quantitative: 126 of 180 (wrong company 0, wrong year (right company, another filing) 3, missing evidence 31, incomplete chain 92)
+  failures, answers (not judged Correct): 305 of 360 (wrong company 1, wrong year (right company, another filing) 12, missing evidence 53, incomplete chain 151, evidence complete 88)
+    qualitative: 156 of 180 (wrong company 1, wrong year (right company, another filing) 10, missing evidence 22, incomplete chain 69, evidence complete 54)
+    quantitative: 149 of 180 (wrong company 0, wrong year (right company, another filing) 2, missing evidence 31, incomplete chain 82, evidence complete 34)
+    judge-dependent, not counted: incompatible definition, calculation error
+  per question (n=360): $0.030025, 10,759 tokens in, 851 out, latency median 16,736 ms, p95 47,692 ms
+  totals: $10.8091, 3,873,229 tokens in, 306,269 out
+
+vector_filtered minus vector, same 360 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                             +0.1588 [+0.1232, +0.1943]       [+0.1236, +0.1931]       p<0.0001    138 higher   187 tied    35 lower   vector_filtered higher
+  mrr                                +0.1843 [+0.1402, +0.2283]       [+0.1398, +0.228]        p<0.0001    167 higher   139 tied    54 lower   vector_filtered higher
+  chain                              +0.1139 [+0.0707, +0.1571]       [+0.06944, +0.1556]      p<0.0001     54 higher   293 tied    13 lower   vector_filtered higher
+  outcome_incomplete_chain            +0.075 [+0.01385, +0.1362]      [+0.01111, +0.1333]      p=0.0166     77 higher   233 tied    50 lower   vector_filtered higher
+  outcome_wrong_company                   +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  outcome_wrong_fiscal_year        -0.005556 [-0.02876, +0.01765]     [-0.02785, +0.01667]     p=0.6374      8 higher   342 tied    10 lower   tie
+  outcome_missing_evidence           -0.1833 [-0.2328, -0.1338]       [-0.2333, -0.1306]       p<0.0001     14 higher   266 tied    80 lower   vector higher
+  miss_wrong_company                +0.01111 [-0.005106, +0.02733]    [-0.004167, +0.02731]    p=0.1783     26 higher   316 tied    18 lower   tie
+  miss_wrong_fiscal_year            -0.02731 [-0.0536, -0.001027]     [-0.05324, -0.000926]    p=0.0419     28 higher   287 tied    45 lower   vector higher
+  miss_missing_evidence              -0.1426 [-0.1803, -0.1049]       [-0.181, -0.1051]        p<0.0001     41 higher   187 tied   132 lower   vector higher
+  recall_twin                        +0.1583 [+0.1227, +0.194]        [+0.1217, +0.1963]       p<0.0001    138 higher   186 tied    36 lower   vector_filtered higher
+  chain_twin                         +0.1083 [+0.06499, +0.1517]      [+0.06667, +0.15]        p<0.0001     53 higher   293 tied    14 lower   vector_filtered higher
+  citation_recall                    +0.1449 [+0.1103, +0.1795]       [+0.1102, +0.1787]       p<0.0001    134 higher   188 tied    38 lower   vector_filtered higher
+  citation_precision                  +0.106 [+0.07309, +0.1389]      [+0.07303, +0.138]       p<0.0001    142 higher   138 tied    80 lower   vector_filtered higher
+  citation_chain                    +0.09167 [+0.05148, +0.1319]      [+0.05278, +0.1333]      p<0.0001     45 higher   303 tied    12 lower   vector_filtered higher
+  citation_unretrieved                    +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  answer_correct                    +0.05556 [+0.02324, +0.08787]     [+0.025, +0.08889]       p=0.0009     28 higher   324 tied     8 lower   vector_filtered higher
+  answer_partial                    +0.05833 [+0.00536, +0.1113]      [+0.008333, +0.1111]     p=0.0312     58 higher   265 tied    37 lower   vector_filtered higher
+  answer_score                         +0.85 [+0.5625, +1.137]        [+0.5694, +1.136]        p<0.0001    151 higher   131 tied    78 lower   vector_filtered higher
+  cost_usd                         +0.000794 [+0.000296, +0.001293]   [+0.000298, +0.001294]   p=0.0020    201 higher     1 tied   158 lower   vector_filtered higher
+  input_tokens                        +172.1 [-18.89, +363.1]         [-10.58, +367.4]         p=0.0773    196 higher     2 tied   162 lower   tie
+  output_tokens                       +45.01 [+15.15, +74.87]         [+15.35, +74.32]         p=0.0034    202 higher     2 tied   156 lower   vector_filtered higher
+  latency_ms                      +2.617e+04 [+2.405e+04, +2.828e+04] [+2.41e+04, +2.82e+04]   p<0.0001    360 higher     0 tied     0 lower   vector_filtered higher
+
+selfgraph_stock minus vector, same 360 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                            -0.03472 [-0.07159, +0.002148]    [-0.06944, +2.3e-05]     p=0.0649     66 higher   207 tied    87 lower   tie
+  mrr                               +0.05153 [+0.005408, +0.09766]    [+0.005703, +0.09877]    p=0.0288    102 higher   172 tied    86 lower   selfgraph_stock higher
+  chain                             -0.04444 [-0.08438, -0.004511]    [-0.08333, -0.005556]    p=0.0295     19 higher   306 tied    35 lower   vector higher
+  outcome_incomplete_chain          +0.02778 [-0.03004, +0.0856]      [-0.03056, +0.08333]     p=0.3447     61 higher   248 tied    51 lower   tie
+  outcome_wrong_company               +0.025 [+0.008795, +0.0412]     [+0.01111, +0.04167]     p=0.0039      9 higher   351 tied     0 lower   selfgraph_stock higher
+  outcome_wrong_fiscal_year        +0.005556 [-0.01632, +0.02743]     [-0.01667, +0.02778]     p=0.6171      9 higher   344 tied     7 lower   tie
+  outcome_missing_evidence          -0.01389 [-0.06775, +0.03997]     [-0.06667, +0.03889]     p=0.6117     46 higher   263 tied    51 lower   tie
+  miss_wrong_company                +0.04583 [+0.02252, +0.06914]     [+0.02361, +0.06991]     p=0.0001     42 higher   302 tied    16 lower   selfgraph_stock higher
+  miss_wrong_fiscal_year            +0.02963 [-0.000119, +0.05938]    [-0.000926, +0.06067]    p=0.0510     61 higher   258 tied    41 lower   tie
+  miss_missing_evidence             -0.04074 [-0.08312, +0.001637]    [-0.08196, +0.000926]    p=0.0596     83 higher   180 tied    97 lower   tie
+  recall_twin                       -0.03657 [-0.07378, +0.000636]    [-0.07454, +0.0014]      p=0.0541     66 higher   207 tied    87 lower   tie
+  chain_twin                           -0.05 [-0.09061, -0.009394]    [-0.08889, -0.01111]     p=0.0162     19 higher   304 tied    37 lower   vector higher
+  citation_recall                   -0.01944 [-0.05496, +0.01607]     [-0.05602, +0.0139]      p=0.2817     69 higher   212 tied    79 lower   tie
+  citation_precision                +0.02015 [-0.01764, +0.05794]     [-0.01833, +0.05676]     p=0.2945    116 higher   163 tied    81 lower   tie
+  citation_chain                    -0.01389 [-0.04889, +0.02111]     [-0.05, +0.01944]        p=0.4349     18 higher   319 tied    23 lower   tie
+  citation_unretrieved                    +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  answer_correct                          +0 [-0.02996, +0.02996]     [-0.03056, +0.03056]     p=1.0000     15 higher   330 tied    15 lower   tie
+  answer_partial                    -0.02778 [-0.07959, +0.02404]     [-0.07778, +0.02222]     p=0.2918     40 higher   270 tied    50 lower   tie
+  answer_score                       -0.1278 [-0.4115, +0.156]        [-0.4194, +0.1585]       p=0.3757    104 higher   148 tied   108 lower   tie
+  cost_usd                         -0.004799 [-0.005295, -0.004304]   [-0.005282, -0.004326]   p<0.0001     52 higher     0 tied   308 lower   vector higher
+  input_tokens                         -1917 [-2108, -1726]           [-2114, -1732]           p<0.0001     43 higher     0 tied   317 lower   vector higher
+  output_tokens                       -96.44 [-124.6, -68.34]         [-124.4, -69.74]         p<0.0001    130 higher     2 tied   228 lower   vector higher
+  latency_ms                      +2.147e+04 [+1.979e+04, +2.314e+04] [+1.993e+04, +2.325e+04] p<0.0001    360 higher     0 tied     0 lower   selfgraph_stock higher
+
+hybrid minus vector, same 360 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                              +0.163 [+0.127, +0.1989]        [+0.1282, +0.1981]       p<0.0001    141 higher   183 tied    36 lower   hybrid higher
+  mrr                                +0.1618 [+0.1175, +0.2061]       [+0.1195, +0.2046]       p<0.0001    159 higher   140 tied    61 lower   hybrid higher
+  chain                               +0.125 [+0.08214, +0.1679]      [+0.08333, +0.1694]      p<0.0001     56 higher   293 tied    11 lower   hybrid higher
+  outcome_incomplete_chain          +0.05556 [-0.005578, +0.1167]     [+0, +0.1167]            p=0.0748     73 higher   234 tied    53 lower   tie
+  outcome_wrong_company                   +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  outcome_wrong_fiscal_year        -0.005556 [-0.02743, +0.01632]     [-0.02778, +0.01389]     p=0.6171      7 higher   344 tied     9 lower   tie
+  outcome_missing_evidence            -0.175 [-0.2257, -0.1243]       [-0.225, -0.125]         p<0.0001     17 higher   263 tied    80 lower   vector higher
+  miss_wrong_company               +0.003704 [-0.01305, +0.02046]     [-0.01205, +0.01991]     p=0.6635     25 higher   311 tied    24 lower   tie
+  miss_wrong_fiscal_year            -0.02824 [-0.05464, -0.001837]    [-0.05417, -0.002778]    p=0.0363     28 higher   285 tied    47 lower   vector higher
+  miss_missing_evidence              -0.1384 [-0.177, -0.09987]       [-0.1787, -0.09722]      p<0.0001     45 higher   180 tied   135 lower   vector higher
+  recall_twin                        +0.1625 [+0.1264, +0.1986]       [+0.1282, +0.1991]       p<0.0001    141 higher   182 tied    37 lower   hybrid higher
+  chain_twin                         +0.1194 [+0.07642, +0.1625]      [+0.075, +0.1639]        p<0.0001     55 higher   293 tied    12 lower   hybrid higher
+  citation_recall                    +0.1528 [+0.1181, +0.1874]       [+0.1185, +0.1866]       p<0.0001    136 higher   189 tied    35 lower   hybrid higher
+  citation_precision                 +0.1121 [+0.0785, +0.1456]       [+0.0797, +0.146]        p<0.0001    146 higher   138 tied    76 lower   hybrid higher
+  citation_chain                     +0.1083 [+0.06859, +0.1481]      [+0.06944, +0.15]        p<0.0001     48 higher   303 tied     9 lower   hybrid higher
+  citation_unretrieved                    +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  answer_correct                    +0.05833 [+0.0275, +0.08917]      [+0.02778, +0.08889]     p=0.0003     27 higher   327 tied     6 lower   hybrid higher
+  answer_partial                       +0.05 [-0.002213, +0.1022]     [-0.002778, +0.1056]     p=0.0606     55 higher   268 tied    37 lower   tie
+  answer_score                       +0.8389 [+0.5582, +1.12]         [+0.5667, +1.114]        p<0.0001    153 higher   132 tied    75 lower   hybrid higher
+  cost_usd                         +0.000812 [+0.000377, +0.001247]   [+0.000376, +0.001269]   p=0.0003    208 higher     0 tied   152 lower   hybrid higher
+  input_tokens                        +122.8 [-32.89, +278.5]         [-28.05, +282.7]         p=0.1216    198 higher     0 tied   162 lower   tie
+  output_tokens                       +56.62 [+28.27, +84.98]         [+28.11, +85.83]         p=0.0001    225 higher     0 tied   135 lower   hybrid higher
+  latency_ms                       +1.67e+04 [+1.539e+04, +1.801e+04] [+1.542e+04, +1.8e+04]   p<0.0001    360 higher     0 tied     0 lower   hybrid higher
+
+hybrid_no_walk minus vector, same 360 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                             +0.1657 [+0.1299, +0.2016]       [+0.1301, +0.2005]       p<0.0001    143 higher   182 tied    35 lower   hybrid_no_walk higher
+  mrr                                 +0.164 [+0.1201, +0.2078]       [+0.1202, +0.2078]       p<0.0001    164 higher   139 tied    57 lower   hybrid_no_walk higher
+  chain                               +0.125 [+0.08214, +0.1679]      [+0.08333, +0.1667]      p<0.0001     56 higher   293 tied    11 lower   hybrid_no_walk higher
+  outcome_incomplete_chain          +0.06389 [+0.002599, +0.1252]     [+0, +0.125]             p=0.0413     75 higher   233 tied    52 lower   hybrid_no_walk higher
+  outcome_wrong_company                   +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  outcome_wrong_fiscal_year        -0.005556 [-0.02743, +0.01632]     [-0.02778, +0.01396]     p=0.6171      7 higher   344 tied     9 lower   tie
+  outcome_missing_evidence           -0.1833 [-0.234, -0.1326]        [-0.2333, -0.1333]       p<0.0001     16 higher   262 tied    82 lower   vector higher
+  miss_wrong_company               +0.005556 [-0.011, +0.02211]       [-0.0102, +0.0213]       p=0.5089     25 higher   313 tied    22 lower   tie
+  miss_wrong_fiscal_year            -0.02685 [-0.05258, -0.001118]    [-0.05185, -0.000926]    p=0.0411     27 higher   289 tied    44 lower   vector higher
+  miss_missing_evidence              -0.1444 [-0.1833, -0.1056]       [-0.1824, -0.1069]       p<0.0001     42 higher   181 tied   137 lower   vector higher
+  recall_twin                        +0.1653 [+0.1293, +0.2013]       [+0.1264, +0.2019]       p<0.0001    143 higher   181 tied    36 lower   hybrid_no_walk higher
+  chain_twin                         +0.1194 [+0.07642, +0.1625]      [+0.07778, +0.1611]      p<0.0001     55 higher   293 tied    12 lower   hybrid_no_walk higher
+  citation_recall                    +0.1537 [+0.1184, +0.189]        [+0.1181, +0.1898]       p<0.0001    139 higher   183 tied    38 lower   hybrid_no_walk higher
+  citation_precision                 +0.1146 [+0.08217, +0.147]       [+0.08202, +0.146]       p<0.0001    149 higher   133 tied    78 lower   hybrid_no_walk higher
+  citation_chain                        +0.1 [+0.05892, +0.1411]      [+0.06111, +0.1417]      p<0.0001     48 higher   300 tied    12 lower   hybrid_no_walk higher
+  citation_unretrieved                    +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  answer_correct                    +0.06667 [+0.03277, +0.1006]      [+0.03333, +0.1]         p=0.0001     32 higher   320 tied     8 lower   hybrid_no_walk higher
+  answer_partial                       +0.05 [-0.003905, +0.1039]     [-0.005556, +0.1056]     p=0.0690     58 higher   262 tied    40 lower   tie
+  answer_score                        +0.875 [+0.5873, +1.163]        [+0.5972, +1.167]        p<0.0001    152 higher   130 tied    78 lower   hybrid_no_walk higher
+  cost_usd                         +0.000516 [+0.000119, +0.000913]   [+0.000111, +0.000892]   p=0.0111    211 higher     0 tied   149 lower   hybrid_no_walk higher
+  input_tokens                        +47.14 [-85.37, +179.6]         [-93.86, +176.8]         p=0.4839    192 higher     0 tied   168 lower   tie
+  output_tokens                       +42.22 [+13.05, +71.39]         [+12.39, +71.85]         p=0.0048    216 higher     0 tied   144 lower   hybrid_no_walk higher
+  latency_ms                      +1.294e+04 [+1.16e+04, +1.429e+04]  [+1.163e+04, +1.427e+04] p<0.0001    356 higher     0 tied     4 lower   hybrid_no_walk higher
+
+selfgraph_stock minus vector_filtered, same 360 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                             -0.1935 [-0.2312, -0.1559]       [-0.2306, -0.1565]       p<0.0001     32 higher   173 tied   155 lower   vector_filtered higher
+  mrr                                -0.1327 [-0.1789, -0.08658]      [-0.1784, -0.08703]      p<0.0001     62 higher   147 tied   151 lower   vector_filtered higher
+  chain                              -0.1583 [-0.2041, -0.1126]       [-0.2056, -0.1111]       p<0.0001     11 higher   281 tied    68 lower   vector_filtered higher
+  outcome_incomplete_chain          -0.04722 [-0.1101, +0.01567]      [-0.1111, +0.01389]      p=0.1405     58 higher   227 tied    75 lower   tie
+  outcome_wrong_company               +0.025 [+0.008795, +0.0412]     [+0.01111, +0.04167]     p=0.0039      9 higher   351 tied     0 lower   selfgraph_stock higher
+  outcome_wrong_fiscal_year         +0.01111 [-0.01207, +0.03429]     [-0.01111, +0.03333]     p=0.3458     11 higher   342 tied     7 lower   tie
+  outcome_missing_evidence           +0.1694 [+0.1191, +0.2198]       [+0.1194, +0.2194]       p<0.0001     78 higher   265 tied    17 lower   selfgraph_stock higher
+  miss_wrong_company                +0.03472 [+0.01099, +0.05845]     [+0.01296, +0.05833]     p=0.0044     41 higher   298 tied    21 lower   selfgraph_stock higher
+  miss_wrong_fiscal_year            +0.05694 [+0.02839, +0.0855]      [+0.02963, +0.08659]     p=0.0001     65 higher   268 tied    27 lower   selfgraph_stock higher
+  miss_missing_evidence              +0.1019 [+0.06285, +0.1408]      [+0.06019, +0.1431]      p<0.0001    128 higher   172 tied    60 lower   selfgraph_stock higher
+  recall_twin                        -0.1949 [-0.2324, -0.1574]       [-0.2306, -0.1579]       p<0.0001     31 higher   174 tied   155 lower   vector_filtered higher
+  chain_twin                         -0.1583 [-0.2041, -0.1126]       [-0.2028, -0.1139]       p<0.0001     11 higher   281 tied    68 lower   vector_filtered higher
+  citation_recall                    -0.1644 [-0.2009, -0.1278]       [-0.1995, -0.1278]       p<0.0001     36 higher   181 tied   143 lower   vector_filtered higher
+  citation_precision                -0.08586 [-0.1244, -0.04736]      [-0.125, -0.04623]       p<0.0001    100 higher   124 tied   136 lower   vector_filtered higher
+  citation_chain                     -0.1056 [-0.1479, -0.06319]      [-0.1472, -0.06389]      p<0.0001     13 higher   296 tied    51 lower   vector_filtered higher
+  citation_unretrieved                    +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  answer_correct                    -0.05556 [-0.09138, -0.01973]     [-0.09167, -0.01944]     p=0.0026     12 higher   316 tied    32 lower   vector_filtered higher
+  answer_partial                    -0.08611 [-0.1404, -0.03187]      [-0.1417, -0.03056]      p=0.0020     35 higher   259 tied    66 lower   vector_filtered higher
+  answer_score                       -0.9778 [-1.28, -0.6756]         [-1.272, -0.6639]        p<0.0001     79 higher   130 tied   151 lower   vector_filtered higher
+  cost_usd                         -0.005593 [-0.006228, -0.004959]   [-0.006227, -0.004979]   p<0.0001     50 higher     1 tied   309 lower   vector_filtered higher
+  input_tokens                         -2089 [-2344, -1835]           [-2340, -1838]           p<0.0001     38 higher     1 tied   321 lower   vector_filtered higher
+  output_tokens                       -141.5 [-173.3, -109.6]         [-173.4, -111.4]         p<0.0001    114 higher     4 tied   242 lower   vector_filtered higher
+  latency_ms                           -4699 [-6893, -2506]           [-6878, -2495]           p<0.0001    159 higher     1 tied   200 lower   vector_filtered higher
+
+hybrid minus vector_filtered, same 360 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                           +0.004167 [-0.007028, +0.01536]    [-0.006944, +0.01482]    p=0.4639     13 higher   337 tied    10 lower   tie
+  mrr                               -0.02248 [-0.0433, -0.001659]     [-0.04441, -0.000811]    p=0.0346     24 higher   278 tied    58 lower   vector_filtered higher
+  chain                             +0.01111 [-0.004318, +0.02654]    [-0.002778, +0.02778]    p=0.2891      6 higher   352 tied     2 lower   tie
+  outcome_incomplete_chain          -0.01944 [-0.03907, +0.000176]    [-0.03889, +0]           p=0.0923      3 higher   347 tied    10 lower   tie
+  outcome_wrong_company                   +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  outcome_wrong_fiscal_year               +0 [-0.007736, +0.007736]   [-0.008333, +0.008333]   p=1.0000      1 higher   358 tied     1 lower   tie
+  outcome_missing_evidence         +0.008333 [-0.006114, +0.02278]    [-0.005556, +0.02222]    p=0.4531      5 higher   353 tied     2 lower   tie
+  miss_wrong_company               -0.007407 [-0.01466, -0.000154]    [-0.01482, -0.000463]    p=0.0322      2 higher   349 tied     9 lower   vector_filtered higher
+  miss_wrong_fiscal_year           -0.000926 [-0.01231, +0.01046]     [-0.0125, +0.009722]     p=0.8728     11 higher   339 tied    10 lower   tie
+  miss_missing_evidence            +0.004167 [-0.0101, +0.01843]      [-0.01065, +0.01852]     p=0.5653     16 higher   329 tied    15 lower   tie
+  recall_twin                      +0.004167 [-0.007028, +0.01536]    [-0.006481, +0.01574]    p=0.4639     13 higher   337 tied    10 lower   tie
+  chain_twin                        +0.01111 [-0.004318, +0.02654]    [-0.002778, +0.02778]    p=0.2891      6 higher   352 tied     2 lower   tie
+  citation_recall                   +0.00787 [-0.005842, +0.02158]    [-0.005567, +0.0213]     p=0.2592     19 higher   326 tied    15 lower   tie
+  citation_precision               +0.006062 [-0.008643, +0.02077]    [-0.008183, +0.01996]    p=0.4173     52 higher   251 tied    57 lower   tie
+  citation_chain                    +0.01667 [-0.006478, +0.03981]    [-0.008333, +0.03889]    p=0.1573     12 higher   342 tied     6 lower   tie
+  citation_unretrieved                    +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  answer_correct                   +0.002778 [-0.02229, +0.02784]     [-0.02222, +0.02778]     p=0.8273     11 higher   339 tied    10 lower   tie
+  answer_partial                   -0.008333 [-0.04889, +0.03223]     [-0.05, +0.03056]        p=0.6858     26 higher   305 tied    29 lower   tie
+  answer_score                      -0.01111 [-0.1674, +0.1451]       [-0.1667, +0.1444]       p=0.8886     82 higher   195 tied    83 lower   tie
+  cost_usd                          +1.8e-05 [-0.000294, +0.000329]   [-0.000291, +0.000309]   p=0.9118    161 higher    53 tied   146 lower   tie
+  input_tokens                        -49.29 [-165.1, +66.53]         [-175.9, +49.52]         p=0.4025    134 higher    88 tied   138 lower   tie
+  output_tokens                       +11.61 [-8.014, +31.24]         [-7.985, +33.3]          p=0.2448    157 higher    54 tied   149 lower   tie
+  latency_ms                           -9464 [-1.149e+04, -7438]      [-1.155e+04, -7507]      p<0.0001    123 higher     0 tied   237 lower   vector_filtered higher
+
+hybrid_no_walk minus vector_filtered, same 360 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                           +0.006944 [-0.003141, +0.01703]    [-0.002778, +0.01759]    p=0.1762     12 higher   341 tied     7 lower   tie
+  mrr                               -0.02028 [-0.03961, -0.000937]    [-0.03901, -0.001219]    p=0.0401     24 higher   288 tied    48 lower   vector_filtered higher
+  chain                             +0.01111 [-0.004318, +0.02654]    [-0.002778, +0.02778]    p=0.2891      6 higher   352 tied     2 lower   tie
+  outcome_incomplete_chain          -0.01111 [-0.02837, +0.006149]    [-0.02778, +0.005556]    p=0.3438      3 higher   350 tied     7 lower   tie
+  outcome_wrong_company                   +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  outcome_wrong_fiscal_year               +0 [-0.007736, +0.007736]   [-0.008333, +0.008333]   p=1.0000      1 higher   358 tied     1 lower   tie
+  outcome_missing_evidence                +0 [-0.01094, +0.01094]     [-0.01111, +0.01111]     p=1.0000      2 higher   356 tied     2 lower   tie
+  miss_wrong_company               -0.005556 [-0.01171, +0.000601]    [-0.01204, +0.000463]    p=0.1211      2 higher   351 tied     7 lower   tie
+  miss_wrong_fiscal_year           +0.000463 [-0.009143, +0.01007]    [-0.009259, +0.01018]    p=0.9244      9 higher   344 tied     7 lower   tie
+  miss_missing_evidence            -0.001852 [-0.01435, +0.01065]     [-0.01435, +0.01065]     p=0.7705     11 higher   334 tied    15 lower   tie
+  recall_twin                      +0.006944 [-0.003141, +0.01703]    [-0.002778, +0.01713]    p=0.1762     12 higher   341 tied     7 lower   tie
+  chain_twin                        +0.01111 [-0.004318, +0.02654]    [-0.002778, +0.02778]    p=0.2891      6 higher   352 tied     2 lower   tie
+  citation_recall                  +0.008796 [-0.004479, +0.02207]    [-0.00463, +0.02222]     p=0.1930     18 higher   329 tied    13 lower   tie
+  citation_precision               +0.008581 [-0.005695, +0.02286]    [-0.00586, +0.02284]     p=0.2374     46 higher   266 tied    48 lower   tie
+  citation_chain                   +0.008333 [-0.01421, +0.03087]     [-0.01389, +0.03056]     p=0.4669     10 higher   343 tied     7 lower   tie
+  citation_unretrieved                    +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  answer_correct                    +0.01111 [-0.01074, +0.03296]     [-0.008403, +0.03333]    p=0.3173     10 higher   344 tied     6 lower   tie
+  answer_partial                   -0.008333 [-0.04249, +0.02582]     [-0.04167, +0.02778]     p=0.6310     18 higher   321 tied    21 lower   tie
+  answer_score                        +0.025 [-0.1169, +0.1669]       [-0.1111, +0.1667]       p=0.7286     64 higher   233 tied    63 lower   tie
+  cost_usd                         -0.000278 [-0.00064, +8.5e-05]     [-0.000657, +5.9e-05]    p=0.1323    130 higher   103 tied   127 lower   tie
+  input_tokens                          -125 [-261.9, +11.89]         [-276.6, -4.348]         p=0.0734    106 higher   139 tied   115 lower   tie
+  output_tokens                       -2.794 [-22.87, +17.29]         [-22.97, +17.75]         p=0.7841    132 higher   104 tied   124 lower   tie
+  latency_ms                      -1.322e+04 [-1.512e+04, -1.133e+04] [-1.532e+04, -1.155e+04] p<0.0001     29 higher     0 tied   331 lower   vector_filtered higher
+
+hybrid minus hybrid_no_walk, same 360 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                           -0.002778 [-0.007594, +0.002038]   [-0.007407, +0.000949]   p=0.5000      1 higher   356 tied     3 lower   tie
+  mrr                              -0.002206 [-0.01483, +0.01042]     [-0.01448, +0.01006]     p=0.7309     13 higher   323 tied    24 lower   tie
+  chain                                   +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  outcome_incomplete_chain         -0.008333 [-0.01777, +0.001102]    [-0.01944, +0]           p=0.2500      0 higher   357 tied     3 lower   tie
+  outcome_wrong_company                   +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  outcome_wrong_fiscal_year               +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  outcome_missing_evidence         +0.008333 [-0.001102, +0.01777]    [+0, +0.01944]           p=0.2500      3 higher   357 tied     0 lower   tie
+  miss_wrong_company               -0.001852 [-0.007757, +0.004054]   [-0.007407, +0.003715]   p=0.6797      3 higher   352 tied     5 lower   tie
+  miss_wrong_fiscal_year           -0.001389 [-0.008508, +0.00573]    [-0.008333, +0.005556]   p=0.8242      4 higher   351 tied     5 lower   tie
+  miss_missing_evidence            +0.006019 [-0.00256, +0.0146]      [-0.002315, +0.01436]    p=0.2061      9 higher   347 tied     4 lower   tie
+  recall_twin                      -0.002778 [-0.007594, +0.002038]   [-0.008333, +0.001852]   p=0.5000      1 higher   356 tied     3 lower   tie
+  chain_twin                              +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  citation_recall                  -0.000926 [-0.00967, +0.007819]    [-0.009722, +0.00787]    p=0.9042      7 higher   345 tied     8 lower   tie
+  citation_precision                -0.00252 [-0.01089, +0.005848]    [-0.01033, +0.006066]    p=0.5534     24 higher   303 tied    33 lower   tie
+  citation_chain                   +0.008333 [-0.006114, +0.02278]    [-0.005556, +0.02222]    p=0.4531      5 higher   353 tied     2 lower   tie
+  citation_unretrieved                    +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher   360 tied     0 lower   tie
+  answer_correct                   -0.008333 [-0.0295, +0.01284]      [-0.03056, +0.01111]     p=0.6072      6 higher   345 tied     9 lower   tie
+  answer_partial                          +0 [-0.0319, +0.0319]       [-0.03333, +0.03056]     p=1.0000     17 higher   326 tied    17 lower   tie
+  answer_score                      -0.03611 [-0.1558, +0.08356]      [-0.1556, +0.08333]      p=0.5525     50 higher   254 tied    56 lower   tie
+  cost_usd                         +0.000295 [+5.4e-05, +0.000537]    [+8.2e-05, +0.000569]    p=0.0169    109 higher   162 tied    89 lower   hybrid higher
+  input_tokens                        +75.69 [-4.048, +155.4]         [+16.86, +167.9]         p=0.0628     86 higher   193 tied    81 lower   tie
+  output_tokens                       +14.41 [-0.5208, +29.33]        [-0.9683, +29.2]         p=0.0586    102 higher   162 tied    96 lower   tie
+  latency_ms                           +3760 [+2658, +4862]           [+2596, +4849]           p<0.0001    281 higher     0 tied    79 lower   hybrid higher
+
+Notes
+  Recall@10, MRR@10 and whole chain are strict: scored against the frozen gold passage ids. They are the headline.
+  Twin-aware figures (recall_twin, chain_twin) count a passage for its twin: 25 pairs of passages that are the same content of one Disney filing, held under DIS_10k_2023.pdf and DIS_10k_2024.pdf.
+  "Right company, another filing" is what the keys outcome_wrong_fiscal_year and miss_wrong_fiscal_year measure. The year is the
+  benchmark's file-name label, which is not the fiscal year for every file; label_status groups the questions it affects.
+  Paired bootstrap: 2,000 resamples of the questions, seed 20261213; the same resamples on every run.
