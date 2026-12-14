@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, CalendarRange, ChevronDown, CircleDashed, Pause, Play, Quote, Route } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, CalendarRange, Check, ChevronDown, CircleDashed, Pause, Play, Quote, Route } from 'lucide-react'
 import { iso } from './iso'
 import '@fontsource-variable/newsreader/opsz.css'
 import '../landing.css'
@@ -74,29 +74,7 @@ const SUGGESTED: [string, string][] = [
   ['so', 'cvx'],
 ]
 
-const STEPS = [
-  {
-    id: 'read',
-    label: 'Read',
-    text: 'Each filing is split into passages, and a model names the companies, assets and relations each passage describes.',
-  },
-  {
-    id: 'link',
-    label: 'Link',
-    text: 'Those facts become a graph. Every edge, like Chevron to the Stabroek Block, points back to the passage it came from.',
-  },
-  {
-    id: 'scope',
-    label: 'Scope',
-    text: 'For a question, retrieval is limited to the companies and fiscal years it names, then followed along graph paths between them.',
-  },
-  {
-    id: 'answer',
-    label: 'Answer',
-    text: 'Claude answers only from the retrieved passages and cites each one. When a passage is missing, it says which part.',
-  },
-] as const
-type Stage = (typeof STEPS)[number]['id']
+type Stage = 'read' | 'link' | 'scope' | 'answer'
 
 /* ---------- helpers ---------- */
 
@@ -351,55 +329,308 @@ function Hero() {
 
 /* ---------- how it works: a stepper on the same map ---------- */
 
+/* ---------- how it finds the answer: a five-step trace of one question ---------- */
+
+// Passages per company and fiscal year in the FinMultiHopQA corpus (data/finmultihopqa/corpus.jsonl).
+const CORPUS: [string, string, number[]][] = [
+  ['CVX', 'Chevron', [71, 85, 92]],
+  ['XOM', 'ExxonMobil', [68, 89, 88]],
+  ['COP', 'ConocoPhillips', [101, 103, 108]],
+  ['SO', 'Southern Co.', [141, 147, 155]],
+  ['DUK', 'Duke Energy', [114, 115, 88]],
+  ['NEE', 'NextEra', [83, 83, 66]],
+  ['GM', 'General Motors', [66, 61, 55]],
+  ['DIS', 'Disney', [63, 45, 56]],
+]
+const YEARS = [2022, 2023, 2024]
+const SCOPED = new Set(['CVX', 'XOM'])
+const CORPUS_TOTAL = CORPUS.reduce((sum, [, , n]) => sum + n.reduce((a, b) => a + b, 0), 0)
+const TOTAL_TEXT = CORPUS_TOTAL.toLocaleString('en-US')
+const IN_SCOPE = CORPUS.filter(([t]) => SCOPED.has(t)).reduce((sum, [, , n]) => sum + n[2], 0)
+
+const PIPE = [
+  {
+    id: 'read',
+    label: 'Read',
+    title: 'Read every filing once',
+    text: 'Each 10-K is split into passages. A model reads every passage and writes down the companies, assets and deals it names, and how they relate.',
+    spec: [
+      ['Corpus', `${TOTAL_TEXT} passages, 8 companies, 2022–2024`],
+      ['Extraction', 'Claude Sonnet 5.5'],
+      ['Stored in', 'HydraDB'],
+    ],
+  },
+  {
+    id: 'link',
+    label: 'Link',
+    title: 'Link the facts into a graph',
+    text: 'The facts become one graph across every filing. Each edge keeps the id of the passage it came from, so any step between two companies can be checked.',
+    spec: [
+      ['Node', 'a company, asset, deal or segment'],
+      ['Edge', 'a relation and its source passage'],
+      ['Across', 'companies and fiscal years'],
+    ],
+  },
+  {
+    id: 'scope',
+    label: 'Scope',
+    title: 'Narrow to what the question names',
+    text: 'The question names Chevron, ExxonMobil and 2024, so search runs only inside those filings: keyword and meaning search together, then a reranker.',
+    spec: [
+      ['Searched', `${IN_SCOPE} of ${TOTAL_TEXT} passages`],
+      ['Search', 'dense + BM25, reranked'],
+      ['Kept', '50 candidates'],
+    ],
+  },
+  {
+    id: 'walk',
+    label: 'Walk',
+    title: 'Walk the graph between them',
+    text: 'From the companies named, the walk follows relations up to two hops. A passage it reaches can move up the list, and it can add a bridge passage the search missed.',
+    spec: [
+      ['Depth', 'up to 2 hops'],
+      ['Moves up', 'at most 5 places'],
+      ['Adds', 'at most 1 passage'],
+    ],
+  },
+  {
+    id: 'answer',
+    label: 'Answer',
+    title: 'Answer only from what it found',
+    text: 'Claude reads the top passages and cites each claim. A citation that does not match a passage it was shown is dropped. When a part is missing, it says which.',
+    spec: [
+      ['Model', 'Claude Sonnet 5.5'],
+      ['Reads', '10 passages, 6,000 tokens'],
+      ['Citations', 'checked against those passages'],
+    ],
+  },
+] as const
+type PipeId = (typeof PIPE)[number]['id']
+
+const DOCS = [
+  {
+    tag: 'CVX 10-K · FY2024',
+    page: 'p. 104',
+    text: [['Chevron', 1], ' discusses arbitration over a right of first refusal in the ', ['Hess', 1], ' ', ['Guyana', 1], ' agreement.'],
+    triple: ['Chevron / Hess deal', 'subject to rights dispute at', 'Stabroek'],
+  },
+  {
+    tag: 'XOM 10-K · FY2024',
+    page: 'p. 49',
+    text: [['ExxonMobil', 1], ' lists Yellowtail, Uaru and Whiptail as ', ['Stabroek', 1], ' developments.'],
+    triple: ['Stabroek', 'developed by', 'ExxonMobil'],
+  },
+] as const
+
+function ReadArt() {
+  return (
+    <div className="l-art l-art-read">
+      {DOCS.map((doc, i) => (
+        <div key={doc.tag} className="l-doc" style={{ ['--i' as string]: i }}>
+          <div className="l-doc-head">
+            <span>{doc.tag}</span>
+            <span>{doc.page}</span>
+          </div>
+          <i className="l-doc-line" />
+          <i className="l-doc-line short" />
+          <p>
+            {doc.text.map((t, j) =>
+              typeof t === 'string' ? (
+                t
+              ) : (
+                <mark key={j} style={{ ['--k' as string]: i * 6 + j }}>
+                  {t[0]}
+                </mark>
+              ),
+            )}
+          </p>
+          <i className="l-doc-line" />
+          <div className="l-triple">
+            <b>{doc.triple[0]}</b>
+            <span>{doc.triple[1]}</span>
+            <b>{doc.triple[2]}</b>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const CHAIN = [
+  { node: 'Chevron / Hess deal', kind: 'deal' },
+  { edge: 'subject to rights dispute at', source: 'CVX 10-K 2024 · p. 104' },
+  { node: 'Stabroek Block', kind: 'asset' },
+  { edge: 'developed by', source: 'XOM 10-K 2024 · p. 49' },
+  { node: 'ExxonMobil', kind: 'company' },
+] as const
+
+function LinkArt() {
+  return (
+    <div className="l-art l-art-link">
+      {CHAIN.map((c, i) =>
+        'node' in c ? (
+          <div key={i} className="l-node" style={{ ['--i' as string]: i }}>
+            <span className={'l-node-kind ' + c.kind}>{c.kind}</span>
+            {c.node}
+          </div>
+        ) : (
+          <div key={i} className="l-edge" style={{ ['--i' as string]: i }}>
+            <i />
+            <div>
+              <b>{c.edge}</b>
+              <span>
+                <Quote size={11} /> {c.source}
+              </span>
+            </div>
+          </div>
+        ),
+      )}
+    </div>
+  )
+}
+
+function ScopeArt() {
+  return (
+    <div className="l-art l-art-scope">
+      <p className="l-scope-q">
+        How did Hess connect <mark>Chevron</mark> and <mark>ExxonMobil</mark> at Stabroek in <mark>2024</mark>?
+      </p>
+      <div className="l-scope-grid">
+        <span />
+        {YEARS.map((y) => (
+          <span key={y} className={'l-scope-year' + (y === 2024 ? ' on' : '')}>
+            FY{y}
+          </span>
+        ))}
+        {CORPUS.map(([ticker, name, n], r) => (
+          <Fragment key={ticker}>
+            <span className={'l-scope-co' + (SCOPED.has(ticker) ? ' on' : '')}>{name}</span>
+            {n.map((v, c) => {
+              const on = SCOPED.has(ticker) && c === 2
+              return (
+                <span key={c} className={'l-scope-cell' + (on ? ' on' : '')} style={{ ['--d' as string]: r * 3 + c }} title={`${name} FY${YEARS[c]}: ${v} passages`}>
+                  {Array.from({ length: Math.round(v / 10) }, (_, q) => (
+                    <i key={q} />
+                  ))}
+                </span>
+              )
+            })}
+          </Fragment>
+        ))}
+      </div>
+      <p className="l-scope-foot">
+        <b>{IN_SCOPE}</b> of {TOTAL_TEXT} passages searched · each square is about 10 passages
+      </p>
+    </div>
+  )
+}
+
+function WalkArt() {
+  return (
+    <div className="l-art l-art-walk">
+      <FilingMap story={STABROEK} focus={['cvx', 'xom']} stage="answer" />
+      <div className="l-walk-path">
+        <span>Chevron</span>
+        <ArrowRight size={13} />
+        <span>Stabroek Block</span>
+        <ArrowRight size={13} />
+        <span>ExxonMobil</span>
+        <em>2 hops</em>
+      </div>
+    </div>
+  )
+}
+
+function AnswerArt() {
+  return (
+    <div className="l-art l-art-answer">
+      <p className="l-ans-q">{STABROEK.question}</p>
+      <p className="l-ans-a">
+        Chevron’s proposed acquisition of Hess faced arbitration over partners’ purchase rights on Guyana’s Stabroek Block
+        <sup>1</sup>, where ExxonMobil was developing oil projects<sup>2</sup>.
+      </p>
+      <ul className="l-ans-src">
+        {STABROEK.cites.map((c, i) => (
+          <li key={c} style={{ ['--i' as string]: i }}>
+            <span>{i + 1}</span>
+            {c}
+            <em>
+              <Check size={13} /> in the passages read
+            </em>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const ART: Record<PipeId, () => ReactNode> = { read: ReadArt, link: LinkArt, scope: ScopeArt, walk: WalkArt, answer: AnswerArt }
+const STEP_MS = 5200
+
 function HowItWorks() {
   const [i, setI] = useState(0)
   const [playing, setPlaying] = useState(() => !reducedMotion())
-  const [ref, seen] = useSeen<HTMLDivElement>(0.35)
+  const [ref, seen] = useSeen<HTMLDivElement>(0.3)
   useEffect(() => {
     if (!playing || !seen) return
-    const id = setTimeout(() => setI((x) => (x + 1) % STEPS.length), 4200)
+    const id = setTimeout(() => setI((x) => (x + 1) % PIPE.length), STEP_MS)
     return () => clearTimeout(id)
   }, [i, playing, seen])
-  const step = STEPS[i]
+  const step = PIPE[i]
+  const Art = ART[step.id]
 
   return (
     <section id="how" className="l-section">
-      <div className="l-wrap l-how">
-        <Reveal className="l-how-text">
-          <h2>How it finds the answer</h2>
+      <div className="l-wrap">
+        <Reveal className="l-how-head">
+          <span className="l-eyebrow">How it works</span>
+          <h2>
+            Plain search finds one side. <mark className="l-mark">Crosshold follows the link.</mark>
+          </h2>
           <p className="l-sub">
-            Plain search looks for text that resembles the question. “What links Chevron and ExxonMobil?” resembles
-            neither company’s filing, so it can find one side and miss the other. Crosshold follows the companies instead.
+            “How did Hess connect Chevron and ExxonMobil?” reads like neither company’s filing, so similarity search tends to
+            find one side and miss the other. Here is the same question, step by step.
           </p>
-          <ol className="l-step-list">
-            {STEPS.map((s, k) => (
-              <li key={s.id} className={k === i ? 'on' : ''}>
+        </Reveal>
+        <Reveal delay={80}>
+          <div className="l-pipe" ref={ref}>
+            <div className="l-pipe-tabs" role="tablist">
+              {PIPE.map((s, k) => (
                 <button
+                  key={s.id}
+                  role="tab"
+                  aria-selected={k === i}
+                  className={k === i ? 'on' : k < i ? 'done' : ''}
                   onClick={() => {
                     setI(k)
                     setPlaying(false)
                   }}
                 >
-                  <span>0{k + 1}</span>
+                  <span className="l-pipe-n">0{k + 1}</span>
                   {s.label}
+                  <span className={'l-pipe-bar' + (k === i && playing && seen ? ' run' : '')} style={{ ['--ms' as string]: STEP_MS + 'ms' }} />
                 </button>
-                {k === i && <p>{s.text}</p>}
-              </li>
-            ))}
-          </ol>
-        </Reveal>
-        <Reveal delay={100} className="l-how-demo">
-          <div ref={ref}>
-            <FilingMap story={STABROEK} focus={['cvx', 'xom']} stage={step.id} />
-            <div className="l-steps-bar">
-              <div className="l-progress">
-                {STEPS.map((s, k) => (
-                  <span key={s.id} className={k < i ? 'done' : k === i ? (playing && seen ? 'run' : 'done') : ''} />
-                ))}
-              </div>
+              ))}
               <button className="l-icon" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
                 {playing ? <Pause size={15} /> : <Play size={15} />}
               </button>
+            </div>
+            <div className="l-pipe-body">
+              <div className="l-pipe-text" key={'t' + step.id}>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+                <dl>
+                  {step.spec.map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              <div className="l-pipe-art" key={'a' + step.id}>
+                <Art />
+              </div>
             </div>
           </div>
         </Reveal>
