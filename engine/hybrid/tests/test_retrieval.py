@@ -92,8 +92,11 @@ def corpus_file(tmp_path_factory):
     return str(path)
 
 
-def retriever(arm, corpus_file, vector=None):
-    return make_retriever(arm, store="memory", corpus_file=corpus_file,
+def retriever(arm, corpus_file, vector=None, fusion="rrf"):
+    """These tests exercise the graph side through RRF, the one mode that lets graph candidates in on their own.
+    The frozen arm uses bridge-insert (test_fusion.py checks it)."""
+    base = HYBRID if arm == "hybrid" else HYBRID_NO_WALK
+    return make_retriever(arm, store="memory", corpus_file=corpus_file, config=dataclasses.replace(base, fusion=fusion),
                           vector=vector if vector is not None else NoVector(), allow_stand_in=True)
 
 
