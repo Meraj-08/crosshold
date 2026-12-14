@@ -281,7 +281,6 @@ function Hero() {
 
   return (
     <section className="l-hero">
-      <div className="l-hero-grid" aria-hidden />
       <div className="l-wrap">
         <Reveal>
           <h1>

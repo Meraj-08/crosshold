@@ -67,15 +67,6 @@
 
 /* hero */
 .l-hero { position: relative; padding: 150px 0 110px; isolation: isolate; }
-.l-hero-grid {
-  position: absolute;
-  inset: 0 0 30% 0;
-  z-index: -1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32.33'%3E%3Cpath d='M0 0L56 32.33M0 32.33L56 0' stroke='%23e9ecf3' stroke-width='1'/%3E%3C/svg%3E");
-  background-size: 56px 32.33px;
-  mask-image: linear-gradient(#000 30%, transparent);
-  -webkit-mask-image: linear-gradient(#000 30%, transparent);
-}
 .landing h1 {
   max-width: 1080px;
   font-size: clamp(40px, 6vw, 78px);
@@ -109,11 +100,6 @@
   display: flex;
   flex-direction: column;
   min-height: 400px;
-  padding: 28px;
-  background: #fff;
-  border: 1px solid var(--l-line);
-  border-radius: 26px;
-  box-shadow: 0 1px 2px rgba(17, 26, 51, 0.04), 0 40px 80px -40px rgba(17, 26, 51, 0.32);
   animation: l-fade 0.45s ease both;
 }
 @keyframes l-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
