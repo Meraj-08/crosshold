@@ -134,18 +134,52 @@ class Search(VectorCase):
         self.assertEqual(len(V.search("energy", DS, 3)), 3)
 
 
+class TrueTopK(unittest.TestCase):
+    """6 passages x 10 chunks; the two first passages' chunks hold the 20 best chunk scores. Cutting the chunk list
+    before collapsing to passages would return only those two; k=4 must give 4 passages by best chunk."""
+
+    def setUp(self):
+        from types import SimpleNamespace
+        best = {"P0": 0.99, "P1": 0.98, "P2": 0.50, "P3": 0.40, "P4": 0.60, "P5": 0.30}
+        chunks, dense = [], []
+        for pid, top in best.items():
+            for n in range(10):
+                chunks.append(SimpleNamespace(passage_id=pid))
+                dense.append(top - (0 if n == 0 else 0.0001 * n + (0.4 if pid in ("P0", "P1") and n else 0.25)))
+        dense = np.array(dense)
+        dense[[i for i, c in enumerate(chunks) if c.passage_id in ("P0", "P1")]] = np.linspace(0.99, 0.9, 20)
+        self.index = SimpleNamespace(chunks=chunks, dense_scores=lambda q: dense)
+
+    def test_k_unique_passages_in_best_chunk_order(self):
+        with mock.patch.object(V, "load", return_value=self.index):
+            out = V.search("anything", "toy", 4)
+        self.assertEqual([p for p, _ in out], ["P0", "P1", "P4", "P2"])
+        self.assertEqual([s for _, s in out], sorted((s for _, s in out), reverse=True))
+
+    def test_ties_break_by_chunk_index(self):
+        from types import SimpleNamespace
+        index = SimpleNamespace(chunks=[SimpleNamespace(passage_id=p) for p in "BBAAC"], dense_scores=lambda q: np.ones(5))
+        with mock.patch.object(V, "load", return_value=index):
+            self.assertEqual([p for p, _ in V.search("q", "toy", 3)], ["B", "A", "C"])
+
+
 class Filtered(VectorCase):
     def test_resolve_names_companies_and_year_labels(self):
         found = V.resolve("How did Chevron's stake in Angola change in 2023?", DS)
         self.assertEqual(found["companies"], ["CVX"])
-        self.assertEqual(found["fiscal_year_labels"], [2023, 2024])
+        self.assertEqual(found["fiscal_year_labels"], [2022, 2023, 2024])
+        self.assertEqual(V.resolve("Chevron in 2025", DS)["fiscal_year_labels"], [2024])  # only labels present
+
+    def test_year_filter_keeps_the_label_one_year_earlier(self):
+        out = [p for p, _ in V.search_filtered("Chevron Angola LNG interest in 2024", DS, 6)]
+        self.assertEqual(out[0], "CVX_2023_a")  # a 2024 question can need the 2023-labelled file
 
     def test_filter_ranks_only_named_companies_first(self):
         out = [p for p, _ in V.search_filtered("Sabal Trail Transmission stake held by Duke Energy and NextEra Energy", DS, 7)]
         self.assertEqual(set(out[:2]), {"DUK_2023_a", "NEE_2023_a"})
 
     def test_short_filtered_pool_is_filled_from_unfiltered_dense(self):
-        out = [p for p, _ in V.search_filtered("Chevron Angola LNG interest in 2024", DS, 6)]
+        out = [p for p, _ in V.search_filtered("Chevron Angola LNG interest in 2025", DS, 6)]
         self.assertEqual(len(out), 6)
         self.assertEqual(out[0], "CVX_2024_a")  # the 2024 label is the only CVX passage in the filter
         self.assertEqual(len(set(out)), 6)

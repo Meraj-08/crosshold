@@ -20,7 +20,7 @@ namespace `fmqa-sonnet55-full-70ce62d-a71e`. Corpus: `data/<dataset>/corpus.json
 `engine.vector.search_filtered` (frozen, below). Other bindings:
 `engine.hybrid.arms.make_retriever(arm, store=..., vector=..., corpus_file=...)`.
 
-## Frozen configuration (freeze-fmqa-v1)
+## Frozen configuration (freeze-fmqa-v2)
 
 | Setting | Value |
 | --- | --- |
@@ -29,9 +29,10 @@ namespace `fmqa-sonnet55-full-70ce62d-a71e`. Corpus: `data/<dataset>/corpus.json
 | Other | `vector_k` 50, `rrf_k` 60 (unused by this mode), walk parameters unchanged |
 | `hybrid_no_walk` | Identical, with `walk=False` only (`HYBRID_NO_WALK` is derived from `HYBRID` by that one field) |
 
-`HYBRID` in [arms.py](arms.py) holds it, and a test fails if it changes. No retrieval change after the freeze.
+`HYBRID` in [arms.py](arms.py) holds it, and a test fails if it changes. No retrieval change after the freeze. `freeze-fmqa-v2` is
+the `freeze-fmqa-v1` configuration unchanged, re-frozen after the review fixes below.
 
-**Why: dev evidence, tuning questions only.** On the 90 tuning questions, on the real Sonnet 5.5 graph (namespace
+**Why: dev evidence, tuning questions only (measured at v1, before the review fixes).** On the 90 tuning questions, on the real Sonnet 5.5 graph (namespace
 above, 89 of 90 questions reached), Recall@10 / whole chain / MRR at 6,000 tokens, deltas against the filtered list
 alone with the paired bootstrap 95% interval (`make hybrid-grid`):
 
@@ -49,6 +50,44 @@ lacks, so the walk ablation measures something. The dense list was 0.378 Recall@
 no-walk were within noise in every setting. Expected on the test split: a tie with `vector_filtered`, to be reported as
 a tie. These are tuning numbers, not results.
 
+## Post-freeze review fixes
+
+Four bugs were found by code review after `freeze-fmqa-v1` and fixed before any official scoring. The provisional
+Stage 1 run made under v1 was discarded unscored. The configuration is re-frozen as `freeze-fmqa-v2`: the hybrid
+configuration (`HYBRID` in `engine/hybrid/arms.py`) is unchanged, and there is no other retrieval or prompt change.
+
+1. **Token estimate counted table padding.** `estimate_tokens` was `ceil(characters / 4)` on raw text, so runs of spaces
+   in wide tables counted and the shared budget dropped passages that fit (one passage, `CVX_10k_2023.pdf|page_46|chunk_2`,
+   126,299 characters as a ranked block: 31,575 estimated tokens before, 1,909 after). The estimate now counts each
+   whitespace run as one character. The text sent to the model is unchanged (unedited, padding kept). One estimator for
+   every arm's budget, generation's context builder and the supplementary Fin-RATE window budget.
+2. **Dense top-k was not the true top-k.** `engine.vector` cut the chunk ranking at `4 × k` before collapsing chunks to
+   passages, so passages with many chunks (183 have more than four, up to 13) could crowd out the real top `k`. The
+   whole ranking is now walked until `k` passages are found. This covered `search`, `search_filtered`'s dense and BM25
+   lists and its backfill.
+3. **Year filter missed the label one year earlier.** FinMultiHopQA labels a file by the year in its file name, which is
+   not always the fiscal year the text discusses; the two can differ by one in either direction (a 10-K for fiscal year
+   Y is usually the Y+1 file; Disney's FY2024 10-K is the 2023 file). A year Y named in a question now targets labels
+   Y-1, Y and Y+1, restricted to labels present, in the one shared rule (`engine/graph/entry.py:_years`) behind the graph
+   arms' preference and `vector_filtered`'s filter.
+4. **Benchmarks view marked the worst error rate as best.** The breakdown and headline tables now mark the lowest value
+   as best for error, miss and unretrieved-citation rates (one helper in `frontend/src/views/BenchmarksView.tsx`).
+
+Dev only (the 90 tuning questions), real graph and vector index, `top_k` 10, 6,000-token budget, retrieval-only
+scoring by `evaluation/finmultihopqa/score.py`; v1 is the code at `freeze-fmqa-v1`, v2 the code with the fixes:
+
+| Arm | Recall@10 v1 → v2 | Whole chain v1 → v2 | MRR v1 → v2 |
+| --- | --- | --- | --- |
+| `vector` | 0.378 → 0.385 (+0.007) | 0.167 → 0.156 (-0.011) | 0.429 → 0.433 (+0.004) |
+| `vector_filtered` | 0.583 → 0.620 (+0.037) | 0.322 → 0.389 (+0.067) | 0.569 → 0.575 (+0.006) |
+| `selfgraph_stock` | 0.339 → 0.344 (+0.005) | 0.111 → 0.111 (+0.000) | 0.447 → 0.449 (+0.002) |
+| `hybrid` | 0.581 → 0.619 (+0.038) | 0.344 → 0.411 (+0.067) | 0.564 → 0.574 (+0.010) |
+| `hybrid_no_walk` | 0.583 → 0.617 (+0.034) | 0.344 → 0.400 (+0.056) | 0.566 → 0.578 (+0.012) |
+
+Tuning numbers, not results. The v1 row for `vector_filtered` and the hybrid deltas reproduce the freeze evidence
+above. The dense `vector` arm's whole-chain figure fell by one question (0.167 → 0.156); attribution on dev puts all
+of its change on fix 1 (fix 2 alone left the dense arm unchanged at `k` 50). Nothing was tuned in response.
+
 ## What each arm does
 
 **selfgraph_stock.** `graph.retrieve(question, budget_tokens=token_budget)`, everything else at
@@ -59,7 +98,8 @@ in its context whose evidence is a returned passage, one hop each.
 
 **hybrid.**
 1. Entry nodes from the question text (`engine/graph/entry.py`): our companies by name, alias or
-   ticker; any other entity by idf-weighted name overlap; years (Y targets labels FY Y and FY Y+1);
+   ticker; any other entity by idf-weighted name overlap; years (Y targets labels FY Y-1, FY Y and FY Y+1:
+   file-name labels and fiscal years can differ by one either way);
    intent words that point at relation types.
 2. Graph candidates (`engine/graph/walk.py`), all through SelfGraph store calls:
    level 0, passages mentioning entry concepts and evidence of relations between entry nodes;
@@ -78,7 +118,9 @@ arms give identical output when the walk finds nothing.
 ## Shared rules (all three arms)
 
 - **Text**: generation header and original passage with outer whitespace stripped. Table padding is preserved.
-- **Tokens**: sum of `ceil(characters / 4)` per passage, including the rank label, header and two preceding newlines after the first passage. The provisional default is 6,000.
+- **Tokens**: sum of `ceil(characters / 4)` per passage, each run of whitespace counted as one character (`estimate_tokens` in
+  `engine/generation/context.py`, the same estimator generation uses), including the rank label, header and two preceding
+  newlines after the first passage. The text sent keeps its padding; only the estimate collapses it. The provisional default is 6,000.
 - **Budget**: best first; take a passage if fewer than `top_k` are taken and it fits in what is
   left of `token_budget`; otherwise skip it and try the next. Passages are never cut.
 - **passage_ids**: benchmark ids; pieces (`<passage_id>#n`) map back to their passage.

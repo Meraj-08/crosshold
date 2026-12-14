@@ -7,7 +7,7 @@ The context is built from the ranked passage ids of a retrieval result and from 
 text and the header line come from the corpus, never from what an arm returned, so every arm's
 model reads identical text for the same passage. Graph paths are not shown to the model.
 """
-import hashlib, json, math
+import hashlib, json, math, re
 
 from pydantic import BaseModel, Field
 
@@ -36,10 +36,11 @@ PASSAGE_TEMPLATE = RANK_PREFIX + "{header}\n{text}"
 HEADER_TEMPLATE = "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]"  # contracts/README.md section 1
 NO_PASSAGES = "(no passages were retrieved)"
 DEFAULT_CONTEXT_BUDGET = 6000  # provisional passage budget
-CHARS_PER_TOKEN = 4          # the offline token estimate: one token per four characters, rounded up
+CHARS_PER_TOKEN = 4          # the offline token estimate: one token per four characters, rounded up, each whitespace run one character
 MIN_TRUNCATED_TOKENS = 100   # a cut passage shorter than this is dropped instead of shown
 CUT_MARKER = "\n[passage cut here to fit the context budget]"
-CONTEXT_RULE = "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop"
+CONTEXT_RULE = ("ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; "
+                "tokens estimated on the text with each whitespace run counted as one character")
 
 
 class Answer(BaseModel):
@@ -49,10 +50,17 @@ class Answer(BaseModel):
     citations: list[str] = Field(description="Labels of the passages the answer relies on, for example ['P1', 'P3'].")
 
 
+_WHITESPACE = re.compile(r"\s+")
+
+
 def estimate_tokens(text):
-    """Tokens in `text`, estimated offline. Real counts need the model's tokenizer, which needs the network;
-    the true number of input tokens is recorded for every question once the model has answered."""
-    return math.ceil(len(text) / CHARS_PER_TOKEN)
+    """Tokens in `text`, estimated offline: one per CHARS_PER_TOKEN characters, rounded up, with each run of
+    whitespace counted as one character. The text itself is sent unedited (table padding kept); a tokenizer
+    encodes a run of spaces in far fewer tokens than characters / 4, so counting raw padding charged a padded
+    table up to 16 times its cost and the budget dropped passages that fit. This is the one estimator for every
+    arm's budget (engine/hybrid/budget.py) and for build_context. Real counts need the model's tokenizer, which
+    needs the network; the true number of input tokens is recorded for every question once the model has answered."""
+    return math.ceil(len(_WHITESPACE.sub(" ", text)) / CHARS_PER_TOKEN)
 
 
 def header(passage):

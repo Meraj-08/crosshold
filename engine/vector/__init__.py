@@ -15,8 +15,9 @@ keyword signal, no reranker. The required baseline.
 search_filtered: the strongest fair non-graph baseline.
   1. Resolve companies and years named in the question with the same rules the graph arms use
      (engine.graph.entry): our eight companies by name, alias or ticker; a year Y targets fiscal-year
-     labels FY Y and FY Y+1 (a 10-K for year Y is labelled by its file year), a range includes the
-     years between. Only labels present in the corpus are kept.
+     labels FY Y-1, FY Y and FY Y+1 (a file is labelled by the year in its name, which can differ from
+     the fiscal year the text discusses by one in either direction), a range includes the years
+     between. Only labels present in the corpus are kept.
   2. FILTER: only chunks of a resolved company and a resolved label compete. No company named: every
      company. No year named: every year. Unlike hybrid's preference, this is a hard filter: the arm
      exists to measure whether metadata filtering alone solves the task.
@@ -61,19 +62,19 @@ def _best_per_passage(index: VectorIndex, order: np.ndarray, limit: int) -> list
     return list(seen.items())
 
 
-def _top(scores: np.ndarray, mask: np.ndarray | None, limit: int) -> np.ndarray:
-    """Chunk indices by descending score (ties by index), restricted to mask, positives only for BM25."""
+def _top(scores: np.ndarray, mask: np.ndarray | None) -> np.ndarray:
+    """Every chunk index in mask by descending score (ties by index). Not cut: a passage can have many chunks,
+    so only _best_per_passage, walking the whole order, knows where the top `limit` passages end."""
     idx = np.flatnonzero(mask) if mask is not None else np.arange(len(scores))
     if idx.size == 0:
         return idx
-    order = idx[np.lexsort((idx, -scores[idx]))]
-    return order[: max(limit * 4, limit)]  # several chunks per passage: take enough to fill `limit` passages
+    return idx[np.lexsort((idx, -scores[idx]))]
 
 
 def search(query: str, dataset: str, k: int) -> list[tuple[str, float]]:
     index = load(dataset)
     scores = index.dense_scores(query)
-    order = _top(scores, None, k)
+    order = _top(scores, None)
     return [(pid, float(scores[i])) for pid, i in _best_per_passage(index, order, k)]
 
 
@@ -98,8 +99,8 @@ def search_filtered(query: str, dataset: str, k: int) -> list[tuple[str, float]]
         keyword_mask = mask & (keyword > 0)
     else:
         keyword_mask = keyword > 0
-    dense_list = _best_per_passage(index, _top(dense, mask, FUSE_K), FUSE_K)
-    keyword_list = _best_per_passage(index, _top(keyword, keyword_mask, FUSE_K), FUSE_K)
+    dense_list = _best_per_passage(index, _top(dense, mask), FUSE_K)
+    keyword_list = _best_per_passage(index, _top(keyword, keyword_mask), FUSE_K)
 
     fused: dict[str, float] = {}
     best_chunk: dict[str, tuple[int, int]] = {}  # passage -> (best rank seen, chunk index)

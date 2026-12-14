@@ -25,7 +25,7 @@ def test_rrf_mode_is_the_old_fusion_and_the_default():
 
 
 def test_the_frozen_config():
-    """freeze-fmqa-v1: chosen on the 90 tuning questions on the real graph. Changing it breaks the freeze."""
+    """freeze-fmqa-v2 (unchanged from v1): chosen on the 90 tuning questions on the real graph. Changing it breaks the freeze."""
     from engine.hybrid.arms import HYBRID_NO_WALK
     assert (HYBRID.vector_source, HYBRID.fusion, HYBRID.insert_slots, HYBRID.lift, HYBRID.support, HYBRID.rrf_k, HYBRID.vector_k) == \
         ("filtered", "bridge-insert", 1, 5.0, "any", 60, 50)

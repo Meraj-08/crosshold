@@ -51,6 +51,18 @@ function metricLabel(name: string, k?: number) {
   return k ? label.replace('@k', `@${k}`) : label
 }
 
+// Error and miss rates, unretrieved citations, latency and cost: lower is better. Everything else: higher is better.
+function lowerIsBetter(metric: string) {
+  return /^outcome_wrong_|missing_evidence|incomplete_chain|miss|citation_unretrieved|latency|cost/.test(metric)
+}
+
+// The best of `values` for `metric`, respecting its direction; undefined when no arm has a value.
+function bestValue(metric: string, values: (number | undefined | null)[]) {
+  const known = values.filter((v): v is number => v !== undefined && v !== null && !Number.isNaN(v))
+  if (!known.length) return undefined
+  return lowerIsBetter(metric) ? Math.min(...known) : Math.max(...known)
+}
+
 function fmt(value: number | undefined | null, digits = 3) {
   if (value === undefined || value === null || Number.isNaN(value)) return '—'
   return value.toFixed(digits)
@@ -162,7 +174,7 @@ function Result({ result }: { result: BenchmarkResult }) {
             <tbody>
               {arms.map((arm) => {
                 const r = result.arms[arm]
-                const best = (m: string) => Math.max(...arms.map((a) => result.arms[a].overall.metrics[m]?.mean ?? -Infinity))
+                const best = (m: string) => bestValue(m, arms.map((a) => result.arms[a].overall.metrics[m]?.mean))
                 const cost = r.overall.cost?.cost_usd as Stat | undefined
                 const latency = r.overall.cost?.latency_ms as Stat | undefined
                 return (
@@ -325,13 +337,13 @@ function Breakdown({ result, arms, dim, metric }: { result: BenchmarkResult; arm
         <tbody>
           {groups.map((g) => {
             const values = arms.map((a) => result.arms[a].by?.[dim]?.[g]?.metrics[metric]?.mean)
-            const top = Math.max(...values.map((v) => v ?? -Infinity))
+            const top = bestValue(metric, values)
             return (
               <tr key={g}>
                 <th>{g}</th>
                 <td className="num">{result.arms[arms[0]].by?.[dim]?.[g]?.n ?? '—'}</td>
                 {values.map((v, i) => (
-                  <td key={arms[i]} className={'num' + (v === top && arms.length > 1 ? ' best' : '')}>
+                  <td key={arms[i]} className={'num' + (v != null && v === top && arms.length > 1 ? ' best' : '')}>
                     <span className="cell-bar" style={{ width: `${Math.max(0, Math.min(1, (v ?? 0) / (metric === 'answer_score' ? 10 : 1))) * 100}%` }} />
                     {fmt(v)}
                   </td>

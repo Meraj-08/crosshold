@@ -1,6 +1,7 @@
 """Retrieval tests on a small hand-built graph in the in-memory store. No network, no model."""
 import dataclasses
 import json
+import re
 
 import pytest
 
@@ -271,11 +272,24 @@ def test_table_budget_matches_generation():
     assert shown == {"P1": P6} and "[P1] " + text in prompt
 
 
+def test_padded_table_that_fits_is_kept():
+    """Whitespace padding does not count: a wide table passage fits by its content, the same for budget and generation."""
+    from engine.generation.context import build_context
+
+    passage = dict(rows()[P6], text=("| Revenue" + " " * 20000 + "| 1,234 |\n") * 3)
+    text = passage_text(passage)
+    tokens = estimate_tokens("[P1] " + text)
+    assert tokens < 60 and len(text) > 4 * 6000
+    assert apply_budget([P6], {P6: text}, 1, 6000) == ([P6], tokens)
+    prompt, shown = build_context("Q", [passage], 6000)
+    assert shown == {"P1": P6} and "[P1] " + text in prompt
+
+
 def test_separator_can_push_second_passage_over_budget():
     from engine.generation.context import build_context
 
     first, second = rows()[P1], dict(rows()[P6])
-    while len("[P2] " + passage_text(second)) % 4:
+    while len(re.sub(r"\s+", " ", "[P2] " + passage_text(second))) % 4:  # whitespace runs count once
         second["text"] += "x"
     texts = {P1: passage_text(first), P6: passage_text(second)}
     limit = estimate_tokens("[P1] " + texts[P1]) + estimate_tokens("[P2] " + texts[P6])
@@ -284,3 +298,14 @@ def test_separator_can_push_second_passage_over_budget():
     prompt, shown = build_context("Q", [first, second], limit + 1)
     assert list(shown.values()) == [P1, P6]
     assert "[P1] " + texts[P1] + "\n\n[P2] " + texts[P6] in prompt
+
+
+def test_year_targets_the_labels_one_either_side():
+    from engine.graph.entry import _years
+    known = {2021, 2022, 2023, 2024}
+    assert _years("What did Disney report in 2024?", known) == ([2024], [2023, 2024])           # Y-1 and Y; no 2025 label
+    assert _years("What did Disney report in 2022?", known) == ([2022], [2021, 2022, 2023])     # Y-1, Y, Y+1
+    assert _years("Revenue from 2022 through 2024", known) == ([2022, 2023, 2024], [2021, 2022, 2023, 2024])  # range
+    assert _years("Revenue in 2023", {2024}) == ([2023], [2024])                              # only labels present
+    assert _years("Revenue in 2023", set()) == ([2023], [2022, 2023, 2024])                   # no known labels: all three
+    assert _years("No year here", known) == ([], [])

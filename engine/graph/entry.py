@@ -11,9 +11,12 @@ plus the company table in engine/ontology/schema.py.
       score    = idf(name tokens in question) * coverage
   An entity is an entry if coverage >= MIN_COVERAGE and the matched idf >= MIN_IDF. The best
   MAX_CONCEPTS by (score, id) are kept, and scores are scaled so the best is 1.
-- Years: 4-digit years in the question (a range "2022 through 2024" includes 2023). Because the
-  benchmark's year label is the file-name year and a 10-K for year Y is usually filed in Y+1,
-  year Y targets fiscal-year labels FY Y and FY Y+1. Years are a soft preference, never a filter.
+- Years: 4-digit years in the question (a range "2022 through 2024" includes 2023). The benchmark's
+  year label is the year in the file name, not the fiscal year the text discusses, and the two can
+  differ by one in either direction: a 10-K for fiscal year Y is usually filed, and labelled, Y+1,
+  but some files carry a label one year before the fiscal year they cover (Disney's FY2024 10-K is
+  the 2023-labelled file). So year Y targets labels FY Y-1, FY Y and FY Y+1, restricted to labels
+  present. Years are a soft preference here, never a filter.
 - Intents: keywords in the question that point at relation types (stake -> HOLDS_STAKE_IN, ...),
   used to order walk expansions.
 
@@ -162,7 +165,7 @@ def _years(question: str, known: set[int]) -> tuple[list[int], list[int]]:
     years = sorted({int(y) for y in _YEAR.findall(question)})
     if len(years) >= 2 and years[-1] - years[0] <= 5:
         years = list(range(years[0], years[-1] + 1))
-    labels = sorted({y for year in years for y in (year, year + 1) if not known or y in known})
+    labels = sorted({y for year in years for y in (year - 1, year, year + 1) if not known or y in known})
     return years, labels
 
 
