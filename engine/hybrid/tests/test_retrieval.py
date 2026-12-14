@@ -284,3 +284,14 @@ def test_separator_can_push_second_passage_over_budget():
     prompt, shown = build_context("Q", [first, second], limit + 1)
     assert list(shown.values()) == [P1, P6]
     assert "[P1] " + texts[P1] + "\n\n[P2] " + texts[P6] in prompt
+
+
+def test_year_targets_the_labels_one_either_side():
+    from engine.graph.entry import _years
+    known = {2021, 2022, 2023, 2024}
+    assert _years("What did Disney report in 2024?", known) == ([2024], [2023, 2024])           # Y-1 and Y; no 2025 label
+    assert _years("What did Disney report in 2022?", known) == ([2022], [2021, 2022, 2023])     # Y-1, Y, Y+1
+    assert _years("Revenue from 2022 through 2024", known) == ([2022, 2023, 2024], [2021, 2022, 2023, 2024])  # range
+    assert _years("Revenue in 2023", {2024}) == ([2023], [2024])                              # only labels present
+    assert _years("Revenue in 2023", set()) == ([2023], [2022, 2023, 2024])                   # no known labels: all three
+    assert _years("No year here", known) == ([], [])

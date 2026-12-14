@@ -138,14 +138,19 @@ class Filtered(VectorCase):
     def test_resolve_names_companies_and_year_labels(self):
         found = V.resolve("How did Chevron's stake in Angola change in 2023?", DS)
         self.assertEqual(found["companies"], ["CVX"])
-        self.assertEqual(found["fiscal_year_labels"], [2023, 2024])
+        self.assertEqual(found["fiscal_year_labels"], [2022, 2023, 2024])
+        self.assertEqual(V.resolve("Chevron in 2025", DS)["fiscal_year_labels"], [2024])  # only labels present
+
+    def test_year_filter_keeps_the_label_one_year_earlier(self):
+        out = [p for p, _ in V.search_filtered("Chevron Angola LNG interest in 2024", DS, 6)]
+        self.assertEqual(out[0], "CVX_2023_a")  # a 2024 question can need the 2023-labelled file
 
     def test_filter_ranks_only_named_companies_first(self):
         out = [p for p, _ in V.search_filtered("Sabal Trail Transmission stake held by Duke Energy and NextEra Energy", DS, 7)]
         self.assertEqual(set(out[:2]), {"DUK_2023_a", "NEE_2023_a"})
 
     def test_short_filtered_pool_is_filled_from_unfiltered_dense(self):
-        out = [p for p, _ in V.search_filtered("Chevron Angola LNG interest in 2024", DS, 6)]
+        out = [p for p, _ in V.search_filtered("Chevron Angola LNG interest in 2025", DS, 6)]
         self.assertEqual(len(out), 6)
         self.assertEqual(out[0], "CVX_2024_a")  # the 2024 label is the only CVX passage in the filter
         self.assertEqual(len(set(out)), 6)

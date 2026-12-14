@@ -59,7 +59,8 @@ in its context whose evidence is a returned passage, one hop each.
 
 **hybrid.**
 1. Entry nodes from the question text (`engine/graph/entry.py`): our companies by name, alias or
-   ticker; any other entity by idf-weighted name overlap; years (Y targets labels FY Y and FY Y+1);
+   ticker; any other entity by idf-weighted name overlap; years (Y targets labels FY Y-1, FY Y and FY Y+1:
+   file-name labels and fiscal years can differ by one either way);
    intent words that point at relation types.
 2. Graph candidates (`engine/graph/walk.py`), all through SelfGraph store calls:
    level 0, passages mentioning entry concepts and evidence of relations between entry nodes;

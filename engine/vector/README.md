@@ -30,8 +30,9 @@ Dense search over every chunk. No filter, no keyword signal, no reranker.
 ## `vector_filtered`: the strongest fair non-graph baseline
 
 1. **Resolve** the companies and years the question names, with the graph arms' own rules (`engine/graph/entry.py`): the eight companies
-   by name, alias or ticker; a year Y targets fiscal-year labels FY Y and FY Y+1, because the benchmark labels a 10-K by its file
-   year; a range includes the years between. The question text is the only input.
+   by name, alias or ticker; a year Y targets fiscal-year labels FY Y-1, FY Y and FY Y+1, because the benchmark labels a 10-K by
+   the year in its file name, which can differ from the fiscal year the text discusses by one in either direction (a 10-K for
+   fiscal year Y is usually the Y+1 file; Disney's FY2024 10-K is the 2023 file); a range includes the years between. The question text is the only input.
 2. **Filter** to chunks of those companies and labels. With no company named, every company; with no year, every year. This is a hard
    filter on purpose: the arm measures whether metadata filtering alone solves the task.
 3. **Fuse** dense top 100 and BM25 top 100 inside the filter by reciprocal rank fusion (k = 60), per passage.

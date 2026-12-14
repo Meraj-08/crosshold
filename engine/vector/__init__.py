@@ -15,8 +15,9 @@ keyword signal, no reranker. The required baseline.
 search_filtered: the strongest fair non-graph baseline.
   1. Resolve companies and years named in the question with the same rules the graph arms use
      (engine.graph.entry): our eight companies by name, alias or ticker; a year Y targets fiscal-year
-     labels FY Y and FY Y+1 (a 10-K for year Y is labelled by its file year), a range includes the
-     years between. Only labels present in the corpus are kept.
+     labels FY Y-1, FY Y and FY Y+1 (a file is labelled by the year in its name, which can differ from
+     the fiscal year the text discusses by one in either direction), a range includes the years
+     between. Only labels present in the corpus are kept.
   2. FILTER: only chunks of a resolved company and a resolved label compete. No company named: every
      company. No year named: every year. Unlike hybrid's preference, this is a hard filter: the arm
      exists to measure whether metadata filtering alone solves the task.
