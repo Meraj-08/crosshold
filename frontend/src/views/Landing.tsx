@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, ChevronDown, Pause, Play } from 'lucide-react'
+import { ArrowRight, CalendarRange, ChevronDown, CircleDashed, Pause, Play, Quote, Route } from 'lucide-react'
 import { iso } from './iso'
 import '@fontsource-variable/newsreader/opsz.css'
 import '../landing.css'
@@ -487,60 +487,103 @@ const FEATURES = [
   },
 ]
 
-/* ---------- why trust it: scoreboard and every number ---------- */
+/* ---------- benchmark: meters, head-to-head and every number ---------- */
 
-// All values from results/: FinMultiHopQA scores_v2_retrieval.json (1,948 test questions),
-// scores_v2_test_judged.json (360 judged) and Fin-RATE paper_comparison_retrieval.json (747 held out).
+// Every value is from results/: FinMultiHopQA scores_v2_retrieval.json (1,948 test questions) and
+// scores_v2_test_judged.json (360 judged), Fin-RATE paper_comparison_retrieval.json (747 held out).
 type Est = { v: number; lo: number; hi: number }
-type Diff = Est & { verdict: 'win' | 'tie' | 'loss' }
+type Verdict = 'win' | 'tie' | 'loss'
+type Diff = Est & { p: number; verdict: Verdict }
 const e = (v: number, lo: number, hi: number): Est => ({ v, lo, hi })
-const d = (v: number, lo: number, hi: number, verdict: Diff['verdict']): Diff => ({ v, lo, hi, verdict })
+const d = (v: number, lo: number, hi: number, p: number, verdict: Verdict): Diff => ({ v, lo, hi, p, verdict })
 
-const METRICS = [
+type Metric = {
+  id: string
+  tab: string
+  meta: string
+  scale: number
+  ours: Est
+  filter: Est
+  vector: Est
+  vsVector: Diff
+  vsFilter: Diff
+  h2h: { better: number; worse: number; same: number; n: number }
+  said: string
+}
+
+const METRICS: Metric[] = [
   {
     id: 'recall',
     tab: 'Evidence found',
     meta: 'Recall@10 · FinMultiHopQA · 1,948 test questions',
+    scale: 70,
     ours: e(58.4, 56.8, 60.0),
     filter: e(58.8, 57.2, 60.4),
     vector: e(43.0, 41.3, 44.7),
-    vsVector: d(15.5, 14.0, 16.9, 'win'),
-    vsFilter: d(-0.3, -0.8, 0.2, 'tie'),
+    vsVector: d(15.5, 14.0, 16.9, 1.6e-82, 'win'),
+    vsFilter: d(-0.3, -0.8, 0.2, 0.204, 'tie'),
+    h2h: { better: 721, worse: 143, same: 1084, n: 1948 },
+    said: 'questions where Crosshold found more of the evidence than vector RAG',
   },
   {
     id: 'chain',
     tab: 'Whole chain',
-    meta: 'Every gold passage in the top 10 · FinMultiHopQA · 1,948 test questions',
+    meta: 'Every needed passage in the top 10 · FinMultiHopQA · 1,948 test questions',
+    scale: 40,
     ours: e(33.8, 31.8, 36.0),
     filter: e(34.4, 32.3, 36.5),
     vector: e(22.1, 20.3, 24.0),
-    vsVector: d(11.7, 9.9, 13.5, 'win'),
-    vsFilter: d(-0.6, -1.3, 0.2, 'tie'),
+    vsVector: d(11.7, 9.9, 13.5, 1.3e-33, 'win'),
+    vsFilter: d(-0.6, -1.3, 0.2, 0.145, 'tie'),
+    h2h: { better: 292, worse: 64, same: 1592, n: 1948 },
+    said: 'questions where only Crosshold found every passage the answer needs',
   },
   {
     id: 'fmqa',
     tab: 'Correct answers',
-    meta: 'Fully correct, judged · FinMultiHopQA · 360 test questions',
+    meta: 'Fully correct, judged blind · FinMultiHopQA · 360 test questions',
+    scale: 20,
     ours: e(14.4, 11.2, 18.5),
     filter: e(14.2, 10.9, 18.1),
     vector: e(8.6, 6.1, 12.0),
-    vsVector: d(5.8, 2.7, 8.9, 'win'),
-    vsFilter: d(0.3, -2.2, 2.8, 'tie'),
+    vsVector: d(5.8, 2.7, 8.9, 0.00026, 'win'),
+    vsFilter: d(0.3, -2.2, 2.8, 0.827, 'tie'),
+    h2h: { better: 27, worse: 6, same: 327, n: 360 },
+    said: 'questions only Crosshold answered fully correctly',
   },
   {
     id: 'finrate',
     tab: 'Fin-RATE answers',
-    meta: 'Correct, judged with the paper’s prompt · Fin-RATE · 747 held-out questions',
+    meta: 'Correct, judged with the paper’s own prompt · Fin-RATE · 747 held-out questions',
+    scale: 15,
     ours: e(10.3, 8.3, 12.7),
     filter: e(10.0, 8.1, 12.4),
     vector: e(6.8, 5.2, 8.9),
-    vsVector: d(3.5, 1.8, 5.2, 'win'),
-    vsFilter: d(0.3, -1.1, 1.6, 'tie'),
+    vsVector: d(3.5, 1.8, 5.2, 8.9e-5, 'win'),
+    vsFilter: d(0.3, -1.1, 1.6, 0.695, 'tie'),
+    h2h: { better: 35, worse: 9, same: 703, n: 747 },
+    said: 'questions only Crosshold answered correctly',
   },
-] as const
+  {
+    id: 'mrr',
+    tab: 'First right passage',
+    meta: 'MRR@10 × 100 · FinMultiHopQA · 1,948 test questions',
+    scale: 70,
+    ours: e(55.0, 53.2, 56.7),
+    filter: e(57.8, 56.0, 59.6),
+    vector: e(40.5, 38.7, 42.3),
+    vsVector: d(14.5, 12.7, 16.3, 6.9e-49, 'win'),
+    vsFilter: d(-2.8, -3.8, -1.9, 1.4e-9, 'loss'),
+    h2h: { better: 862, worse: 338, same: 748, n: 1948 },
+    said: 'questions where Crosshold ranked the first right passage above vector RAG',
+  },
+]
 
+const VERDICT: Record<Verdict, string> = { win: 'A clear win', tie: 'A statistical tie', loss: 'A small loss' }
 const signed = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1)
 const range = (x: Est) => `${signed(x.lo)} to ${signed(x.hi)}`
+const pText = (p: number) => (p < 0.001 ? 'p < 0.001' : 'p ' + p.toFixed(3))
+const count = (n: number) => n.toLocaleString('en-US')
 
 /* A 5 × 7 dot-matrix numeral face, drawn as squares. */
 const GLYPHS: Record<string, string[]> = {
@@ -557,7 +600,7 @@ const GLYPHS: Record<string, string[]> = {
   '.': ['00', '00', '00', '00', '00', '11', '11'],
 }
 
-function DotNumber({ value, on }: { value: string; on?: boolean }) {
+function DotNumber({ value, on, className = '' }: { value: string; on?: boolean; className?: string }) {
   const cell = 10
   let x = 0
   const cells: { x: number; y: number }[] = []
@@ -568,7 +611,7 @@ function DotNumber({ value, on }: { value: string; on?: boolean }) {
     x += (g[0].length + 1) * cell
   }
   return (
-    <svg className={'l-dots' + (on ? ' on' : '')} viewBox={`0 0 ${x - cell} ${7 * cell}`} role="img" aria-label={value}>
+    <svg className={'l-dots ' + className + (on ? ' on' : '')} viewBox={`0 0 ${x - cell} ${7 * cell}`} role="img" aria-label={value}>
       {cells.map((p, k) => (
         <rect key={k} x={p.x + 1} y={p.y + 1} width={cell - 2} height={cell - 2} rx={1.5} style={{ animationDelay: (p.x / 4 + p.y) * 4 + 'ms' }} />
       ))}
@@ -576,19 +619,34 @@ function DotNumber({ value, on }: { value: string; on?: boolean }) {
   )
 }
 
+/* A segmented bar from zero: solid to the estimate, soft cells across the 95% interval. */
+const CELLS = 25
+function Meter({ x, scale, on }: { x: Est; scale: number; on?: boolean }) {
+  const at = (v: number) => Math.round((v / scale) * CELLS)
+  const [lo, mid, hi] = [at(x.lo), at(x.v), at(x.hi)]
+  return (
+    <div className={'l-meter' + (on ? ' on' : '')} aria-hidden>
+      {Array.from({ length: CELLS }, (_, i) => (
+        <i key={i} className={i < lo ? 'lit' : i < mid ? 'lit soft' : i < hi ? 'ci' : ''} style={{ animationDelay: i * 16 + 'ms' }} />
+      ))}
+    </div>
+  )
+}
+
 const SYSTEMS = [
-  { key: 'ours', name: 'Crosshold', note: 'company and year filter + graph paths' },
-  { key: 'filter', name: 'Filter only', note: 'company and year filter, no graph' },
+  { key: 'ours', name: 'Crosshold', note: 'filter + graph paths' },
+  { key: 'filter', name: 'Filter only', note: 'company and year, no graph' },
   { key: 'vector', name: 'Vector RAG', note: 'plain similarity search' },
 ] as const
 
 function Scoreboard() {
   const [i, setI] = useState(0)
   const m = METRICS[i]
+  const h = m.h2h
   return (
     <div className="l-board">
       <div className="l-board-top">
-        <div className="l-seg" role="tablist" aria-label="Metric">
+        <div className="l-seg" role="tablist" aria-label="Measure">
           {METRICS.map((x, k) => (
             <button key={x.id} role="tab" aria-selected={k === i} onClick={() => setI(k)}>
               {x.tab}
@@ -597,33 +655,174 @@ function Scoreboard() {
         </div>
         <span className="l-board-meta">{m.meta}</span>
       </div>
-      <div className="l-board-cols" key={m.id}>
-        {SYSTEMS.map((s) => {
-          const x = m[s.key]
-          return (
-            <div key={s.key} className={'l-board-col' + (s.key === 'ours' ? ' ours' : '')}>
-              <b>{s.name}</b>
-              <span>{s.note}</span>
-              <DotNumber value={x.v.toFixed(1)} on={s.key === 'ours'} />
-              <small>95% CI {x.lo.toFixed(1)} to {x.hi.toFixed(1)}</small>
-            </div>
-          )
-        })}
+
+      <div className="l-board-grid" key={m.id}>
+        <div className="l-rows">
+          {SYSTEMS.map((s) => {
+            const x = m[s.key]
+            return (
+              <div key={s.key} className={'l-row' + (s.key === 'ours' ? ' ours' : '')}>
+                <div className="l-row-name">
+                  <b>{s.name}</b>
+                  <span>{s.note}</span>
+                </div>
+                <Meter x={x} scale={m.scale} on={s.key === 'ours'} />
+                <div className="l-row-num">
+                  <DotNumber value={x.v.toFixed(1)} on={s.key === 'ours'} />
+                  <small>
+                    {x.lo.toFixed(1)} to {x.hi.toFixed(1)}
+                  </small>
+                </div>
+              </div>
+            )
+          })}
+          <p className="l-scale">
+            <span>0</span>
+            From zero · soft cells show the 95% interval
+            <span>{m.scale}</span>
+          </p>
+        </div>
+
+        <aside className="l-stat">
+          <DotNumber value={String(h.better)} on className="big" />
+          <p>
+            {m.said}. <b>{count(h.worse)}</b> went the other way and <b>{count(h.same)}</b> tied, out of{' '}
+            {count(h.n)}.
+          </p>
+          <ul className="l-verdicts">
+            {(
+              [
+                ['vector RAG', m.vsVector],
+                ['filter only', m.vsFilter],
+              ] as const
+            ).map(([who, x]) => (
+              <li key={who}>
+                <em className={x.verdict}>{VERDICT[x.verdict]}</em>
+                <span>
+                  vs {who}: <b>{signed(x.v)}</b>, 95% CI {range(x)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </aside>
       </div>
-      <div className="l-board-verdicts">
-        <p>
-          <em className="win">A clear win</em>
-          <span>
-            Crosshold minus vector RAG: <b>{signed(m.vsVector.v)}</b>, 95% CI <b>{range(m.vsVector)}</b>
-          </span>
-        </p>
-        <p>
-          <em className="tie">A statistical tie</em>
-          <span>
-            Crosshold minus filter only: <b>{signed(m.vsFilter.v)}</b>, 95% CI <b>{range(m.vsFilter)}</b>
-          </span>
-        </p>
+    </div>
+  )
+}
+
+function Trust() {
+  return (
+    <section id="trust" className="l-section l-trust">
+      <div className="l-wrap">
+        <Reveal>
+          <p className="l-eyebrow">Benchmark · FinMultiHopQA and Fin-RATE</p>
+          <h2>
+            Ahead of vector RAG on every test. <mark className="l-mark">And every answer shows its source.</mark>
+          </h2>
+          <p className="l-sub">
+            Three systems answered the same held-out questions from SEC filings, with the same answer model and the
+            same blind judge. Crosshold beats plain vector RAG on every measure. A company and year filter alone does
+            as well, and we publish that as it came out.
+          </p>
+        </Reveal>
+        <Reveal delay={100}>
+          <Scoreboard />
+        </Reveal>
+        <Reveal delay={150} className="l-notes">
+          <div>
+            <b>
+              <i className="win" />
+              Where it wins
+            </b>
+            <p>Every measure beats plain vector RAG, on paired tests over the same questions.</p>
+          </div>
+          <div>
+            <b>
+              <i className="tie" />
+              Where it ties
+            </b>
+            <p>
+              The company and year filter alone finds as much evidence and answers as well. The graph adds the path
+              you can see between companies.
+            </p>
+          </div>
+          <div>
+            <b>
+              <i className="loss" />
+              Where it loses
+            </b>
+            <p>
+              It ranks the first right passage slightly lower than the filter alone. The Fin-RATE paper’s own
+              pipeline answers twice as often correctly, by reading about six times the filing text.
+            </p>
+          </div>
+        </Reveal>
+        <Reveal delay={200} className="l-trust-links">
+          <a className="l-btn l-btn-ghost" href="#numbers" onClick={(ev) => scrollTo(ev, 'numbers')}>
+            See every number <ArrowRight size={17} />
+          </a>
+          <a className="l-link" href="#/benchmarks">
+            Explore every run in the app <ArrowRight size={16} />
+          </a>
+        </Reveal>
       </div>
+    </section>
+  )
+}
+
+/* ---------- every number ---------- */
+
+const PRICE = [
+  { name: 'Crosshold', note: 'filter + graph paths', acc: e(10.3, 8.3, 12.7), tokens: 8321, cost: 0.023, kind: 'ours' },
+  { name: 'Filter only', note: 'company and year filter', acc: e(10.0, 8.1, 12.4), tokens: 8291, cost: 0.023, kind: '' },
+  { name: 'Vector RAG', note: 'plain similarity search', acc: e(6.8, 5.2, 8.9), tokens: 8026, cost: 0.022, kind: '' },
+  { name: 'Paper pipeline', note: 'VF+R, top 5 whole sections', acc: e(20.6, 17.9, 23.7), tokens: 51141, cost: 0.109, kind: 'paper' },
+  { name: 'Paper pipeline, BM25', note: 'BM25+R, 200-question sample', acc: e(31.0, 25.0, 37.7), tokens: 153659, cost: 0.316, kind: 'paper' },
+]
+
+function PriceChart() {
+  const cols = [
+    { title: 'Correct answers', max: 40, val: (r: (typeof PRICE)[number]) => r.acc.v, label: (r: (typeof PRICE)[number]) => r.acc.v.toFixed(1) + '%' },
+    { title: 'Filing text per answer', max: 160000, val: (r: (typeof PRICE)[number]) => r.tokens, label: (r: (typeof PRICE)[number]) => (r.tokens / 1000).toFixed(1) + 'k tokens' },
+    { title: 'Cost per answer', max: 0.35, val: (r: (typeof PRICE)[number]) => r.cost, label: (r: (typeof PRICE)[number]) => '$' + r.cost.toFixed(3) },
+  ]
+  return (
+    <div className="l-tcard l-price">
+      <h3>What more filing text buys on Fin-RATE</h3>
+      <p className="l-price-sub">
+        The paper’s pipelines read whole filing sections. They answer two to three times as often correctly, and read 6
+        to 18 times the text at 5 to 14 times the cost per answer. Same answer model and judge for every row.
+      </p>
+      <div className="l-price-grid" role="table">
+        <div className="l-price-head" role="row">
+          <span role="columnheader">System</span>
+          {cols.map((c) => (
+            <span key={c.title} role="columnheader">
+              {c.title}
+            </span>
+          ))}
+        </div>
+        {PRICE.map((r) => (
+          <div key={r.name} className={'l-price-row ' + r.kind} role="row">
+            <span role="cell">
+              <b>{r.name}</b>
+              <small>{r.note}</small>
+            </span>
+            {cols.map((c, k) => (
+              <span key={c.title} role="cell" className="l-hbar">
+                <span className="track">
+                  <i style={{ width: (c.val(r) / c.max) * 100 + '%' }} />
+                  {k === 0 && (
+                    <s style={{ left: (r.acc.lo / c.max) * 100 + '%', width: ((r.acc.hi - r.acc.lo) / c.max) * 100 + '%' }} />
+                  )}
+                </span>
+                <em>{c.label(r)}</em>
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="l-price-foot">Lines on the first column show the 95% interval. The BM25 pipeline was judged on a 200-question sample, so its interval is wider.</p>
     </div>
   )
 }
@@ -645,39 +844,47 @@ const dcell = (x: Diff | null) =>
     <span className={'l-diff ' + x.verdict}>
       {signed(x.v)}
       <span>{range(x)}</span>
+      <span>{pText(x.p)}</span>
     </span>
   ) : (
     <i>not run</i>
   )
+
+const onlyFinrate = <T,>(x: T) => METRICS.map((m) => (m.id === 'finrate' ? x : null))
 
 function EveryNumber() {
   const rows = [
     { name: 'Crosshold', note: 'filter + graph paths', vals: METRICS.map((m) => m.ours) },
     { name: 'Filter only', note: 'company and year filter', vals: METRICS.map((m) => m.filter) },
     { name: 'Vector RAG', note: 'plain similarity search', vals: METRICS.map((m) => m.vector) },
-    { name: 'Fin-RATE paper pipeline', note: 'top 5 whole sections, about 6× the text', vals: [null, null, null, e(20.6, 17.9, 23.7)] },
+    { name: 'Fin-RATE paper pipeline', note: 'VF+R, top 5 whole sections', vals: onlyFinrate(e(20.6, 17.9, 23.7)) },
+    { name: 'Fin-RATE paper pipeline, BM25', note: 'BM25+R, 200-question sample', vals: onlyFinrate(e(31.0, 25.0, 37.7)) },
   ]
   const diffs = [
     { name: 'Crosshold minus vector RAG', vals: METRICS.map((m) => m.vsVector) },
     { name: 'Crosshold minus filter only', vals: METRICS.map((m) => m.vsFilter) },
-    { name: 'Crosshold minus Fin-RATE paper pipeline', vals: [null, null, null, d(-10.3, -13.5, -7.1, 'loss')] },
+    { name: 'Crosshold minus paper pipeline', vals: onlyFinrate(d(-10.3, -13.5, -7.1, 4.8e-10, 'loss')) },
+    { name: 'Crosshold minus paper pipeline, BM25', vals: onlyFinrate(d(-20.5, -27.1, -13.9, 1.8e-8, 'loss')) },
   ]
+  const head = (first: string) => (
+    <thead>
+      <tr>
+        <th>{first}</th>
+        {METRICS.map((m) => (
+          <th key={m.id} className="num">
+            {m.tab}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  )
   return (
     <>
       <div className="l-tcard">
         <h3>Held-out results, each system run once</h3>
         <div className="l-table-wrap">
           <table className="l-table">
-            <thead>
-              <tr>
-                <th>System</th>
-                {METRICS.map((m) => (
-                  <th key={m.id} className="num">
-                    {m.tab}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            {head('System')}
             <tbody>
               {rows.map((r) => (
                 <tr key={r.name} className={r.name === 'Crosshold' ? 'ours' : ''}>
@@ -700,16 +907,7 @@ function EveryNumber() {
         <h3>Paired differences on the same questions, in points</h3>
         <div className="l-table-wrap">
           <table className="l-table">
-            <thead>
-              <tr>
-                <th>Difference</th>
-                {METRICS.map((m) => (
-                  <th key={m.id} className="num">
-                    {m.tab}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            {head('Difference')}
             <tbody>
               {diffs.map((r) => (
                 <tr key={r.name}>
@@ -731,48 +929,12 @@ function EveryNumber() {
   )
 }
 
-function Trust() {
-  return (
-    <section id="trust" className="l-section l-trust">
-      <div className="l-wrap">
-        <Reveal>
-          <p className="l-eyebrow">Benchmark · FinMultiHopQA and Fin-RATE</p>
-          <h2>
-            Graph vs vector RAG, <mark className="l-mark">measured in the open.</mark>
-          </h2>
-          <p className="l-sub">
-            Three systems answered the same held-out questions from SEC filings, with the same answer model and the same
-            judge. Crosshold clearly beats plain vector RAG. It ties a simple company and year filter, and we
-            publish that as it came out.
-          </p>
-        </Reveal>
-        <Reveal delay={100}>
-          <Scoreboard />
-        </Reveal>
-        <Reveal delay={150} className="l-notes">
-          <div>
-            <b>Where it wins</b>
-            <p>Every metric beats plain vector RAG, on paired tests over the same questions.</p>
-          </div>
-          <div>
-            <b>Where it ties</b>
-            <p>
-              The company and year filter alone does as well. It drives most of the gain. The graph adds the visible
-              path between companies, not extra recall.
-            </p>
-          </div>
-          <div>
-            <b>Where it loses</b>
-            <p>
-              Our run of the Fin-RATE paper’s own pipeline reads about six times more filing text. It answers 20.6%
-              correctly against our 10.3%, at about five times the cost per answer.
-            </p>
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  )
-}
+const METHOD = [
+  { title: 'Held out', text: 'Tuning used a separate development split. Every number here is from questions the system never saw while it was built.' },
+  { title: 'Same model, same budget', text: 'Every system answers with Claude Sonnet 5.5 from the same number of retrieved passages.' },
+  { title: 'Blind judge', text: 'Answers are shuffled and deduplicated before judging, so the judge never knows which system wrote one.' },
+  { title: 'Paired statistics', text: 'Every difference is paired over the same questions and shown with its 95% interval and p-value.' },
+]
 
 function Numbers() {
   return (
@@ -780,16 +942,167 @@ function Numbers() {
       <div className="l-wrap">
         <Reveal>
           <h2>Every number.</h2>
-          <p className="l-sub">
-            Percentages with 95% intervals. Differences are paired over the same questions. The judge saw the
-            question, the reference and one answer, never which system wrote it.
-          </p>
+          <p className="l-sub">Percentages with 95% intervals, the paired differences behind every verdict, and the losses.</p>
+        </Reveal>
+        <Reveal delay={80} className="l-method">
+          {METHOD.map((m, k) => (
+            <div key={m.title}>
+              <span>{String(k + 1).padStart(2, '0')}</span>
+              <b>{m.title}</b>
+              <p>{m.text}</p>
+            </div>
+          ))}
         </Reveal>
         <Reveal delay={100}>
           <EveryNumber />
-          <a className="l-link" href="#/benchmarks">
-            Explore every run in the app <ArrowRight size={16} />
-          </a>
+        </Reveal>
+        <Reveal delay={100}>
+          <PriceChart />
+        </Reveal>
+      </div>
+    </section>
+  )
+}
+
+/* ---------- plain answers vs checked answers ---------- */
+
+const COMPARE = [
+  {
+    plain: 'A confident paragraph.',
+    Icon: Route,
+    ours: (
+      <>
+        A <mark>path you can follow</mark>: one company, the asset or deal, then the other company, each link from a
+        filing.
+      </>
+    ),
+  },
+  {
+    plain: 'Sources you still have to find.',
+    Icon: Quote,
+    ours: (
+      <>
+        <mark>Numbered citations</mark> to the filing and page, one click from each claim.
+      </>
+    ),
+  },
+  {
+    plain: 'Mixes up companies and years.',
+    Icon: CalendarRange,
+    ours: (
+      <>
+        Search <mark>scoped to the right company and fiscal year</mark> before it reads a word.
+      </>
+    ),
+  },
+  {
+    plain: 'Fills a gap with a guess.',
+    Icon: CircleDashed,
+    ours: (
+      <>
+        <mark>Says which part is missing</mark> when the filings it read do not cover it.
+      </>
+    ),
+  },
+]
+
+function Compare() {
+  return (
+    <section className="l-section l-compare-section">
+      <div className="l-wrap">
+        <Reveal>
+          <h2>
+            An answer is only as good as <mark className="l-mark">its sources.</mark>
+          </h2>
+          <p className="l-sub">
+            Analysts check every figure. An answer that cannot be traced to a filing creates work instead of saving it.
+            Crosshold is built the other way round.
+          </p>
+        </Reveal>
+        <Reveal delay={100} className="l-compare">
+          <div className="l-compare-head">
+            <span>A typical chatbot answer</span>
+            <span className="ours">
+              <img src="/favicon.svg" alt="" width="18" height="18" /> A Crosshold answer
+            </span>
+          </div>
+          {COMPARE.map(({ plain, Icon, ours }) => (
+            <div key={plain} className="l-compare-row">
+              <p className="plain">{plain}</p>
+              <p className="ours">
+                <Icon size={22} strokeWidth={2} />
+                <span>{ours}</span>
+              </p>
+            </div>
+          ))}
+        </Reveal>
+      </div>
+    </section>
+  )
+}
+
+/* ---------- questions ---------- */
+
+const REPO = 'https://github.com/Meraj-08/crosshold'
+
+const FAQ: [string, ReactNode][] = [
+  [
+    'What does Crosshold do?',
+    'It reads SEC filings, links the companies, assets and deals they describe, and answers questions that span several companies or years. Every claim cites the filing passage it came from.',
+  ],
+  [
+    'Which companies does it cover?',
+    'The filings in two benchmarks. FinMultiHopQA covers ConocoPhillips, Chevron, Disney, Duke Energy, General Motors, NextEra Energy, Southern Co. and ExxonMobil. Fin-RATE covers Valero, Phillips 66, Ralph Lauren, VF Corp. and FIGS.',
+  ],
+  [
+    'Can it invent a citation?',
+    'Citations can only point at passages Crosshold retrieved and showed the model. A citation that matches none of them is dropped before you see the answer. The wording can still be wrong, which is why every claim opens its passage.',
+  ],
+  [
+    'How accurate is it?',
+    'Fully correct answers are rare on these hard multi-company tests: 14.4% on FinMultiHopQA and 10.3% on Fin-RATE. More than half of Fin-RATE answers are at least partly right. Every number, with its interval, is above.',
+  ],
+  [
+    'How did you keep the benchmark fair?',
+    'Questions were held out, and tuning used a separate development split. Every system had the same answer model and passage budget. Answers were shuffled and judged blind. Differences are paired over the same questions, and the losses are published with the wins.',
+  ],
+  [
+    'Why is it slower than plain search?',
+    'It narrows the search to the right companies and years and walks the graph before it answers. In the judged run the median answer took about 21 seconds, against 8.5 for plain vector RAG.',
+  ],
+  [
+    'Is it investment advice?',
+    'No. Crosshold supports research. It knows only what the filings it has read say, so a missing link is not proof that none exists.',
+  ],
+  [
+    'Can I run it myself?',
+    <>
+      Yes. The code, the evaluation scripts and every result file are on <a href={REPO}>GitHub</a>.
+    </>,
+  ],
+]
+
+function Questions() {
+  return (
+    <section id="faq" className="l-section l-faq-section">
+      <div className="l-wrap l-faq-grid">
+        <Reveal>
+          <h2>Questions worth asking.</h2>
+          <p className="l-sub">
+            What it does, where the filings come from and how we measured it. Something missing?{' '}
+            <a href={REPO + '/issues'}>Open an issue on GitHub.</a>
+          </p>
+        </Reveal>
+        <Reveal delay={100} className="l-faq">
+          {FAQ.map(([q, a], k) => (
+            <details key={q} open={k === 0}>
+              <summary>
+                {q}
+                <i aria-hidden />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
         </Reveal>
       </div>
     </section>
@@ -797,6 +1110,50 @@ function Numbers() {
 }
 
 /* ---------- page ---------- */
+
+const FOOTER: [string, [string, string][]][] = [
+  ['Product', [['Ask a question', '#/ask'], ['Filing history', '#/history'], ['Benchmarks', '#/benchmarks']]],
+  ['Method', [['How it works', '#how'], ['Benchmark', '#trust'], ['Every number', '#numbers'], ['Questions', '#faq']]],
+  ['Sources', [['Fin-RATE paper', 'https://arxiv.org/abs/2602.07294'], ['Datasets', REPO + '/tree/main/datasets'], ['Result files', REPO + '/tree/main/results']]],
+  ['Project', [['GitHub', REPO], ['Reproduce the results', REPO + '/tree/main/evaluation']]],
+]
+
+// Footer links are numbered like citations, counting across columns.
+const FOOTER_START = FOOTER.map((_, k) => FOOTER.slice(0, k).reduce((sum, [, links]) => sum + links.length, 0))
+
+function Footer() {
+  return (
+    <footer className="l-footer">
+      <div className="l-wrap">
+        <div className="l-footer-cols">
+          {FOOTER.map(([title, links], col) => (
+            <div key={title}>
+              <b>{title}</b>
+              <ul>
+                {links.map(([label, href], k) => {
+                  const n = FOOTER_START[col] + k + 1
+                  const local = href.startsWith('#') && !href.startsWith('#/')
+                  return (
+                    <li key={label}>
+                      <a href={href} onClick={local ? (ev) => scrollTo(ev, href.slice(1)) : undefined}>
+                        <span>[{n}]</span>
+                        {label}
+                      </a>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="l-footer-base">
+          <span>Built on HydraDB and SelfGraph for the HydraDB “Prove It” hackathon, 2026.</span>
+          <span>A research tool, not investment advice.</span>
+        </div>
+      </div>
+    </footer>
+  )
+}
 
 export function Landing() {
   return (
@@ -808,11 +1165,14 @@ export function Landing() {
             Crosshold
           </a>
           <nav aria-label="Site">
-            <a href="#how" onClick={(e) => scrollTo(e, 'how')}>
+            <a href="#how" onClick={(ev) => scrollTo(ev, 'how')}>
               How it works
             </a>
-            <a href="#trust" onClick={(e) => scrollTo(e, 'trust')}>
-              Why trust it
+            <a href="#trust" onClick={(ev) => scrollTo(ev, 'trust')}>
+              Benchmark
+            </a>
+            <a href="#faq" onClick={(ev) => scrollTo(ev, 'faq')}>
+              Questions
             </a>
           </nav>
           <a className="l-btn l-btn-sm" href="#/ask">
@@ -823,6 +1183,7 @@ export function Landing() {
 
       <main>
         <Hero />
+        <Compare />
         <HowItWorks />
 
         <section className="l-section l-features-section">
@@ -849,38 +1210,28 @@ export function Landing() {
 
         <Trust />
         <Numbers />
+        <Questions />
 
         <section className="l-cta">
           <div className="l-wrap">
             <Reveal>
-              <h2>Ask it something you’d have to check.</h2>
+              <h2>
+                Every answer should <mark className="l-mark">stand on a filing.</mark>
+              </h2>
               <div className="l-cta-row">
                 <a className="l-btn" href="#/ask">
-                  Open Crosshold <ArrowRight size={18} />
+                  Ask a question <ArrowRight size={18} />
                 </a>
-                <a className="l-btn l-btn-ghost" href="#/benchmarks">
-                  View benchmarks
+                <a className="l-btn l-btn-ghost" href={REPO}>
+                  View on GitHub
                 </a>
               </div>
-              <p className="l-disclaimer">
-                Crosshold supports research and does not give investment advice. It knows only what the filings it has
-                read say, so a missing link is not proof that none exists.
-              </p>
             </Reveal>
           </div>
         </section>
       </main>
 
-      <footer className="l-footer">
-        <div className="l-wrap l-footer-inner">
-          <span>Crosshold · Built on HydraDB and SelfGraph</span>
-          <span>
-            <a href="#/benchmarks">Benchmarks</a>
-            <a href="#/history">Filing history</a>
-            <a href="https://github.com/Meraj-08/crosshold">GitHub</a>
-          </span>
-        </div>
-      </footer>
+      <Footer />
     </div>
   )
 }
