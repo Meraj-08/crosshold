@@ -129,12 +129,12 @@ ran after the judge finished, and our own scoring overlapped its first minute (m
 | `vector_filtered` | 1.86 s | 2.26 s | 2.45 s | 4.3 / 6.5 / 7.1 |
 | `selfgraph_stock` (n = 50) | 9.18 s | 10.98 s | 11.32 s | 3.5 / 4.5 / 6.4 |
 | `hybrid` (n = 100) | 4.59 s | 6.01 s | 6.45 s | 3.8 / 5.1 / 7.8 |
-| `hybrid_no_walk` (n = 100) | **pending (machine load)** | | | all 3 attempts passed load 8; see below |
+| `hybrid_no_walk` (n = 100) | 3.99 s | 4.78 s | 5.23 s | 4.8 / 5.7 / 6.5 |
 
-`hybrid_no_walk`, **indicative only** (not a measurement under the rules): its three attempts in the 00:00–00:45 IST
-quiet window each saw the 1-minute load pass 8 (max 10.5, 10.4, 11.8; 21, 15 and 35 of 100 questions above 8). Their
-p50 / p90 / p95 were 3.67 / 4.97 / 5.41 s, 3.63 / 4.77 / 5.10 s and 3.98 / 5.59 / 6.51 s. `hybrid` passed in the same
-window, and earlier, under heavier load, two 150-question `hybrid` attempts were flagged (load to 25 and 45).
+`hybrid_no_walk` was measured on its fourth attempt (01:38 IST, same seeded 100-question sample and rules; a snapshot
+of the top CPU processes was set to be saved whenever the load passed 8, and none was needed). Its three earlier
+attempts in the 00:00–00:45 IST window each saw the 1-minute load pass 8 (max 10.5, 10.4, 11.8) and are not used.
+Earlier, under heavier load, two 150-question `hybrid` attempts were flagged as well (load to 25 and 45).
 
 An earlier pass with the graph arms running in parallel and under heavy machine load is not used.
 
