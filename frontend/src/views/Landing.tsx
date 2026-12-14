@@ -803,14 +803,14 @@ const CHARTS: Chart[] = [
   {
     id: 'finrate',
     title: 'Correct answers on Fin-RATE',
-    sub: '747 held-out questions, judged with the paper’s prompt · filing text read per answer below each bar',
+    sub: '747 held-out questions, judged with the paper’s prompt · filing text read per answer under each name',
     scale: 40,
     unit: '%',
     wide: true,
     bars: [
       ...three(metric('finrate'), ['8.3k tokens', '8.3k tokens', '8.0k tokens']),
       { name: 'Paper, VF+R', x: e(20.6, 17.9, 23.7), kind: 'paper', note: '51k tokens' },
-      { name: 'Paper, BM25+R', x: e(31.0, 25.0, 37.7), kind: 'paper', note: '154k tokens · n = 200' },
+      { name: 'Paper, BM25+R', x: e(31.0, 25.0, 37.7), kind: 'paper', note: '154k tokens · n\u00a0=\u00a0200' },
     ],
     diffs: [...versus(metric('finrate')), ['paper, VF+R', d(-10.3, -13.5, -7.1, 4.8e-10, 'loss')]],
   },
@@ -831,19 +831,19 @@ function BarChart({ c }: { c: Chart }) {
         {c.bars.map((b, k) => (
           <div
             key={b.name}
-            className={'l-bc-col ' + b.kind}
+            className={'l-bc-row ' + b.kind}
             style={{ ['--k' as string]: k }}
             title={`${b.name}: ${fmt(b.x.v)}, 95% CI ${fmt(b.x.lo)} to ${fmt(b.x.hi)}`}
           >
-            <div className="l-bc-area">
-              <i style={{ height: pct(b.x.v) }} />
-              <s style={{ bottom: pct(b.x.lo), height: ((b.x.hi - b.x.lo) / c.scale) * 100 + '%' }} />
-              <em style={{ bottom: `calc(${pct(b.x.hi)} + 6px)` }}>{fmt(b.x.v)}</em>
-            </div>
             <span className="l-bc-name">
               {b.name}
               {b.note && <small>{b.note}</small>}
             </span>
+            <span className="l-bc-track">
+              <i style={{ width: pct(b.x.v) }} />
+              <s style={{ left: pct(b.x.lo), width: ((b.x.hi - b.x.lo) / c.scale) * 100 + '%' }} />
+            </span>
+            <em>{fmt(b.x.v)}</em>
           </div>
         ))}
       </div>
