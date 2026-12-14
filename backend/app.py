@@ -139,6 +139,27 @@ def create_app(root=None, engine=None):
                            answers=[records[name] for name in answered],
                            missing_arms=[name for name, r in records.items() if not r])
 
+    @app.get("/questions")
+    def questions(dataset: str = Query(...), q: Optional[str] = Query(None), answered: bool = Query(False),
+                  limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
+        """Question ids and text from the questions file, with the arms that have a saved answer for each.
+        q filters by case-insensitive substring of the id or the text; answered=true keeps answered questions only."""
+        store.check_dataset(dataset)
+        texts = store.questions(dataset)
+        arms = store.arms(dataset)
+        answered_by = {name: store.answers(dataset, name) for name in arms}
+        ids = list(texts) if texts is not None else []
+        ids += sorted({qid for records in answered_by.values() for qid in records} - set(ids))
+        rows = [{"question_id": qid, "question": (texts or {}).get(qid),
+                 "arms": [name for name in arms if qid in answered_by[name]]} for qid in ids]
+        if q:
+            needle = q.lower()
+            rows = [r for r in rows if needle in r["question_id"].lower() or needle in (r["question"] or "").lower()]
+        if answered:
+            rows = [r for r in rows if r["arms"]]
+        return saved_reply(dataset, has_standin(arms), questions_file=texts is not None, total=len(rows),
+                           offset=offset, questions=rows[offset:offset + limit], arms=arms)
+
     # ---- served by the engine ----
 
     @app.post("/ask")

@@ -47,6 +47,56 @@ class Case(unittest.TestCase):
         return response.json()
 
 
+class VectorHistory(Case):
+    def engine(self, history):
+        return GenerationEngine(Store(self.root), CountingRetrieve(PATHS),
+                                lambda dataset: fake_client(self.root / ".cache" / "generation" / dataset, Transport()),
+                                model=PRICED_MODEL, mode="api", history=history)
+
+    def test_a_history_function_serves_history_and_it_is_not_placeholder(self):
+        calls = []
+        def history(dataset, company, topic, as_of, corpus):
+            calls.append((dataset, company, topic, as_of, len(corpus)))
+            return [{"fiscal_year": 2023, "filing_type": "10-K", "filing_date": None, "public_as_of": None,
+                     "disclosures": [{"passage_id": IDS[0], "summary": "An extract."}]}]
+        client = TestClient(create_app(root=self.root, engine=self.engine(history)))
+        body = client.get("/history", params={"dataset": FM, "company": "DIS", "topic": "parks"}).json()
+        self.assertEqual((body["placeholder"], "notice" in body), (False, False))
+        self.assertEqual(body["periods"][0]["disclosures"][0]["summary"], "An extract.")
+        self.assertEqual(calls, [(FM, "DIS", "parks", None, len(CORPUS))])
+        self.assertEqual(client.get("/health").json()["engine"]["placeholder_routes"], [])
+
+    def test_selected_from_the_environment(self):
+        from engine.vector.history import history
+        store = Store(self.root)
+        engine = from_environment(store, {"CROSSHOLD_ENGINE": "generation", "CROSSHOLD_HISTORY": "vector"})
+        self.assertIs(engine._real_history, history)
+        self.assertIsNone(from_environment(store, {"CROSSHOLD_ENGINE": "generation"})._real_history)
+        with self.assertRaises(ValueError):
+            from_environment(store, {"CROSSHOLD_ENGINE": "generation", "CROSSHOLD_HISTORY": "graph"})
+
+
+class ArmRouting(Case):
+    def test_each_arm_uses_its_own_retriever_and_is_labelled_with_it(self):
+        graph_arm, vector_arm = CountingRetrieve(PATHS), CountingRetrieve([])
+        engine = GenerationEngine(Store(self.root), CountingRetrieve([]),
+                                  lambda dataset: fake_client(self.root / ".cache" / "generation" / dataset, Transport(citations=["P2"])),
+                                  model=PRICED_MODEL, mode="api", retrievers={"hybrid": graph_arm, "vector": vector_arm})
+        client = TestClient(create_app(root=self.root, engine=engine))
+        hybrid = self.ask(client, arm="hybrid", question="Q one")["answer"]
+        vector = self.ask(client, arm="vector", question="Q two")["answer"]
+        self.assertEqual((hybrid["arm"], hybrid["graph_paths"], vector["arm"], vector["graph_paths"]), ("hybrid", PATHS, "vector", []))
+        self.assertEqual((graph_arm.calls, vector_arm.calls), (["Q one"], ["Q two"]))
+        self.assertEqual(client.get("/health").json()["engine"]["arms"], ["hybrid", "vector"])
+
+    def test_contract_arms_from_the_environment(self):
+        engine = from_environment(Store(self.root), {"CROSSHOLD_ENGINE": "generation", "CROSSHOLD_ARMS": "contract"})
+        self.assertEqual(sorted(engine.retrievers), ["hybrid", "hybrid_no_walk", "selfgraph_stock", "vector", "vector_filtered"])
+        self.assertEqual(engine.retrieve_name, "engine.generation.standin:retrieve")  # the default retriever keeps its own name
+        with self.assertRaises(ValueError):
+            from_environment(Store(self.root), {"CROSSHOLD_ENGINE": "generation", "CROSSHOLD_ARMS": "all"})
+
+
 class RealParts(Case):
     def test_bound_offline_retriever_keeps_its_stand_in_name(self):
         retrieve = CountingRetrieve(PATHS)
@@ -88,7 +138,7 @@ class RealParts(Case):
     def test_health_describes_the_engine(self):
         self.assertEqual(self.app().get("/health").json()["engine"],
                          {"name": "generation", "placeholder": False, "model": PRICED_MODEL, "retrieve": "retrieve", "mode": "api",
-                          "placeholder_routes": ["history"]})
+                          "arms": [], "placeholder_routes": ["history"]})
 
     def test_a_repeated_question_is_answered_from_disk(self):
         client = self.app()
@@ -149,7 +199,7 @@ class Selection(Case):
             client = TestClient(create_app())
         self.assertEqual(client.get("/health").json()["engine"],
                          {"name": "generation", "placeholder": True, "model": "stand-in", "retrieve": R.STAND_IN_RETRIEVE,
-                          "mode": "stand-in", "placeholder_routes": ["ask", "graph", "history"]})
+                          "mode": "stand-in", "arms": [], "placeholder_routes": ["ask", "graph", "history"]})
         body = self.ask(client, arm="hybrid", top_k=3)
         self.assertEqual((body["placeholder"], body["notice"]), (True, PLACEHOLDER_NOTICE))
         self.assertEqual(body["answer"]["arm"], "standin")              # never the arm that was asked for

@@ -80,16 +80,15 @@ and cost and latency per question. The full protocol is in [docs/DESIGN.md](docs
 | --- | --- |
 | [contracts/](contracts/README.md) | Passage, retrieval and answer formats, arm names, shared evaluation rules |
 | [datasets/](datasets/) | One adapter and one frozen slice per benchmark |
-| `engine/` | Extraction, graph retrieval, vector retrieval, reranker, fusion, answer generation |
+| `engine/` | Extraction, graph retrieval, [vector retrieval](engine/vector/README.md), reranker, fusion, answer generation |
 | `evaluation/` | Runner, shared metrics, and per-benchmark scoring |
-| `backend/`, `frontend/` | API and the analyst interface |
+| `backend/`, [`frontend/`](frontend/README.md) | API and the analyst interface |
 | `results/` | Saved outputs per benchmark and arm |
 | [docs/DESIGN.md](docs/DESIGN.md) | Evaluation protocol, committed before any run |
 | [docs/TEAM_PLAN.md](docs/TEAM_PLAN.md) | Ownership, timeline and checkpoints |
 
-Most of these folders are empty on day one.
-
-Rebuilding the slice, generating answers offline, scoring saved answers and running the API are the commands that work so far.
+Rebuilding the slice, building the vector index, generating answers offline, scoring saved answers, running the API and the
+interface are the commands that work so far.
 
 ## Set up
 
@@ -157,6 +156,29 @@ placeholder data, marked `"placeholder": true`, by default. `CROSSHOLD_ENGINE=ge
 to a retrieve function plus answer generation. Routes and example responses are in
 [backend/README.md](backend/README.md).
 
+## Build the vector index
+
+```bash
+make vector-index        # dense (bge-base-en-v1.5, local, no API call) and BM25 over the corpus, about 10 minutes on CPU, once
+make test-vector
+```
+
+`engine.vector.search` is the `vector` arm and hybrid's vector list; `engine.vector.search_filtered` is `vector_filtered`
+(company and year filter, dense plus BM25, cross-encoder rerank). Details in [engine/vector/README.md](engine/vector/README.md).
+`make ingest` builds it too.
+
+## Run the interface
+
+```bash
+make serve               # the API
+make ui                  # http://localhost:5173
+```
+
+Watchlist questions with their graph paths and cited passages, disclosure history by fiscal period, and the benchmark
+explorer. To answer with a real retriever and serve `/history` from the vector index:
+`CROSSHOLD_ENGINE=generation CROSSHOLD_RETRIEVE=engine.hybrid.vector_arms:vector_filtered CROSSHOLD_HISTORY=vector make serve`.
+See [frontend/README.md](frontend/README.md).
+
 ## Ingest and evaluate
 
 ```bash
@@ -167,7 +189,7 @@ make test-offline                # every offline test suite, then the offline ch
 
 | Command | What it does | Can it spend money |
 | --- | --- | --- |
-| `make ingest` | Checks the corpus against the frozen manifest, builds the graph through the extraction pilot, and builds the vector index once `engine/vector/` exists | Only with `REAL_API=1 MAX_USD=N` |
+| `make ingest` | Checks the corpus against the frozen manifest, builds the graph through the extraction pilot, and builds the vector index (`engine/vector/`, local model) | Only with `REAL_API=1 MAX_USD=N` |
 | `make eval` | Reruns every saved run of a split from its saved retrievals and model replies, checks the answers come out byte for byte the same, and scores them | No |
 | `make eval-fresh` | Makes every response again with an empty cache of its own, in a new directory, leaving saved runs alone | Yes, for runs that use a real model: it is refused without `REAL_API=1 MAX_USD=N` |
 

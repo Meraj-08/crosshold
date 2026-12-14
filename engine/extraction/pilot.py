@@ -54,11 +54,13 @@ FORBIDDEN_INPUTS = {"gold_passages.json", "dev_ids.json", "retrieval_ids.json", 
 def build_client(args):
     cache_dir = Path(args.cache_dir) if args.cache_dir else ROOT / ".cache" / "extraction" / args.dataset
     if args.real_api:
+        from engine.extraction import claude_code
         from engine.extraction.llm import CachedAnthropic
 
+        # CROSSHOLD_LLM_TRANSPORT=claude-code applies here, to extraction, and nowhere else.
         client = CachedAnthropic(
             args.model, cache_dir / args.model, effort=args.effort, max_tokens=args.max_tokens,
-            concurrency=args.concurrency,
+            concurrency=args.concurrency, client=claude_code.ClaudeCodeClient() if claude_code.selected() else None,
         )
         return BudgetedClient(client, args.max_usd)
     from engine.extraction.standin import STAND_IN_MODEL, stand_in_client
@@ -244,6 +246,7 @@ def build_report(args, corpus, ids, pieces, results, spine, exported, budget, ti
 
     report = {
         "mode": "real-api" if args.real_api else "stand-in",
+        "transport": budget.inner.transport if args.real_api else "stand-in",
         "model": budget.inner.model,
         "priced_as": budget.price_model,
         "prompt_version": PROMPT_VERSION,
@@ -309,7 +312,8 @@ def build_report(args, corpus, ids, pieces, results, spine, exported, budget, ti
 def render_markdown(rep: dict) -> str:
     u, p, pr, c = rep["usage"], rep["passages"], rep["projection_full_corpus"], rep["completion"]
     lines = [
-        f"# Extraction pilot: {rep['dataset']}, {rep['mode']}",
+        f"# Extraction pilot: {rep['dataset']}, {rep['mode']}"
+        + (f" via {rep['transport']}" if rep.get("transport") not in (None, "api", "stand-in") else ""),
         "",
         f"Model `{rep['model']}` (priced as `{rep['priced_as']}`), prompt `{rep['prompt_version']}`, "
         f"store `{rep['store']}`, cap ${rep['cap_usd']:.2f}"

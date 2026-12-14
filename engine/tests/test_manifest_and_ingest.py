@@ -144,6 +144,10 @@ class Ingest(Case):
         super().setUp()
         self.freeze()
         self.commands = []
+        # the real vector build embeds the whole repository corpus; these tests cover the graph step and the manifest
+        env = mock.patch.dict(os.environ, {"CROSSHOLD_VECTOR_BUILD": "none"})
+        env.start()
+        self.addCleanup(env.stop)
 
     def runner(self, report=None, code=0):
         def run(command, **options):
@@ -233,6 +237,28 @@ class Ingest(Case):
         with mock.patch.dict(sys.modules, {"kamran_index": module}), mock.patch.dict(os.environ, {"CROSSHOLD_VECTOR_BUILD": "kamran_index:build"}):
             vector = self.ingest()["vector_index"]
         self.assertEqual((vector["status"], vector["entry_point"], vector["result"]), ("built", "kamran_index:build", {"dataset": FM, "vectors": 6}))
+
+    def test_a_failed_index_build_is_recorded_and_the_manifest_still_written(self):
+        import types
+        module = types.ModuleType("kamran_index")
+        def build(dataset):
+            raise FileNotFoundError(f"missing {self.root}/data/{dataset}/corpus.jsonl")
+        module.build = build
+        with mock.patch.dict(sys.modules, {"kamran_index": module}), mock.patch.dict(os.environ, {"CROSSHOLD_VECTOR_BUILD": "kamran_index:build"}):
+            manifest = self.ingest()
+        self.assertEqual(manifest["vector_index"], {"status": "failed", "entry_point": "kamran_index:build",
+                                                    "why": f"FileNotFoundError: missing data/{FM}/corpus.jsonl"})
+        path = self.root / "results" / FM / "ingest" / "stand-in" / "manifest.json"
+        self.assertEqual(json.loads(path.read_text()), manifest)
+        self.assertNotIn(str(self.root), path.read_text())
+
+    def test_the_default_index_build_reads_ingests_root(self):
+        import engine.vector
+        with mock.patch.dict(os.environ), mock.patch.object(engine.vector, "build", return_value={"chunks": 6}) as build:
+            del os.environ["CROSSHOLD_VECTOR_BUILD"]
+            vector = self.ingest()["vector_index"]
+        build.assert_called_once_with(FM, root=self.root)
+        self.assertEqual((vector["status"], vector["entry_point"], vector["result"]), ("built", "engine.vector:build", {"chunks": 6}))
 
     def test_command_line(self):
         with mock.patch.object(I, "ingest", side_effect=I.Refused("needs REAL_API=1 and MAX_USD")):

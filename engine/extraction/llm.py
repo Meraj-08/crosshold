@@ -6,6 +6,10 @@ saved model responses. This client implements SelfGraph's LLMClient protocol
 request, and appends one usage record per response with known usage.
 
 Credentials come from the environment (`ant auth login` or ANTHROPIC_API_KEY). None are read here.
+Without a `client` this always builds the Anthropic SDK client; nothing here reads CROSSHOLD_LLM_TRANSPORT.
+The extraction pilot passes engine/extraction/claude_code.py's client when CROSSHOLD_LLM_TRANSPORT=claude-code
+(headless Claude Code on the signed-in subscription). Usage rows and saved replies record the transport:
+"api", or the client's own `transport` ("claude-code").
 """
 from __future__ import annotations
 
@@ -54,6 +58,7 @@ class CachedAnthropic:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.usage_log = self.cache_dir / "usage.jsonl"
         self._client = client if client is not None else anthropic.AsyncAnthropic(max_retries=0)
+        self.transport = getattr(self._client, "transport", "api")
         self._budgeted = False
         self._usage_unknown = False
         self._gate = asyncio.Semaphore(concurrency)
@@ -72,6 +77,7 @@ class CachedAnthropic:
             "task": task,
             "model": self.model,
             "cached": cached,
+            "transport": getattr(self, "transport", "api"),
             "seconds": round(seconds, 3),
             **usage,
             "cost_usd": round(
@@ -125,7 +131,8 @@ class CachedAnthropic:
             raise RuntimeError(f"{output.__name__}: missing parsed output")
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"parsed": parsed.model_dump(mode="json"), "usage": usage, "seconds": seconds}))
+        tmp.write_text(json.dumps({"parsed": parsed.model_dump(mode="json"), "usage": usage, "seconds": seconds,
+                                  "transport": self.transport}))
         os.replace(tmp, path)
         return parsed
 
