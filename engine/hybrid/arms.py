@@ -71,8 +71,8 @@ class HybridConfig:
             raise ValueError(f"vector_source must be one of {', '.join(VECTOR_SOURCES)}")
 
 
-# FROZEN for the official FinMultiHopQA runs (freeze-fmqa-v1). Chosen on the 90 tuning questions only, on the real
-# Sonnet 5.5 graph (engine/hybrid/README.md). Do not change after the freeze.
+# FROZEN for the official FinMultiHopQA runs (freeze-fmqa-v2: v1's configuration, re-frozen after the post-freeze review
+# fixes). Chosen on the 90 tuning questions only, on the real Sonnet 5.5 graph (engine/hybrid/README.md). Do not change.
 HYBRID = HybridConfig(vector_source="filtered", fusion="bridge-insert", insert_slots=1, lift=5.0, support="any",
                       rrf_k=60, vector_k=50)
 HYBRID_NO_WALK = replace(HYBRID, walk=HYBRID.walk.without_walk())
