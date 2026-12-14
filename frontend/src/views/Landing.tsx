@@ -302,7 +302,6 @@ function Hero() {
           <div className="l-product-card" key={story?.question ?? a + b}>
             {story ? (
               <>
-                <span className="l-card-kicker">Saved answer · cited</span>
                 <div className="l-demo-q">{story.question}</div>
                 <p className="l-demo-a">
                   <Typed parts={story.answer} />
