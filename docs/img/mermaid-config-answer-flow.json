@@ -1,1 +1,1 @@
-{"theme": "default", "themeVariables": {"fontSize": "18px", "fontFamily": "-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 40, "rankSpacing": 55, "wrappingWidth": 380}, "htmlLabels": false}
+{"theme": "default", "themeVariables": {"fontSize": "20px", "fontFamily": "-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif"}, "flowchart": {"htmlLabels": false, "nodeSpacing": 30, "rankSpacing": 45, "wrappingWidth": 400}, "htmlLabels": false}
