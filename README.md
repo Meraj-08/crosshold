@@ -4,9 +4,31 @@ Crosshold is a graph RAG tool for financial analysts built on [HydraDB](https://
 
 ## Results · FinMultiHopQA
 
-**Hybrid raised Recall@10 from 0.411 to 0.574 over plain vector RAG.** Most of the gain came from scoping retrieval by company and year. The filtered baseline effectively tied hybrid on recall and whole-chain retrieval and ranked the first relevant passage higher. The graph walk added no measurable retrieval benefit. Its value for analysts is the ability to inspect cited paths across companies.
+**Hybrid raised Recall@10 from 0.430 to 0.584 over plain vector RAG.** Most of the gain came from scoping retrieval by company and year. The filtered baseline effectively tied hybrid on recall and whole-chain retrieval and ranked the first relevant passage higher. The graph walk added no measurable retrieval benefit. Its value for analysts is the ability to inspect cited paths across companies.
 
-Official test split · 360-question subset · [`freeze-fmqa-v2`](https://github.com/Meraj-08/crosshold/tree/freeze-fmqa-v2) (`6193ce5`)
+### Official test split · 1,948 retrieval questions
+
+Frozen at [`freeze-fmqa-v2`](https://github.com/Meraj-08/crosshold/tree/freeze-fmqa-v2) (`6193ce5`)
+
+| Retrieval arm | Recall@10 | Whole-chain@10 | MRR@10 |
+| --- | ---: | ---: | ---: |
+| `vector` | 0.430 | 0.221 | 0.405 |
+| `vector_filtered` | 0.588 | 0.344 | 0.578 |
+| `selfgraph_stock` | completing | completing | completing |
+| `hybrid` | 0.584 | 0.338 | 0.550 |
+| `hybrid_no_walk` | 0.584 | 0.336 | 0.552 |
+
+Recall measures the fraction of required passages retrieved. Whole-chain measures how often retrieval found every required passage. MRR measures how early the first relevant passage appeared.
+
+**Paired comparisons** use the same questions, with 2,000 bootstrap resamples and seed `20261213`. Differences are hybrid minus the comparison arm, computed before rounding.
+
+| Compared with | Recall@10 | Whole-chain@10 | MRR@10 |
+| --- | ---: | ---: | ---: |
+| `vector` | +0.155 [+0.140, +0.169] | +0.117 [+0.099, +0.135] | +0.145 |
+| `vector_filtered` | −0.003 [−0.008, +0.002] (p=0.20) | −0.006 [−0.013, +0.002] (p=0.15) | −0.028 [−0.037, −0.019] (p=1e-9) |
+| `hybrid_no_walk` | Tie | Tie | Tie |
+
+### Judged sample · 360 questions (retrieval only)
 
 | Retrieval arm | Recall@10 | Whole-chain@10 | MRR@10 |
 | --- | ---: | ---: | ---: |
@@ -16,17 +38,12 @@ Official test split · 360-question subset · [`freeze-fmqa-v2`](https://github.
 | `hybrid` | 0.574 | 0.339 | 0.558 |
 | `hybrid_no_walk` | 0.577 | 0.339 | 0.560 |
 
-Recall measures the fraction of required passages retrieved. Whole-chain measures how often retrieval found every required passage. MRR measures how early the first relevant passage appeared.
-
-**Paired comparisons** use the same questions, with 2,000 bootstrap resamples and seed `20261213`. Differences are hybrid minus the comparison arm.
-
 | Compared with | Recall@10 | Whole-chain@10 | MRR@10 |
 | --- | ---: | ---: | ---: |
 | `vector` | +0.163 [+0.128, +0.198] | +0.125 [+0.083, +0.169] | +0.162 |
 | `vector_filtered` | +0.004 (p=0.46) | +0.011 (p=0.29) | −0.022 (p=0.035) |
 | `hybrid_no_walk` | Tie | Tie | Tie |
 
-- Full retrieval results (1,948 questions) **[PENDING]**
 - Answer accuracy (judge running) **[PENDING]**
 - p50/p95 latency **[PENDING]**
 
@@ -78,4 +95,4 @@ make eval-fresh REAL_API=1 MAX_USD="${MAX_USD:?Set a dollar cap}"
 ## SelfGraph contributions
 
 - [Issue #1470](https://github.com/hydra-db/selfgraph/issues/1470) → [PR #1492](https://github.com/hydra-db/selfgraph/pull/1492) (merged)
-- [Issue #1495](https://github.com/hydra-db/selfgraph/issues/1495) → [PR #1504](https://github.com/hydra-db/selfgraph/pull/1504)
+- [Issue #1495](https://github.com/hydra-db/selfgraph/issues/1495) → [PR #1504](https://github.com/hydra-db/selfgraph/pull/1504) (merged)
