@@ -24,7 +24,19 @@ Use the current checkout for replay. The [freeze-fmqa-v2 tag](https://github.com
 - `make eval ROWS=1` forces the committed FinMultiHopQA replay when local answers exist. Plain `make eval` prefers those saved runs.
 - To rebuild from the [FinMultiHopQA test Parquet](https://huggingface.co/datasets/domyn/FinMultiHopQA), follow the [setup instructions](../README.md#reproduce) for `make setup`, `make freeze`, `make check` and `make vector-index`.
 - `make ingest` builds the graph. `make eval-fresh` regenerates responses from saved settings. Real model calls require credentials, `REAL_API=1` and a positive `MAX_USD` cap and incur charges.
-- Fin-RATE runs separately. See the [Fin-RATE adapter](../datasets/finrate/README.md) and use `make finrate-window-smoke` for the offline pipeline check after setup.
+
+### Fin-RATE offline smoke test
+
+Install the project environment and place the four raw files as described in the [Fin-RATE adapter guide](../datasets/finrate/README.md). On a fresh checkout, run these commands in order from the repository root.
+
+```sh
+make freeze DATASET=finrate
+make check DATASET=finrate
+make finrate-window-graph
+make finrate-window-smoke
+```
+
+The graph step builds the local Kuzu stand-in graph and its completion report. It refuses to overwrite an existing graph. To repeat the five-system check with the same complete graph and report, run just `make finrate-window-smoke`.
 
 ## Licence
 
