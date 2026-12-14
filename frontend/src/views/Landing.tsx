@@ -272,6 +272,13 @@ function Hero() {
             every claim.
           </p>
         </Reveal>
+        <Reveal delay={150}>
+          <div className="l-hero-cta">
+            <a className="l-btn" href="#/ask">
+              Ask a question <ArrowRight size={18} />
+            </a>
+          </div>
+        </Reveal>
 
         <Reveal delay={200} className="l-product">
           <div className="l-product-map">
@@ -1171,24 +1178,6 @@ export function Landing() {
         <History />
         <Benchmarks />
         <Questions />
-
-        <section className="l-cta">
-          <div className="l-wrap">
-            <Reveal>
-              <h2>
-                Every answer should <mark className="l-mark">stand on a filing.</mark>
-              </h2>
-              <div className="l-cta-row">
-                <a className="l-btn" href="#/ask">
-                  Ask a question <ArrowRight size={18} />
-                </a>
-                <a className="l-btn l-btn-ghost" href={REPO}>
-                  View on GitHub
-                </a>
-              </div>
-            </Reveal>
-          </div>
-        </section>
       </main>
 
       <Footer />
