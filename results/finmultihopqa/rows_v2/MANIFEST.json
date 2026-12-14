@@ -151,7 +151,35 @@
    "bootstrap_reps": 2000,
    "seed": 20261213,
    "require_complete": true,
-   "run_manifests": "retrieval_split_stage1"
+   "run_manifests": "retrieval_split_stage1",
+   "provenance": {
+    "engine": {
+     "commit": "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49",
+     "dirty": false
+    },
+    "arms": {
+     "standin_ret_vector": {
+      "answers": "results/finmultihopqa/standin_ret_vector/answers.jsonl",
+      "answers_sha256": "ab4999c0a007c8d09b06b32d50010b7ab3868559334426441826278b37e8ce70"
+     },
+     "standin_ret_vector_filtered": {
+      "answers": "results/finmultihopqa/standin_ret_vector_filtered/answers.jsonl",
+      "answers_sha256": "54f5182cd34f9acfc4e3577bd558394292c40185f77e450755cd8b2d1408c363"
+     },
+     "standin_ret_selfgraph_stock": {
+      "answers": "results/finmultihopqa/standin_ret_selfgraph_stock/answers.jsonl",
+      "answers_sha256": "fbf11505c233892490ea5252fd32b1852a4c9b233bdcb9589fedb625201b12da"
+     },
+     "standin_ret_hybrid": {
+      "answers": "results/finmultihopqa/standin_ret_hybrid/answers.jsonl",
+      "answers_sha256": "7677b3b72313e5978fff02f5be33ac3f21657a164a3f4300bbaba652fc79696c"
+     },
+     "standin_ret_hybrid_no_walk": {
+      "answers": "results/finmultihopqa/standin_ret_hybrid_no_walk/answers.jsonl",
+      "answers_sha256": "8d9ccf248b8d4d9126f073a1f2c7740f04614a5e0fa75483aa3aa5a4d7425f5a"
+     }
+    }
+   }
   },
   {
    "output": "scores_v2_test.json",
@@ -203,7 +231,35 @@
    "bootstrap_reps": 2000,
    "seed": 20261213,
    "require_complete": true,
-   "run_manifests": "answers_test_split"
+   "run_manifests": "answers_test_split",
+   "provenance": {
+    "engine": {
+     "commit": "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49",
+     "dirty": false
+    },
+    "arms": {
+     "vector": {
+      "answers": "results/finmultihopqa/vector/answers.jsonl",
+      "answers_sha256": "e4565876ab38ef8e467e117132e8413fe0cedfca61d203cf694527570c1e502a"
+     },
+     "vector_filtered": {
+      "answers": "results/finmultihopqa/vector_filtered/answers.jsonl",
+      "answers_sha256": "952824b82988b5015282f74820b1de5e0ce9cc3d4634dcc85c4f6f5f9fb9b848"
+     },
+     "selfgraph_stock": {
+      "answers": "results/finmultihopqa/selfgraph_stock/answers.jsonl",
+      "answers_sha256": "578497a307747425087333dd695b6fbaa009312c11f8f8881700aa09b70f81a6"
+     },
+     "hybrid": {
+      "answers": "results/finmultihopqa/hybrid/answers.jsonl",
+      "answers_sha256": "448f35b0ea99019fdc9929016905d39cb4422d6b037289ed86333971180bfec2"
+     },
+     "hybrid_no_walk": {
+      "answers": "results/finmultihopqa/hybrid_no_walk/answers.jsonl",
+      "answers_sha256": "85bf5f616537a0d5f093f4ad971d6074d350efa73c045b5723ff3f4aa61df96c"
+     }
+    }
+   }
   },
   {
    "output": "scores_v2_test_judged.json",
@@ -255,7 +311,35 @@
    "bootstrap_reps": 2000,
    "seed": 20261213,
    "require_complete": true,
-   "run_manifests": "answers_test_split"
+   "run_manifests": "answers_test_split",
+   "provenance": {
+    "engine": {
+     "commit": "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49",
+     "dirty": false
+    },
+    "arms": {
+     "vector": {
+      "answers": "results/finmultihopqa/vector/answers.jsonl",
+      "answers_sha256": "e4565876ab38ef8e467e117132e8413fe0cedfca61d203cf694527570c1e502a"
+     },
+     "vector_filtered": {
+      "answers": "results/finmultihopqa/vector_filtered/answers.jsonl",
+      "answers_sha256": "952824b82988b5015282f74820b1de5e0ce9cc3d4634dcc85c4f6f5f9fb9b848"
+     },
+     "selfgraph_stock": {
+      "answers": "results/finmultihopqa/selfgraph_stock/answers.jsonl",
+      "answers_sha256": "578497a307747425087333dd695b6fbaa009312c11f8f8881700aa09b70f81a6"
+     },
+     "hybrid": {
+      "answers": "results/finmultihopqa/hybrid/answers.jsonl",
+      "answers_sha256": "448f35b0ea99019fdc9929016905d39cb4422d6b037289ed86333971180bfec2"
+     },
+     "hybrid_no_walk": {
+      "answers": "results/finmultihopqa/hybrid_no_walk/answers.jsonl",
+      "answers_sha256": "85bf5f616537a0d5f093f4ad971d6074d350efa73c045b5723ff3f4aa61df96c"
+     }
+    }
+   }
   }
  ]
 }

@@ -266,7 +266,10 @@ make eval-fresh SPLIT=test REAL_API=1 MAX_USD=25       # regenerate: spends mone
 **Replay from committed rows.** Without saved runs (a fresh clone), or with `ROWS=1`, `make eval` instead runs
 [replay_rows.py](replay_rows.py): it rebuilds the scorer's inputs from `results/finmultihopqa/rows_v2/` (ids and numbers,
 no text), re-scores the official v2 score files with the options recorded there, and checks them against the committed
-ones, exactly apart from `engine`, `arms.*.answers` and `arms.*.answers_sha256`. Standard library only, no `data/`.
+ones exactly, and prints `ALL METRICS MATCH THE PUBLISHED SCORES`. `engine`, `arms.*.answers` and
+`arms.*.answers_sha256` describe the original run and cannot be recomputed from rows: the replayed files keep the
+original values (copied from the rows' manifest) and add a `replay` block with the replay's own values, which is the
+only part skipped by the comparison. Standard library only, no `data/`.
 
 **Replay (`make eval`).** For each arm it reruns the saved run from the saved retrievals and model replies into a
 scratch directory, using the retrieve function, model, effort, budget and `top_k` its manifest records. It then

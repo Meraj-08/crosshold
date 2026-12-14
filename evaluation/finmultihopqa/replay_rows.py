@@ -12,10 +12,13 @@ Rebuilt inputs:
   <run_arm>/manifest.json  the run manifest from manifests_v2.json, written byte for byte as the runner wrote it.
   labels/<run_arm>/<split>.json  the judge's label and 0-10 score per question, with the judge settings.
 
-Fields that cannot match and are skipped by --check (none is a reported number):
-  engine                  the commit of the code that scored; a replay runs on a later commit
-  arms.*.answers          where the scorer read the answers file
-  arms.*.answers_sha256   checksum of the raw answers file, which holds the unpublished generated text
+Provenance. Three fields of a score file describe the ORIGINAL run and cannot be recomputed from the rows:
+  engine                  the commit of the code that scored the original run
+  arms.*.answers          where the original scorer read the answers file
+  arms.*.answers_sha256   checksum of the original raw answers file, which holds the unpublished generated text
+The replayed file keeps the original values (recorded in MANIFEST.json, copied, not recomputed) and adds a "replay"
+block with what this replay computed for them, the replay's own commit and the checksum of MANIFEST.json. --check
+compares everything else exactly, floats included, and skips only that added block.
 
     python3 evaluation/finmultihopqa/replay_rows.py --check
 """
@@ -31,7 +34,8 @@ SCORES = S.ROOT / "results" / S.DATASET
 PLACEHOLDER = "[answer text not published; this record is replayed from results/finmultihopqa/rows_v2]"
 ALLOWED = {"question_id", "arm", "run_arm", "split", "passage_ids", "citations", "answer_blank", "judge_label",
            "judge_score", "input_tokens", "output_tokens", "latency_ms", "cost_usd", "retrieval_latency_ms_fair"}
-SKIPPED = ("engine", "arms.*.answers", "arms.*.answers_sha256")
+SKIPPED = ("replay",)
+PROVENANCE = ("engine", "arms.*.answers", "arms.*.answers_sha256")
 
 
 class ReplayError(Exception):
@@ -117,6 +121,32 @@ def replay_one(replay, manifest, rows, run_manifests, frozen_dir=S.FROZEN):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def restore_provenance(result, replay, rows_manifest_sha256):
+    """Put the original run's provenance back into a replayed result and record the replay's own values beside it.
+    Without recorded provenance (e.g. rows made for tests) the replayed values stay where they are."""
+    original = replay.get("provenance")
+    computed = {"engine": result["engine"],
+                "arms": {arm: {"answers": a["answers"], "answers_sha256": a["answers_sha256"]} for arm, a in result["arms"].items()}}
+    if original:
+        result["engine"] = original["engine"]
+        for arm, values in original["arms"].items():
+            result["arms"][arm].update(values)
+    result["replay"] = {"replayed_from": "results/finmultihopqa/rows_v2", "rows_manifest_sha256": rows_manifest_sha256,
+                        "replay_engine": S.engine_state(), "computed_by_replay": computed,
+                        "original_provenance_restored": bool(original), "fields": list(PROVENANCE),
+                        "note": "engine, arms.*.answers and arms.*.answers_sha256 describe the original run; they are "
+                                "copied from rows_v2/MANIFEST.json and expected to differ from computed_by_replay"}
+    return result
+
+
+def leaf_count(x):
+    if isinstance(x, dict):
+        return sum(leaf_count(v) for v in x.values())
+    if isinstance(x, list):
+        return sum(leaf_count(v) for v in x)
+    return 1
+
+
 def skipped(path):
     parts = path.split(".")
     return any(len(p.split(".")) == len(parts) and all(a in ("*", b) for a, b in zip(p.split("."), parts))
@@ -157,19 +187,30 @@ def main(argv=None):
         run_manifests = json.loads((S.ROOT / manifest["run_manifests_file"]).read_text())
         out = a.out or Path(tempfile.mkdtemp(prefix="fmqa-replayed-"))
         out.mkdir(parents=True, exist_ok=True)
-        failed = 0
+        failed = compared = provenance_copied = 0
+        manifest_sha = sha256((a.rows_dir / "MANIFEST.json").read_bytes())
         for replay in manifest["replays"]:
-            result = replay_one(replay, manifest, rows, run_manifests, a.frozen_dir)
+            result = restore_provenance(replay_one(replay, manifest, rows, run_manifests, a.frozen_dir), replay, manifest_sha)
             (out / replay["output"]).write_text(json.dumps(result, indent=1) + "\n")
             line = f"{replay['output']}: {replay['split']}, {len(replay['arms'])} arms, {len(replay['pairs'])} pairs"
             if a.check:
-                diff = differences(result, json.loads((a.scores_dir / replay["output"]).read_text()))
+                committed = json.loads((a.scores_dir / replay["output"]).read_text())
+                diff = differences(result, committed)
                 failed += bool(diff)
+                copied = 1 + 2 * len(committed["arms"]) if replay.get("provenance") else 0
+                compared += leaf_count(committed) - copied
+                provenance_copied += copied
                 line += f" -> {'MATCH' if not diff else f'{len(diff)} DIFFERENCES'}"
                 for d in diff[:20]:
                     line += f"\n    {d}"
             print(line)
-        print(f"replayed into {out}" + (f"; skipped fields: {', '.join(SKIPPED)}" if a.check else ""))
+        print(f"replayed into {out}")
+        if a.check:
+            print(f"Original-run provenance ({', '.join(PROVENANCE)}) is restored from rows_v2/MANIFEST.json; "
+                  "the values this replay computed for those fields are in each file's \"replay\" block.")
+            print(f"ALL METRICS MATCH THE PUBLISHED SCORES: {compared:,} recomputed values in {len(manifest['replays'])} files "
+                  f"compared exactly ({provenance_copied} original-run provenance values copied, not recomputed)"
+                  if not failed else f"MISMATCH: {failed} of {len(manifest['replays'])} files differ from the published scores")
         return 1 if failed else 0
     except (ReplayError, S.ScoreError, OSError, KeyError, ValueError) as e:
         print(f"refused: {e}", file=sys.stderr)

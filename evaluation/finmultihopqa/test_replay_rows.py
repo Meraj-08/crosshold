@@ -82,27 +82,50 @@ class Replay(unittest.TestCase):
         replay = manifest["replays"][i]
         return replay, R.replay_one(replay, manifest, rows, {"none": {}}, FROZEN)
 
+    def with_provenance(self, replay, direct):
+        """Record the original run's provenance in the replay spec, as export_rows.py does from a committed file."""
+        replay["provenance"] = {"engine": direct["engine"],
+                                "arms": {a: {"answers": v["answers"], "answers_sha256": v["answers_sha256"]}
+                                         for a, v in direct["arms"].items()}}
+        return replay
+
+    def check_round_trip(self, rows_dir, i, labels=None):
+        replay, result = self.replayed(rows_dir, i)
+        direct = self.direct(replay, labels)
+        R.restore_provenance(result, self.with_provenance(replay, direct), "x" * 64)
+        self.assertEqual(R.differences(result, direct), [])
+        return result, direct
+
     def test_retrieval_split_replays_exactly(self):
-        replay, result = self.replayed(self.rows_dir(), 0)
-        self.assertEqual(R.differences(result, self.direct(replay)), [])
+        self.check_round_trip(self.rows_dir(), 0)
 
     def test_test_split_with_citations_replays_exactly(self):
-        replay, result = self.replayed(self.rows_dir(), 1)
-        self.assertEqual(R.differences(result, self.direct(replay)), [])
+        self.check_round_trip(self.rows_dir(), 1)
 
     def test_judged_scores_replay_exactly(self):
-        replay, result = self.replayed(self.rows_dir(splits=("test",), labels=True), 0)
-        direct = self.direct(replay, self.labels_dir())
+        result, direct = self.check_round_trip(self.rows_dir(splits=("test",), labels=True), 0, self.labels_dir())
         self.assertIn("answer_score", direct["arms"]["alpha"]["overall"]["metrics"])
-        self.assertEqual(R.differences(result, direct), [])
 
-    def test_only_the_named_provenance_fields_differ(self):
+    def test_replay_block_records_what_the_replay_computed(self):
+        result, direct = self.check_round_trip(self.rows_dir(), 0)
+        block = result["replay"]
+        self.assertTrue(block["original_provenance_restored"])
+        self.assertEqual(block["fields"], list(R.PROVENANCE))
+        self.assertEqual(result["arms"]["alpha"]["answers"], direct["arms"]["alpha"]["answers"])
+        self.assertNotEqual(block["computed_by_replay"]["arms"]["alpha"]["answers"], direct["arms"]["alpha"]["answers"])
+
+    def test_without_recorded_provenance_exactly_those_fields_differ(self):
         replay, result = self.replayed(self.rows_dir(), 0)
-        direct = self.direct(replay)
-        self.assertNotEqual(result["arms"]["alpha"]["answers"], direct["arms"]["alpha"]["answers"])
+        R.restore_provenance(result, replay, "x" * 64)
+        paths = R.differences(result, self.direct(replay))
+        self.assertTrue(paths)
+        self.assertTrue(all(p.split(":")[0].split(".")[-1] in ("answers", "answers_sha256") or p.startswith("engine")
+                            for p in paths), paths)
+
+    def test_a_changed_metric_is_caught(self):
+        result, direct = self.check_round_trip(self.rows_dir(), 0)
         changed = copy.deepcopy(direct)
         changed["arms"]["alpha"]["overall"]["metrics"]["recall"]["mean"] += 1e-6
-        changed["engine"] = {"commit": "elsewhere", "dirty": True}
         diff = R.differences(result, changed)
         self.assertEqual(len(diff), 1)
         self.assertTrue(diff[0].startswith("arms.alpha.overall.metrics.recall.mean"))

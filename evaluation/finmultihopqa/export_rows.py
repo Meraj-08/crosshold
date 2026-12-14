@@ -73,7 +73,11 @@ def export(results, labels, latency, scores, manifests, out, measured):
                             "labels": "judge" in committed, "arms": list(committed["arms"]),
                             "pairs": [[p["a"], p["b"]] for p in committed["paired"]], "k": committed["k"],
                             "bootstrap_reps": committed["bootstrap"]["reps"], "seed": committed["bootstrap"]["seed"],
-                            "require_complete": True, "run_manifests": manifest_key})
+                            "require_complete": True, "run_manifests": manifest_key,
+                            # The original run's provenance: what a replay cannot recompute from rows (see replay_rows.py).
+                            "provenance": {"engine": committed["engine"],
+                                           "arms": {arm: {"answers": v["answers"], "answers_sha256": v["answers_sha256"]}
+                                                    for arm, v in committed["arms"].items()}}})
     manifest = {
         "about": "Per-question rows of the official FinMultiHopQA v2 run (tag freeze-fmqa-v2). No text: ids, scorer "
                  "inputs and our settings only. Replay: make eval (or python3 evaluation/finmultihopqa/replay_rows.py).",

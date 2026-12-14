@@ -191,9 +191,14 @@ With no saved runs in `results/finmultihopqa/<arm>/` (a fresh clone has none), `
 committed frozen ids, gold passage ids and twin map (`ROWS=1` forces it). It uses the Python standard library only: no
 `uv sync`, `data/`, keys, network or model. It re-scores `scores_v2_retrieval.json`, `scores_v2_test.json` and
 `scores_v2_test_judged.json` and compares each with the committed file: every metric, interval, paired test, cost and
-latency must match exactly. Three provenance fields are skipped, none a reported number: `engine` (the commit that
-scored), `arms.*.answers` (where the answers file was read) and `arms.*.answers_sha256` (the checksum of the raw answers
-file, which holds the unpublished generated text). Tools: `evaluation/finmultihopqa/replay_rows.py`,
+latency must match exactly, and it ends with `ALL METRICS MATCH THE PUBLISHED SCORES`.
+
+Three fields describe the **original run** and cannot be recomputed from rows, so they are expected to differ on a
+replay: `engine` (the commit that scored the original run), `arms.*.answers` (where it read the answers file) and
+`arms.*.answers_sha256` (the checksum of that raw answers file, which holds the unpublished generated text). None is a
+reported number. The replayed files keep the original values, copied from `rows_v2/MANIFEST.json` (not recomputed), and
+add a `replay` block holding what the replay computed for those fields, the replay's commit and the checksum of
+`MANIFEST.json`. The comparison skips only that added block. Tools: `evaluation/finmultihopqa/replay_rows.py`,
 `export_rows.py` (how the rows were made), tests in `test_replay_rows.py`.
 
 ## Files
