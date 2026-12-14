@@ -31,7 +31,9 @@ class RateLimited(RuntimeError):
 
 def invoke(args, **kwargs):
     try:
-        return subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, **kwargs)
+        if "input" not in kwargs:
+            kwargs["stdin"] = subprocess.DEVNULL
+        return subprocess.run(args, capture_output=True, **kwargs)
     except subprocess.TimeoutExpired:
         raise RuntimeError("Codex timed out. Resume from the judge cache.") from None
 
@@ -76,14 +78,22 @@ class Codex:
 
     def _exec(self, prompt, item):
         text = prompt + "\n\n" + json.dumps(item)
-        if len(text.encode()) > 128000:
+        return self._request(text, SCHEMA)
+
+    def prompt_once(self, prompt, instructions, schema):
+        """Send a rendered user message verbatim on stdin. Propagate limits without retrying."""
+        self.check_login()
+        return self._request(instructions, schema, prompt.encode())
+
+    def _request(self, text, output_schema, message=None):
+        if len(text.encode()) + len(message or b"") > 128000:
             raise ValueError("Judge request exceeds 128,000 bytes")
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             instructions = folder / "rubric.txt"
             instructions.write_text(text)
             schema = folder / "schema.json"
-            schema.write_text(json.dumps(SCHEMA))
+            schema.write_text(json.dumps(output_schema))
             output = folder / "verdict.json"
             args = [self.binary, "exec", "-m", self.name, "--sandbox", "read-only", "--ephemeral",
                     "--skip-git-repo-check", "--ignore-user-config", "--json",
@@ -94,8 +104,12 @@ class Codex:
                     "--output-schema", str(schema), "-o", str(output)]
             for feature in DISABLED:
                 args.extend(["--disable", feature])
-            args.append("Apply the supplied grading rubric to its JSON data. Return only the verdict. Do not use tools.")
-            proc = invoke(args, cwd=tmp, env=self.env, timeout=180)
+            if message is None:
+                args.append("Apply the supplied grading rubric to its JSON data. Return only the verdict. Do not use tools.")
+            else:
+                args.append("-")
+            proc = invoke(args, cwd=tmp, env=self.env, timeout=180,
+                          **({"input": message} if message is not None else {}))
             if proc.returncode:
                 error = (proc.stderr + proc.stdout).lower()
                 if b"model_not_found" in error:

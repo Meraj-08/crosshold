@@ -70,3 +70,45 @@ The local DR-only test subset is already included in retrieval.
 Real runs require Meraj's separate approval, a complete real Fin-RATE graph and
 vector/reranking indexes, a decision on the missing fiscal-year labels, and
 approved extraction, answer and judge transports. Neither make target enables live calls.
+
+## Cross-family check of the paper comparison
+
+Use Python 3.12+ and a private directory mirroring these paths relative to `results/finrate/`.
+
+```text
+finrate-bm25-v1/retrieval/hybrid/answers.jsonl
+finrate-bm25-v1/retrieval/vector_filtered/answers.jsonl
+finrate-bm25-v1/retrieval/vector/answers.jsonl
+paper_baselines/retrieval/answers/paper_rag.jsonl
+paper_baselines/retrieval/answers/paper_rag_bm25.jsonl
+```
+
+Use the original PR #19 UTF-8 JSONL files. Each row needs a unique string `question_id`
+and a string `answer`. Optional `arm` and `model` must match the path and `claude-sonnet-5-5`.
+Other fields are ignored. Supply all 200 BM25+R IDs for every arm or the original longer
+files. The evaluator reads questions, gold and key points locally from checksum-pinned
+`data/finrate/raw/qa/{DR-QA,EC-QA,LT-QA}.json`.
+
+```sh
+# Cache-only replay. A missing entry stops the run.
+python3 -I evaluation/finrate/rejudge_codex.py /path/to/finrate
+```
+
+Only for an authorized live run, set `CROSSHOLD_JUDGE_TRANSPORT=codex` and append
+`--live`. Use `--workers 1` (default) through 4. Codex uses ChatGPT login and
+`gpt-5.6-luna`. A quota or rate limit stops new batches. Resume with the same command.
+Keep the cache under `.cache/finrate-paper/rejudge/` private as replies may quote gold.
+
+The script draws 100 IDs with Python's Random(20261213) from the original 200 in
+paper sample hash order and saves the IDs before any calls. Identical rendered
+prompts share a verdict. As in PR #19, blanks count as FAILURE. Missing sampled
+records abort before judging. An invalid verdict, inconsistent key-point summary
+or conflict with the primary error group gets one identical re-ask. Both replies
+stay cached. A second invalid reply stops the run for inspection.
+
+Only complete runs produce `results/finrate/paper_comparison_retrieval_codex.json`.
+Compare `accuracy.sample` overall and by task. Accuracy and Wilson intervals are
+percentages. The four `paired` keys give the subtraction order and differences in
+fractions, with 2,000 paired bootstrap resamples. Compare judges on the same 100
+IDs before attributing differences to the judge. This single-judge check cannot
+reproduce the paper's ensemble.
