@@ -45,6 +45,17 @@ def effective_len(text: str) -> int:
 
 
 def header(company: str, fiscal_year: int | None, filing_type: str | None) -> str:
+    """The shared header line that indexes and context show. An unknown fiscal year (SUPPLEMENTARY Fin-RATE) is
+    left out rather than shown as 'unknown', as engine/generation/context.py does. Passages with a year are unchanged."""
+    if fiscal_year is None:
+        return f"[Company: {company} | Form {filing_type or 'unknown'}]"
+    return f"[Company: {company} | Fiscal year: FY{int(fiscal_year)} | Form {filing_type or 'unknown'}]"
+
+
+def extraction_header(company: str, fiscal_year: int | None, filing_type: str | None) -> str:
+    """The header inside the extraction prompt, frozen as it was when the Fin-RATE graph was extracted. The
+    extraction cache is keyed by the exact prompt, so changing this line would re-run (and re-pay) every call.
+    Identical to header() whenever the fiscal year is known."""
     year = f"FY{int(fiscal_year)}" if fiscal_year is not None else "unknown"
     return f"[Company: {company} | Fiscal year: {year} | Form {filing_type or 'unknown'}]"
 
@@ -134,7 +145,7 @@ class Piece:
 
     @property
     def extraction_input(self) -> str:
-        return f"{self.header}\n{self.prose}"
+        return f"{extraction_header(self.company, self.fiscal_year, self.filing_type)}\n{self.prose}"
 
 
 def split_passage(passage: dict, max_chars: int = MAX_PIECE_CHARS) -> list[Piece]:

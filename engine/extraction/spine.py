@@ -56,14 +56,26 @@ def build_spine(passages: Iterable[dict], dataset: str) -> dict:
                 "section": p.get("section"),
             },
         )
+        filed = p.get("filing_date")
         if fy is None:
-            continue  # no year: the passage stays reachable from its id only, never guessed
+            # No fiscal period (Fin-RATE gives only the publication date). The filing is named and linked by
+            # its date; no FiscalYear node, because a publication year is never used as a fiscal period.
+            if not filed:
+                continue  # neither year nor date: the passage stays reachable from its id only
+            filing = entity(
+                "Filing",
+                filing_name(ticker, None, form, filing_date=filed),
+                properties={"company": ticker, "fiscal_year": None, "form": form, "filing_date": filed},
+            )
+            relation(company, "FILED", filing)
+            relation(filing, "CONTAINS", passage)
+            continue
         years.add(int(fy))
         year = entity("FiscalYear", fiscal_year_name(fy), properties={"label": int(fy)})
         filing = entity(
             "Filing",
             filing_name(ticker, fy, form),
-            properties={"company": ticker, "fiscal_year": int(fy), "form": form, "filing_date": p.get("filing_date")},
+            properties={"company": ticker, "fiscal_year": int(fy), "form": form, "filing_date": filed},
         )
         relation(company, "FILED", filing)
         relation(filing, "COVERS_YEAR", year)
