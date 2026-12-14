@@ -128,7 +128,7 @@ retrieve-offline: ## all three arms on the 90 tuning questions over STANDIN_GRAP
 
 GRID_STORE ?= kuzu:$(STANDIN_GRAPH)
 .PHONY: hybrid-grid
-hybrid-grid:   ## dev-only grid of hybrid's fusion modes vs the vector list alone: make hybrid-grid GRID_STORE=kuzu:.cache/graph/finmultihopqa-sub.kuzu
+hybrid-grid:   ## dev-only fusion grid vs the vector list alone: make hybrid-grid GRID_STORE=kuzu:<graph> GRID_ARGS='--namespace <ns>'
 	$(PY) -m engine.hybrid.grid --dataset $(DATASET) --store $(GRID_STORE) $(GRID_ARGS)
 
 test-retrieval: ## tests for engine/graph and engine/hybrid (offline)

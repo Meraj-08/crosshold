@@ -130,15 +130,36 @@ def collect(store: str, dataset: str, questions, lists, namespace=None, vector_k
             out[walk] = await graph_candidates(graph, question, entries, catalog, corpus.meta, p)
         return out
 
+    cache = vector_cache(dataset, vector_k)
+    cached = json.loads(cache.read_text()) if cache.is_file() else {}
     started = time.perf_counter()
     for n, (qid, question) in enumerate(questions, 1):
         cands = rt.run(graph_side(question))
-        vectors = {name: [p for p in ranked_passages(vector_search(name), question, dataset, vector_k) if p in corpus.texts]
-                   for name in lists}
+        vectors = {}
+        for name in lists:
+            if qid not in cached.get(name, {}):
+                cached.setdefault(name, {})[qid] = [p for p in ranked_passages(vector_search(name), question, dataset, vector_k)
+                                                    if p in corpus.texts]
+            vectors[name] = cached[name][qid]
         data[qid] = {"graph": {walk: graph_support(c) for walk, c in cands.items()}, "vector": vectors}
         if n % 10 == 0 or n == len(questions):
             log(f"  {n}/{len(questions)} questions collected ({time.perf_counter() - started:.0f} s)")
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(cached))
     return data
+
+
+def vector_cache(dataset: str, vector_k: int) -> Path:
+    """Where the vector lists are kept between grid runs. Keyed by the corpus, the index build and the search code,
+    so a rebuilt index or changed search never reuses an old list. Retrieval output only: question ids and passage ids."""
+    import hashlib
+    from engine.vector.index import corpus_path, index_dir
+    meta = index_dir(dataset) / "meta.json"
+    parts = [hashlib.sha256(corpus_path(dataset).read_bytes()).hexdigest(), meta.read_text() if meta.is_file() else "no index",
+             hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+             hashlib.sha256((Path(__file__).resolve().parents[1] / "vector" / "__init__.py").read_bytes()).hexdigest(), str(vector_k)]
+    key = hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
+    return ROOT / ".cache" / "grid" / "vector-lists" / f"{dataset}-{key}.json"
 
 
 def write_arm(out: Path, arm: str, dataset: str, rows: dict) -> None:
@@ -161,6 +182,10 @@ def run_grid(store: str, *, dataset=DATASET, lists=LISTS, top_k=10, token_budget
     if data is None:
         log(f"collecting graph candidates and vector lists for {len(questions)} tuning questions from {store}")
         data = collect(store, dataset, questions, lists, namespace, log=log)
+    reached = sum(1 for d in data.values() if any(d["graph"][w] for w in d["graph"]))
+    if not reached:
+        raise SystemExit(f"the graph returned no candidate for any of the {len(data)} questions: wrong store or namespace? "
+                         f"(namespace {namespace or dataset!r}). Every setting would equal its vector list, so nothing is reported.")
     texts = texts if texts is not None else runtime().corpus(dataset).texts
     arms, pairs, meta = [], [], {}
     for name in lists:
@@ -239,6 +264,9 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.store.startswith("kuzu:") and not Path(args.store[5:]).exists():
         ap.error(f"no graph at {args.store[5:]}")
+    if not args.namespace and "standin" not in args.store and args.store != "memory":
+        ap.error("--namespace is required for a real graph: name the namespace it was written under (see its ingest manifest). "
+                 "Opening the wrong one returns an empty graph.")
     lists = available_lists(args.dataset, args.lists)
     skipped = [name for name in args.lists if name not in lists]
     if skipped:

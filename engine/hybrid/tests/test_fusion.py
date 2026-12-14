@@ -186,3 +186,24 @@ def test_bm25_list_matches_engine_vector_bm25_without_embeddings(tmp_path, monke
     assert [p for p, _ in got] == expected and got[0][0].startswith("GM_")
     assert grid.available_lists(FM, ["dense", "filtered", "bm25"]) == ["bm25"]   # no embeddings in the made-up root
     grid._bm25.clear()
+
+
+def test_grid_refuses_a_graph_that_reaches_nothing(tmp_path):
+    """An empty graph side (a wrong namespace, say) would make every setting equal its vector list. The grid stops."""
+    from engine.generation.tests.support import DEV, IDS, build_root
+    from engine.hybrid import grid
+    root = build_root(tmp_path)
+    data = {q: {"vector": {"bm25": [IDS[5], IDS[4]]}, "graph": {True: [], False: []}} for q in DEV}
+    with pytest.raises(SystemExit, match="no candidate for any of the 3 questions"):
+        grid.run_grid("kuzu:/x/real.kuzu", lists=("bm25",), out=tmp_path / "grid", root=root, data=data, texts={}, namespace="wrong",
+                      log=lambda *_: None)
+    assert not (tmp_path / "grid" / "grid.md").exists()
+
+
+def test_a_real_graph_needs_an_explicit_namespace(capsys):
+    from engine.hybrid import grid
+    with pytest.raises(SystemExit):
+        grid.main(["--store", "memory-but-real", "--lists", "bm25"])
+    with pytest.raises(SystemExit):
+        grid.main(["--store", "hydradb", "--lists", "bm25"])
+    assert "--namespace is required for a real graph" in capsys.readouterr().err
