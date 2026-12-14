@@ -20,13 +20,13 @@ class Facts(BaseModel):
 
 
 def fake_claude(tmp: Path, reply: dict, code: int = 0) -> Path:
-    """A `claude` that records its arguments and stdin, then prints `reply`."""
+    """A `claude` that records its arguments, stdin, directory and environment, then prints `reply`."""
     log = tmp / "calls.jsonl"
     script = tmp / "claude"
     script.write_text(
         "#!/usr/bin/env python3\n"
         "import json, os, sys\n"
-        f"open({str(log)!r}, 'a').write(json.dumps({{'argv': sys.argv[1:], 'stdin': sys.stdin.read(), 'cwd': os.getcwd()}}) + '\\n')\n"
+        f"open({str(log)!r}, 'a').write(json.dumps({{'argv': sys.argv[1:], 'stdin': sys.stdin.read(), 'cwd': os.getcwd(), 'env': dict(os.environ)}}) + '\\n')\n"
         f"print({json.dumps(json.dumps(reply))})\n"
         f"sys.exit({code})\n")
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
@@ -63,6 +63,28 @@ def test_request_shape_and_reply(tmp):
         assert argv[argv.index(flag) + 1] == value
     assert json.loads(argv[argv.index("--json-schema") + 1]) == Facts.model_json_schema()
     assert "--strict-mcp-config" in argv and "--no-session-persistence" in argv and "--bare" not in argv
+
+
+def test_api_credentials_never_reach_claude(tmp):
+    env = {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(tmp, OK)), "ANTHROPIC_API_KEY": "sk-test", "ANTHROPIC_AUTH_TOKEN": "tok-test",
+           "CROSSHOLD_MARKER": "kept"}
+    with mock.patch.dict(os.environ, env):
+        asyncio.run(ClaudeCodeClient().messages.parse(model="m", max_tokens=1, system="s",
+                                                      messages=[{"role": "user", "content": "u"}], output_format=Facts))
+        assert os.environ["ANTHROPIC_API_KEY"] == "sk-test"  # the parent's environment is left alone
+    [call] = calls(tmp)
+    assert "ANTHROPIC_API_KEY" not in call["env"] and "ANTHROPIC_AUTH_TOKEN" not in call["env"]
+    assert call["env"]["CROSSHOLD_MARKER"] == "kept"
+
+
+def test_a_slow_claude_is_killed_and_reaped(tmp):
+    script = tmp / "slow"
+    script.write_text("#!/bin/sh\nexec sleep 30\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(script)}), mock.patch("engine.extraction.claude_code.TIMEOUT_S", 0.3):
+        with pytest.raises(ClaudeCodeError, match="timed out"):
+            asyncio.run(ClaudeCodeClient().messages.parse(model="m", max_tokens=1, system="s",
+                                                          messages=[{"role": "user", "content": "u"}], output_format=Facts))
 
 
 def test_errors_are_raised(tmp):
