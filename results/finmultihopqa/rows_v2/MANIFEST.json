@@ -21,11 +21,10 @@
    "vector": 150,
    "vector_filtered": 150,
    "selfgraph_stock": 50,
-   "hybrid": 100
+   "hybrid": 100,
+   "hybrid_no_walk": 100
   },
-  "not_measured": [
-   "hybrid_no_walk"
-  ],
+  "not_measured": [],
   "note": "retrieval_latency_ms_fair: wall time of the arm's retrieve call in the fair latency pass (each arm alone, 4-thread cap); only on questions in that arm's sample"
  },
  "files": {
@@ -62,7 +61,7 @@
    "run_arm": "standin_ret_hybrid_no_walk",
    "split": "retrieval",
    "rows": 1948,
-   "sha256": "d17288d29228d82e06a4e501d34aed5aac0e1ee7da9ab8e3988d9a68ee1e5b7f"
+   "sha256": "e702986750230775fb86e5517e25eba2954e395335e3a898cdfd9666167a3fab"
   },
   "vector_test.jsonl": {
    "arm": "vector",
@@ -97,7 +96,7 @@
    "run_arm": "hybrid_no_walk",
    "split": "test",
    "rows": 360,
-   "sha256": "59ffe20e649e18c847d7f651f89fdbc150ee25769a4c408ebf2a8f9f3b2267e2"
+   "sha256": "6db1d434972f3b1a28525839981393988068cfc243111f14d7172cecb1ed0799"
   }
  },
  "replays": [

@@ -43,13 +43,13 @@ FinMultiHopQA official test split, frozen at [`freeze-fmqa-v2`](https://github.c
 | `vector_filtered` | Dense + keyword, company and year filter, reranker (fair control) | 14.2% | 4.45 | **0.588** | **0.344** | $0.0303 | 1.86 s | 2.45 s |
 | `selfgraph_stock` | SelfGraph retrieval as shipped | 8.6% | 3.47 | 0.353 | 0.134 | $0.0247 | 9.18 s | 11.32 s |
 | **`hybrid`** | `vector_filtered`'s list, re-ranked by the HydraDB graph (main system) | 14.4% | 4.44 | 0.584 | 0.338 | $0.0303 | 4.59 s | 6.45 s |
-| `hybrid_no_walk` | `hybrid` with the graph walk off (no-graph control) | **15.3%** | **4.47** | 0.584 | 0.336 | $0.0300 | –⁵ | –⁵ |
+| `hybrid_no_walk` | `hybrid` with the graph walk off (no-graph control) | **15.3%** | **4.47** | 0.584 | 0.336 | $0.0300 | 3.99 s⁵ | 5.23 s⁵ |
 
 1. Answer accuracy on the 360-question judged sample (20 questions from each of 18 partitions, mirroring the [paper's expert calibration](https://arxiv.org/abs/2510.02906)). Judge: `gpt-5.6-luna` via Codex, an unofficial single judge. Fully correct = 10/10. 95% intervals: `vector` [6.1, 12.0], `vector_filtered` [10.9, 18.1], `selfgraph_stock` [6.1, 12.0], `hybrid` [11.2, 18.5], `hybrid_no_walk` [11.9, 19.4].
 2. Retrieval on all 1,948 reported questions. Complete chain = every required passage in the top 10.
 3. Answer generation at list price, from the 360-question run; $0 was charged (subscription transport). The graph ingest is a one-off $14.50, amortised separately in [Cost](#cost).
-4. Retrieval only, each arm alone on a fixed seeded sample with the same 4-thread cap: n = 150 for `vector` and `vector_filtered`, 50 for `selfgraph_stock`, 100 for `hybrid` ([method](results/finmultihopqa/README.md#latency)).
-5. `hybrid_no_walk` latency is pending: every attempt so far passed the machine-load limit, so none counts as a measurement.
+4. Retrieval only, each arm alone on a fixed seeded sample with the same 4-thread cap: n = 150 for `vector` and `vector_filtered`, 50 for `selfgraph_stock`, 100 for `hybrid` and `hybrid_no_walk` ([method](results/finmultihopqa/README.md#latency)).
+5. `hybrid_no_walk` was measured on its fourth attempt (load 4.8–6.5); its first three attempts passed the machine-load limit of 8 and are not used.
 
 ```mermaid
 xychart-beta
