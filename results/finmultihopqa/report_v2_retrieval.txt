@@ -60,6 +60,36 @@ standin_ret_vector_filtered: 1,948 of 1,948 questions answered
   per question (n=1,948): $0.000000, 5,968 tokens in, 51 out, latency median 6,363 ms, p95 13,690 ms
   totals: $0.0000, 11,626,568 tokens in, 99,348 out
 
+standin_ret_selfgraph_stock: 1,948 of 1,948 questions answered
+                                       n  Recall@10               MRR@10                  Whole chain@10          
+  all questions                     1948  0.353 [0.338, 0.369]    0.445 [0.426, 0.465]    0.134 [0.120, 0.150]    
+  question_type=qualitative          880  0.471 [0.448, 0.494]    0.565 [0.537, 0.593]    0.202 [0.177, 0.230]    
+  question_type=quantitative        1068  0.256 [0.237, 0.275]    0.347 [0.321, 0.373]    0.079 [0.064, 0.096]    
+  hop_count=2                        562  0.357 [0.324, 0.389]    0.382 [0.345, 0.418]    0.201 [0.170, 0.236]    
+  hop_count=3                       1386  0.352 [0.334, 0.369]    0.471 [0.448, 0.495]    0.108 [0.092, 0.125]    
+  topology=cross_company             502  0.228 [0.203, 0.253]    0.303 [0.268, 0.339]    0.044 [0.029, 0.065]    
+  topology=cross_year                826  0.410 [0.385, 0.436]    0.500 [0.469, 0.530]    0.186 [0.161, 0.214]    
+  topology=intra_doc                 620  0.378 [0.351, 0.406]    0.488 [0.454, 0.523]    0.139 [0.114, 0.168]    
+  sector=Communication Services      154  0.455 [0.392, 0.517]    0.481 [0.414, 0.549]    0.266 [0.203, 0.341]    
+  sector=Consumer Discretionary      199  0.363 [0.314, 0.413]    0.466 [0.405, 0.526]    0.156 [0.112, 0.213]    
+  sector=Energy                      780  0.363 [0.338, 0.387]    0.464 [0.433, 0.496]    0.123 [0.102, 0.148]    
+  sector=Mixed                         3  0.333 [0.333, 0.333]    0.361 [0.047, 0.675]    0.000 [0.000, 0.561]    
+  sector=Utilities                   812  0.322 [0.299, 0.346]    0.416 [0.386, 0.446]    0.116 [0.096, 0.140]    
+  label_status=correct               941  0.325 [0.303, 0.347]    0.429 [0.400, 0.457]    0.107 [0.089, 0.129]    
+  label_status=disney_2023_2024      133  0.487 [0.419, 0.555]    0.499 [0.426, 0.572]    0.293 [0.223, 0.376]    
+  label_status=seven_2022            874  0.363 [0.340, 0.386]    0.455 [0.426, 0.485]    0.140 [0.118, 0.164]    
+  twin-aware, beside the strict figures above: Recall@10 0.354 [0.339, 0.370], whole chain 0.135 [0.121, 0.151]
+    where the gold is in the Disney filing held twice (n=133): Recall@10 strict 0.487, twin-aware 0.504; whole chain strict 0.293, twin-aware 0.301
+  outcome per question: complete 13.4%, incomplete chain 45.3%, wrong company 2.9%, right company, another filing 4.5%, missing evidence 33.8%
+  gold passages missed, by cause: wrong company 9.2%, right company, another filing 12.4%, missing evidence 43.1%
+  failures, retrieval (the whole chain is not in the first 10): 1686 of 1948 (wrong company 56, wrong year (right company, another filing) 88, missing evidence 659, incomplete chain 883)
+    qualitative: 702 of 880 (wrong company 11, wrong year (right company, another filing) 26, missing evidence 188, incomplete chain 477)
+    quantitative: 984 of 1068 (wrong company 45, wrong year (right company, another filing) 62, missing evidence 471, incomplete chain 406)
+  failures, answers: not judged
+    judge-dependent, not counted: incompatible definition, calculation error
+  per question (n=1,948): $0.000000, 5,029 tokens in, 51 out, latency median 24,053 ms, p95 34,849 ms
+  totals: $0.0000, 9,797,455 tokens in, 99,348 out
+
 standin_ret_hybrid: 1,948 of 1,948 questions answered
                                        n  Recall@10               MRR@10                  Whole chain@10          
   all questions                     1948  0.584 [0.568, 0.600]    0.550 [0.532, 0.567]    0.338 [0.318, 0.360]    
@@ -139,6 +169,25 @@ standin_ret_vector_filtered minus standin_ret_vector, same 1,948 questions (high
   output_tokens                           +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher  1948 tied     0 lower   tie
   latency_ms                           +7131 [+6979, +7283]           [+6989, +7285]           p<0.0001   1948 higher     0 tied     0 lower   standin_ret_vector_filtered higher
 
+standin_ret_selfgraph_stock minus standin_ret_vector, same 1,948 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                            -0.07657 [-0.09311, -0.06004]     [-0.09249, -0.06032]     p<0.0001    325 higher  1083 tied   540 lower   standin_ret_vector higher
+  mrr                               +0.04085 [+0.02184, +0.05986]     [+0.02249, +0.05966]     p<0.0001    555 higher   898 tied   495 lower   standin_ret_selfgraph_stock higher
+  chain                             -0.08676 [-0.1051, -0.0684]       [-0.1047, -0.06879]      p<0.0001     89 higher  1601 tied   258 lower   standin_ret_vector higher
+  outcome_incomplete_chain          +0.01951 [-0.005471, +0.04449]    [-0.00616, +0.04363]     p=0.1258    327 higher  1332 tied   289 lower   tie
+  outcome_wrong_company             +0.02669 [+0.01925, +0.03414]     [+0.01951, +0.03439]     p<0.0001     54 higher  1892 tied     2 lower   standin_ret_selfgraph_stock higher
+  outcome_wrong_fiscal_year         +0.01899 [+0.009531, +0.02846]    [+0.009754, +0.02875]    p<0.0001     63 higher  1859 tied    26 lower   standin_ret_selfgraph_stock higher
+  outcome_missing_evidence          +0.02156 [-0.001471, +0.04459]    [-0.000513, +0.04466]    p=0.0665    283 higher  1424 tied   241 lower   tie
+  miss_wrong_company                +0.04466 [+0.03461, +0.05471]     [+0.03516, +0.05442]     p<0.0001    222 higher  1639 tied    87 lower   standin_ret_selfgraph_stock higher
+  miss_wrong_fiscal_year            +0.04235 [+0.03005, +0.05465]     [+0.02969, +0.0545]      p<0.0001    317 higher  1443 tied   188 lower   standin_ret_selfgraph_stock higher
+  miss_missing_evidence             -0.01044 [-0.02855, +0.007673]    [-0.02858, +0.008558]    p=0.2584    499 higher   930 tied   519 lower   tie
+  recall_twin                       -0.07649 [-0.09303, -0.05995]     [-0.09258, -0.06066]     p<0.0001    326 higher  1083 tied   539 lower   standin_ret_vector higher
+  chain_twin                        -0.08727 [-0.1056, -0.06889]      [-0.1057, -0.0698]       p<0.0001     89 higher  1600 tied   259 lower   standin_ret_vector higher
+  cost_usd                                +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher  1948 tied     0 lower   tie
+  input_tokens                         -1074 [-1119, -1029]           [-1118, -1029]           p<0.0001    118 higher     0 tied  1830 lower   standin_ret_vector higher
+  output_tokens                           +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher  1948 tied     0 lower   tie
+  latency_ms                      +2.276e+04 [+2.234e+04, +2.318e+04] [+2.235e+04, +2.316e+04] p<0.0001   1948 higher     0 tied     0 lower   standin_ret_selfgraph_stock higher
+
 standin_ret_hybrid minus standin_ret_vector, same 1,948 questions (higher is not always better: see the metric)
                                   difference 95% interval (t)         paired bootstrap 95%    
   recall                             +0.1547 [+0.1405, +0.1689]       [+0.1397, +0.1686]       p<0.0001    721 higher  1084 tied   143 lower   standin_ret_hybrid higher
@@ -176,6 +225,25 @@ standin_ret_hybrid_no_walk minus standin_ret_vector, same 1,948 questions (highe
   input_tokens                          -127 [-154.5, -99.55]         [-155.1, -101.1]         p<0.0001    752 higher    13 tied  1183 lower   standin_ret_vector higher
   output_tokens                           +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher  1948 tied     0 lower   tie
   latency_ms                           +6387 [+6246, +6529]           [+6247, +6533]           p<0.0001   1948 higher     0 tied     0 lower   standin_ret_hybrid_no_walk higher
+
+standin_ret_selfgraph_stock minus standin_ret_vector_filtered, same 1,948 questions (higher is not always better: see the metric)
+                                  difference 95% interval (t)         paired bootstrap 95%    
+  recall                             -0.2345 [-0.2513, -0.2178]       [-0.2516, -0.2175]       p<0.0001    145 higher   899 tied   904 lower   standin_ret_vector_filtered higher
+  mrr                                -0.1325 [-0.1523, -0.1127]       [-0.1521, -0.1117]       p<0.0001    341 higher   810 tied   797 lower   standin_ret_vector_filtered higher
+  chain                              -0.2094 [-0.2296, -0.1892]       [-0.229, -0.1894]        p<0.0001     40 higher  1460 tied   448 lower   standin_ret_vector_filtered higher
+  outcome_incomplete_chain           -0.0308 [-0.05764, -0.003965]    [-0.05903, -0.00308]     p=0.0245    326 higher  1236 tied   386 lower   standin_ret_vector_filtered higher
+  outcome_wrong_company             +0.02721 [+0.01984, +0.03458]     [+0.02002, +0.03491]     p<0.0001     54 higher  1893 tied     1 lower   standin_ret_selfgraph_stock higher
+  outcome_wrong_fiscal_year         +0.02567 [+0.01597, +0.03536]     [+0.01591, +0.03542]     p<0.0001     72 higher  1854 tied    22 lower   standin_ret_selfgraph_stock higher
+  outcome_missing_evidence           +0.1874 [+0.1655, +0.2092]       [+0.1643, +0.21]         p<0.0001    452 higher  1409 tied    87 lower   standin_ret_selfgraph_stock higher
+  miss_wrong_company                +0.04346 [+0.03331, +0.05362]     [+0.03388, +0.05339]     p<0.0001    219 higher  1636 tied    93 lower   standin_ret_selfgraph_stock higher
+  miss_wrong_fiscal_year            +0.07178 [+0.06004, +0.08352]     [+0.05989, +0.08316]     p<0.0001    352 higher  1489 tied   107 lower   standin_ret_selfgraph_stock higher
+  miss_missing_evidence              +0.1193 [+0.1019, +0.1366]       [+0.102, +0.138]         p<0.0001    720 higher   916 tied   312 lower   standin_ret_selfgraph_stock higher
+  recall_twin                        -0.2354 [-0.2521, -0.2187]       [-0.2522, -0.2193]       p<0.0001    143 higher   900 tied   905 lower   standin_ret_vector_filtered higher
+  chain_twin                          -0.212 [-0.2322, -0.1918]       [-0.232, -0.1925]        p<0.0001     38 higher  1459 tied   451 lower   standin_ret_vector_filtered higher
+  cost_usd                                +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher  1948 tied     0 lower   tie
+  input_tokens                          -939 [-988.4, -889.6]         [-990.7, -886.3]         p<0.0001    218 higher     5 tied  1725 lower   standin_ret_vector_filtered higher
+  output_tokens                           +0 [+0, +0]                 [+0, +0]                 p=1.0000      0 higher  1948 tied     0 lower   tie
+  latency_ms                      +1.563e+04 [+1.513e+04, +1.613e+04] [+1.514e+04, +1.614e+04] p<0.0001   1763 higher     1 tied   184 lower   standin_ret_selfgraph_stock higher
 
 standin_ret_hybrid minus standin_ret_vector_filtered, same 1,948 questions (higher is not always better: see the metric)
                                   difference 95% interval (t)         paired bootstrap 95%    

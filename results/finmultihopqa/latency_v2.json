@@ -7,6 +7,7 @@
    "p95_ms": 37.7,
    "mean_ms": 29.5,
    "status": "measured",
+   "sample_seed": 20261213,
    "load1_min": 3.84,
    "load1_median": 4.1,
    "load1_max": 4.1
@@ -18,12 +19,22 @@
    "p95_ms": 2446.7,
    "mean_ms": 1903.7,
    "status": "measured",
+   "sample_seed": 20261213,
    "load1_min": 4.26,
    "load1_median": 6.48,
    "load1_max": 7.09
   },
   "selfgraph_stock": {
-   "status": "pending (re-measurement in a quiet window not yet complete)"
+   "n": 50,
+   "p50_ms": 9176.1,
+   "p90_ms": 10979.1,
+   "p95_ms": 11319.8,
+   "mean_ms": 9036.5,
+   "status": "measured",
+   "sample_seed": 20261213,
+   "load1_min": 3.47,
+   "load1_median": 4.449999999999999,
+   "load1_max": 6.39
   },
   "hybrid": {
    "status": "pending (re-measurement in a quiet window not yet complete)"
