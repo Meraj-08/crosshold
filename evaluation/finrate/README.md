@@ -16,7 +16,7 @@ Do not mix stand-ins with benchmark arms.
 For two or more arms, pass space-separated names in `ARMS`. Comparisons use identical
 ordered IDs and the shared 2,000-replicate paired bootstrap for 95% intervals on differences.
 Overall and per-task summaries include strict section Recall@10, complete-chain recall@10,
-MRR@10, citation metrics, cost and latency. FinMultiHopQA filing-name diagnostics and
+MRR@10, citation metrics, cost and latency. When `data/finrate/corpus.jsonl` is built (and matches the freeze), they also include wrong-company and wrong-filing shares of the context and of the citations (`context_wrong_company`, `context_wrong_filing`, `cited_wrong_company`, `cited_wrong_filing`; lower is better). FinMultiHopQA filing-name diagnostics and
 twin substitutions do not apply. The scorer checks frozen hashes and never calls a model.
 Optional `SCORE_ARGS="--labels <directory>"` reads precomputed shared-format
 `<directory>/<arm>/<split>.json` verdicts bound to the answers by hash. Without them

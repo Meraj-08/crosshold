@@ -111,7 +111,7 @@ export default function App() {
 
       <main className="content">
         {view === 'ask' && <AskView dataset={dataset} health={health} openPassage={openPassage} />}
-        {view === 'history' && <HistoryView dataset={dataset} openPassage={openPassage} />}
+        {view === 'history' && <HistoryView demo={engine?.name === 'demo'} dataset={dataset} openPassage={openPassage} />}
         {view === 'benchmarks' && <BenchmarksView dataset={dataset} openPassage={openPassage} />}
       </main>
 

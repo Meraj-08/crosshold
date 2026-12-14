@@ -28,6 +28,14 @@ def test_header_matches_contract():
     assert piece.indexed_text == "[Company: DIS | Fiscal year: FY2023 | Form 10-K]\nSome text."
 
 
+def test_header_leaves_out_an_unknown_fiscal_year():
+    assert header("VLO", None, "10-K") == "[Company: VLO | Form 10-K]"
+    piece = split_passage({**passage(company="VLO", fy=None), "dataset": "finrate"})[0]
+    assert piece.indexed_text == "[Company: VLO | Form 10-K]\nSome text."
+    # The extraction prompt keeps the header the cached Fin-RATE extraction was keyed on.
+    assert piece.extraction_input.startswith("[Company: VLO | Fiscal year: unknown | Form 10-K]\n")
+
+
 def test_short_passage_is_one_piece_with_its_id():
     pieces = split_passage(passage())
     assert len(pieces) == 1 and pieces[0].piece_id == "DIS_10k_2023.pdf|page_41|chunk_2#0"
@@ -109,6 +117,27 @@ def test_spine_is_deterministic_and_uses_no_text():
     # Unknown ticker: no sector guessed, named by ticker.
     assert not any(r[0] == "company:zzz" and r[1] == "IN_SECTOR" for r in rels)
     assert sum(1 for r in rels if r[1] == "CONTAINS") == 10
+
+
+def test_spine_links_dated_filings_without_a_fiscal_year():
+    """Fin-RATE gives a publication date and no fiscal period: Company -FILED-> Filing -CONTAINS-> Passage,
+    named by date, with no FiscalYear node and no COVERS_YEAR edge."""
+    def dated(pid, date, form="10-K", company="VLO"):
+        return {**passage(pid, text=None, company=company, fy=None), "dataset": "finrate",
+                "filing_type": form, "filing_date": date}
+    rows = [dated("doc_1", "2025-02-26"), dated("doc_2", "2025-02-26"), dated("doc_3", "2024-02-22"),
+            dated("doc_4", "2025-03-20", form="DEF"), dated("doc_5", None)]
+    facts = build_spine(rows, "finrate")
+    assert facts == build_spine(list(reversed(rows)), "finrate")
+    filings = sorted(e["name"] for e in facts["entities"] if e["type"] == "Filing")
+    assert filings == ["VLO 10-K filed 2024-02-22", "VLO 10-K filed 2025-02-26", "VLO DEF filed 2025-03-20"]
+    assert not any(e["type"] == "FiscalYear" for e in facts["entities"])
+    rels = {(r["from_entity"], r["type"], r["to_entity"]) for r in facts["relations"]}
+    assert sum(1 for r in rels if r[1] == "FILED") == 3
+    assert sum(1 for r in rels if r[1] == "CONTAINS") == 4  # doc_5 has neither year nor date: id only
+    assert not any(r[1] == "COVERS_YEAR" for r in rels)
+    filing = next(e for e in facts["entities"] if e["name"] == "VLO 10-K filed 2025-02-26")
+    assert filing["properties"]["fiscal_year"] is None and filing["properties"]["filing_date"] == "2025-02-26"
 
 
 def test_schema_and_company_names():
