@@ -7,6 +7,12 @@ Usage: uv run python -m engine.generation.run --split dev --arm standin
 Without --allow-api-calls no API call can happen: the default model is a stand-in, and a real model
 is replayed from saved replies only. With it, --max-usd is required and is a hard cap.
 
+--transport claude-code (or CROSSHOLD_ANSWER_TRANSPORT=claude-code) asks the same model the same request through
+headless Claude Code on the signed-in subscription instead of the API: engine/extraction/claude_code.py. It still needs
+--allow-api-calls (alias --allow-model-calls) and --max-usd, which then caps list-price-equivalent tokens, not charges.
+Without the flag it replays saved claude-code replies only. Every real arm of a split must use one model and one
+transport: the runner refuses a run that would differ from another arm's saved run, or from this arm's own answers.
+
 Reads   datasets/<dataset>/frozen/<split>_ids.json   the question ids of the split
         data/<dataset>/questions.jsonl               question text (make questions)
         data/<dataset>/corpus.jsonl                  passage text and headers
@@ -14,7 +20,9 @@ Writes  results/<dataset>/<arm>/answers.jsonl        one answer record per line,
         results/<dataset>/<arm>/manifest.json        the run manifest (engine/manifest.py): engine commit, the prompt
                                                      in full with its checksum, model id, input checksums, frozen id
                                                      files, settings, counts and cost
-        results/<dataset>/<arm>/failures.jsonl       questions the model declined or could not finish
+        results/<dataset>/<arm>/failures.jsonl       questions the model declined or could not finish. Those marked
+                                                     "transient" (throttled, timed out) are asked again by the next run;
+                                                     the others only with --retry-failed
 Caches  .cache/generation/<dataset>/                 model replies (engine/extraction/llm.py)
         .cache/retrieval/<dataset>/<arm>/            retrieval results, so a rerun needs no retriever
 
@@ -26,14 +34,23 @@ from pathlib import Path
 
 from .. import manifest as M
 from .context import CONTEXT_RULE, prompt_checksum, prompt_parts
-from .generate import (DEFAULT_CONTEXT_BUDGET, DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, STAND_IN_ARM, STAND_IN_MODEL, Budget,
-                       BudgetExceeded, Generator, NotCached, api_client, replay_client, stand_in_client)
+from .generate import (DEFAULT_CONTEXT_BUDGET, DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, STAND_IN_ARM, STAND_IN_MODEL, STAND_IN_TRANSPORT,
+                       TRANSPORTS, Budget, BudgetExceeded, Generator, NotCached, answer_transport, api_client, claude_code_client,
+                       replay_client, stand_in_client)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SPLITS = {"dev": "dev_ids.json", "retrieval": "retrieval_ids.json", "test": "test_ids.json"}
 STAND_IN_RETRIEVE = "engine.generation.standin:retrieve"
-SAME_ON_RESUME = ["dataset", "split", "arm", "retrieve", "model", "effort", "max_tokens", "context_budget", "top_k",
+SAME_ON_RESUME = ["dataset", "split", "arm", "retrieve", "model", "transport", "effort", "max_tokens", "context_budget", "top_k",
                   "prompt_sha256", "inputs"]
+# Measured once (2026-12-14, claude-sonnet-5-5, one dev question): claude -p reported 8,475 input tokens where the system
+# prompt and user text estimate 6,325 (one per four characters), so about 2,150 more. The estimate is not a tokenizer,
+# so this is approximate.
+CLAUDE_CODE_OVERHEAD_TOKENS = 2150
+TRANSPORT_NOTE = (f"claude -p adds its own harness and system scaffolding to every call (about {CLAUDE_CODE_OVERHEAD_TOKENS:,} input "
+                  "tokens per call more than the prompt's estimate, measured once), so input_tokens and cost_usd are not comparable with runs through the API. "
+                  "cost_usd and paid_usd are list-price equivalents of the tokens, not charges: the signed-in subscription is "
+                  "used, not an API key. claude -p does not enforce max_tokens, so no call has a hard output bound.")
 
 
 class Refused(Exception):
@@ -63,6 +80,27 @@ def load_retrieve(spec):
         raise Refused(f"--retrieve {spec!r} is not an importable module:function ({e})")
 
 
+def recorded_transport(manifest):
+    """The transport a saved run used. Manifests written before transports were recorded used the API."""
+    return manifest.get("transport") or (STAND_IN_TRANSPORT if manifest.get("model") == STAND_IN_MODEL else "api")
+
+
+def other_arms(results, dataset, split, arm, model, transport):
+    """Refuse when another real arm's saved run of this split used another answer model or transport."""
+    for path in sorted(Path(results).glob("*/manifest.json")):
+        try:
+            other = json.loads(path.read_text())
+        except ValueError:
+            continue
+        if (path.parent.name == arm or other.get("kind", "generation") != "generation" or other.get("split") != split
+                or other.get("dataset", dataset) != dataset or other.get("stand_in") or other.get("model") == STAND_IN_MODEL):
+            continue
+        if (other.get("model"), recorded_transport(other)) != (model, transport):
+            raise Refused(f"arm {path.parent.name!r} answered {dataset} {split} with {other.get('model')} via {recorded_transport(other)}, "
+                          f"and this run would use {model} via {transport}. Every arm of a split uses one answer model and one "
+                          f"transport: move that run away, or use the same settings")
+
+
 def engine_commit(root=ROOT):
     """(commit of this code, engine/ has uncommitted changes), or (None, None) outside a git checkout."""
     state = M.engine_state(root)
@@ -87,13 +125,15 @@ def cached_retrieve(retrieve, cache_dir, fresh):
 def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, model=STAND_IN_MODEL, root=ROOT,
         context_budget=DEFAULT_CONTEXT_BUDGET, top_k=10, effort=DEFAULT_EFFORT, max_tokens=DEFAULT_MAX_TOKENS,
         allow_api_calls=False, max_usd=None, limit=None, concurrency=4, fresh=False, retry_failed=False, log=print,
-        out_root=None, cache_root=None):
+        out_root=None, cache_root=None, transport=None):
     """Run or continue one arm on one split. Returns the manifest. Raises Refused before writing anything
     if the run cannot start as asked.
 
     out_root:   write results/<dataset>/<arm>/ under this directory instead of `root` (inputs still come from `root`).
     cache_root: keep saved replies and retrievals under this directory instead of `root`/.cache.
-    Both exist so that a replay or a fresh rerun can be made beside a saved run without touching it."""
+    Both exist so that a replay or a fresh rerun can be made beside a saved run without touching it.
+    transport:  "api" or "claude-code" for a real model; None reads CROSSHOLD_ANSWER_TRANSPORT, default "api".
+                The stand-in model records "stand-in" whatever is given."""
     root = Path(root)
     if split not in SPLITS:
         raise Refused(f"--split must be one of {', '.join(SPLITS)}")
@@ -128,6 +168,13 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
     if stand_in and arm != STAND_IN_ARM and not arm.startswith(STAND_IN_ARM + "_"):
         raise Refused(f"this run uses a stand-in ({'model' if model == STAND_IN_MODEL else 'retrieve function'}), so its "
                       f"output is not a result: name the arm {STAND_IN_ARM!r} or {STAND_IN_ARM}_something, not {arm!r}")
+    if model == STAND_IN_MODEL:
+        transport = STAND_IN_TRANSPORT
+    else:
+        try:
+            transport = answer_transport(transport)
+        except ValueError as e:
+            raise Refused(f"--transport: {e}")
     if allow_api_calls and model != STAND_IN_MODEL and not (max_usd and math.isfinite(max_usd) and max_usd > 0):
         raise Refused("--allow-api-calls needs --max-usd, the most this run may spend")
 
@@ -149,13 +196,16 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
     out = out / arm
     shown = M.portable(out, root)
     answers_path, manifest_path, failures_path = out / "answers.jsonl", out / "manifest.json", out / "failures.jsonl"
-    config = {"dataset": dataset, "split": split, "arm": arm, "retrieve": retrieve, "model": model, "effort": effort,
+    if not stand_in:
+        other_arms(out.parent, dataset, split, arm, model, transport)
+    config = {"dataset": dataset, "split": split, "arm": arm, "retrieve": retrieve, "model": model, "transport": transport, "effort": effort,
               "max_tokens": max_tokens, "context_budget": context_budget, "top_k": top_k, "prompt_sha256": prompt_checksum(),
               "inputs": {name: {"path": path.relative_to(root).as_posix(), "sha256": sha256(path)} for name, path in paths.items()}}
     if version:
         config.update(window_version=version, status="SUPPLEMENTARY")
     previous = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
     if previous:
+        previous["transport"] = recorded_transport(previous)
         changed = [k for k in SAME_ON_RESUME if previous.get(k) != config[k]]
         if changed:
             raise Refused(f"{shown} holds a run with a different {', '.join(changed)}. Answers made two ways "
@@ -173,8 +223,12 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
         for record in map(json.loads, lines(raw)):
             if record.get("question_id") not in set(ids) or record.get("arm") != arm:
                 raise Refused(f"{shown}/answers.jsonl holds a record that is not a {split} answer of {arm}")
+            if (record.get("model", model), record.get("transport", transport)) != (model, transport):
+                raise Refused(f"{shown}/answers.jsonl holds an answer made with {record.get('model', model)} via "
+                              f"{record.get('transport', transport)}, not {model} via {transport}")
             done[record["question_id"]] = record
-    failed = {f["question_id"]: f for f in read_jsonl(failures_path)} if failures_path.exists() else {}
+    # A transient failure (throttled, timed out, usage limit) is asked again by the next run without being told to.
+    failed = {f["question_id"]: f for f in read_jsonl(failures_path) if not f.get("transient")} if failures_path.exists() else {}
     if retry_failed:
         failed = {}
     pending = [q for q in ids if q not in done and q not in failed][:limit]
@@ -188,18 +242,23 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
         client, mode = stand_in_client(cache / "generation" / dataset, **options), "stand-in"
     elif allow_api_calls:
         budget = Budget(max_usd)
-        client, mode = api_client(model, cache / "generation" / dataset, **options), "api"
+        make = claude_code_client if transport == "claude-code" else api_client
+        try:
+            client, mode = make(model, cache / "generation" / dataset, **options), transport
+        except ValueError as e:
+            raise Refused(str(e))
     else:
-        client, mode = replay_client(model, cache / "generation" / dataset, **{**options, "fresh": False}), "replay"
+        client, mode = replay_client(model, cache / "generation" / dataset, transport, **{**options, "fresh": False}), "replay"
     generator = Generator(client, corpus, context_budget=context_budget, budget=budget)
     retrieve_cached = cached_retrieve(retrieve_fn, cache / "retrieval" / dataset / arm, fresh)
     log(f"{dataset} {split} {arm}: {len(ids)} questions, {len(done)} answered, {len(failed)} failed earlier, {len(pending)} to do "
-        f"(model {model}, mode {mode}" + (f", cap ${max_usd:.2f}" if budget else "") + ")")
+        f"(model {model}, transport {transport}, mode {mode}" + (f", cap ${max_usd:.2f}" if budget else "") + ")")
 
     out.mkdir(parents=True, exist_ok=True)
     commit, dirty = engine_commit()
     now = M.now
     manifest = {"kind": "generation", **config, "stand_in": stand_in, "context_rule": CONTEXT_RULE,
+                **({"transport_note": TRANSPORT_NOTE} if transport == "claude-code" else {}),
                 "prompts": {"answer": M.prompt_record(prompt_parts(), prompt_checksum())}, "models": {"answer": model},
                 "frozen": M.frozen_files(root, dataset), "environment": M.environment(),
                 "retrieve_settings": getattr(retrieve_fn, "settings", None),
@@ -253,7 +312,10 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
                     elif isinstance(result, KeyboardInterrupt | asyncio.CancelledError):
                         raise result
                     elif isinstance(result, Exception):  # declined, cut off at max_tokens, or an API error
-                        failed[question_id] = {"question_id": question_id, "error": f"{type(result).__name__}: {result}"}
+                        failed[question_id] = {"question_id": question_id, "error": f"{type(result).__name__}: {result}",
+                                               **({"transient": True} if getattr(result, "transient", False) else {})}
+                        if getattr(result, "kind", None) == "usage_limit":   # asking more now only fails more
+                            stopped = f"claude -p usage limit: {result}"
                     else:
                         record, details = result
                         answers.write(json.dumps(record) + "\n")
@@ -278,8 +340,11 @@ def main(argv=None):
     ap.add_argument("--dataset", default="finmultihopqa")
     ap.add_argument("--retrieve", default=STAND_IN_RETRIEVE, metavar="MODULE:FUNCTION", help="retrieve(question, dataset, top_k, token_budget)")
     ap.add_argument("--model", default=STAND_IN_MODEL, help="answer model id; the default asks no model at all")
-    ap.add_argument("--allow-api-calls", action="store_true", help="permit paid API calls to --model; needs --max-usd")
-    ap.add_argument("--max-usd", type=float, help="hard cap on what this run may spend")
+    ap.add_argument("--allow-api-calls", "--allow-model-calls", dest="allow_api_calls", action="store_true",
+                    help="permit calls to --model through --transport; needs --max-usd")
+    ap.add_argument("--max-usd", type=float, help="hard cap on what this run may spend (claude-code: on list-price-equivalent tokens)")
+    ap.add_argument("--transport", choices=TRANSPORTS, help="how the answer model is reached: the API, or claude -p on the "
+                    "subscription. Default: CROSSHOLD_ANSWER_TRANSPORT, else api")
     ap.add_argument("--context-budget", type=int, default=DEFAULT_CONTEXT_BUDGET, help="estimated tokens of passages shown to the model")
     ap.add_argument("--top-k", type=int, default=10)
     ap.add_argument("--effort", default=DEFAULT_EFFORT)
@@ -297,12 +362,15 @@ def main(argv=None):
         return 2
     counts, usage, this = manifest["counts"], manifest["usage"], manifest["this_run"]
     print(f"answered {counts['answered']} of {counts['questions']}; failed {counts['failed']}; remaining {counts['remaining']}")
-    print(f"this run: {this['model_calls']} model calls, {this['replies_from_disk']} replies read from disk, paid ${this['paid_usd']:.4f}")
+    paid = (f"${this['paid_usd']:.4f} at list price, not charged (claude-code)" if manifest["transport"] == "claude-code"
+            else f"paid ${this['paid_usd']:.4f}")
+    print(f"this run: {this['model_calls']} model calls, {this['replies_from_disk']} replies read from disk, {paid}")
     if counts["answered"]:
         print(f"all answers: {usage['input_tokens']:,} tokens in, {usage['output_tokens']:,} out, ${usage['cost_usd']:.4f} at list price "
               f"(${usage['cost_usd'] / counts['answered']:.5f} per question)")
     if manifest["stopped"]:
-        print(f"stopped: {manifest['stopped']}. Run the same command with a higher --max-usd to continue.")
+        print(f"stopped: {manifest['stopped']}. " + ("Run the same command with a higher --max-usd to continue." if
+              manifest["stopped"].startswith("spending cap") else "Run the same command later to continue."))
         return 3
     if this["not_cached"]:
         print(f"{this['not_cached']} questions have no saved reply and were skipped: no API call is made without --allow-api-calls")

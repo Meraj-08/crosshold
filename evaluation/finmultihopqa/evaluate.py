@@ -167,6 +167,7 @@ def evaluate(split, *, root=G.ROOT, arms=None, fresh=False, real_api=False, max_
         try:
             produced = G.run(split=split, arm=arm, dataset=DATASET, root=root, out_root=work, cache_root=cache, log=lambda *_: None,
                              retrieve=saved["retrieve"] if fresh else replay_only(saved, arm), **settings,
+                             transport=G.recorded_transport(saved),
                              allow_api_calls=bool(fresh and real), max_usd=remaining if fresh and real else None)
         except G.Refused as error:
             raise Refused(f"{arm}: {error}")

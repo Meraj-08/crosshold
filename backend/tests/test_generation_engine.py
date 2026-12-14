@@ -15,11 +15,11 @@ from backend.store import Store
 from engine.generation import run as R
 from engine.generation.generate import Budget, replay_client
 from engine.generation.tests.support import (CORPUS, DEV, FM, IDS, PRICED_MODEL, QUESTIONS, SECRET, CountingRetrieve, Transport,
-                                             build_root, fake_client, forbidden_opens, opened, retrieval)
+                                             build_root, claude_calls, fake_claude, fake_client, forbidden_opens, opened, retrieval)
 
 REPO = Path(__file__).resolve().parents[2]
 ANSWER_FIELDS = {"question_id", "dataset", "arm", "answer", "explanation", "citations", "passage_ids", "graph_paths",
-                 "cost_usd", "latency_ms", "input_tokens", "output_tokens"}
+                 "cost_usd", "latency_ms", "input_tokens", "output_tokens", "model", "transport"}
 PATHS = [[{"from": "DIS", "relation": "Discloses", "to": "Parks", "passage_id": IDS[2]}]]
 
 
@@ -138,7 +138,7 @@ class RealParts(Case):
     def test_health_describes_the_engine(self):
         self.assertEqual(self.app().get("/health").json()["engine"],
                          {"name": "generation", "placeholder": False, "model": PRICED_MODEL, "retrieve": "retrieve", "mode": "api",
-                          "arms": [], "placeholder_routes": ["history"]})
+                          "transport": "api", "arms": [], "placeholder_routes": ["history"]})
 
     def test_a_repeated_question_is_answered_from_disk(self):
         client = self.app()
@@ -199,7 +199,7 @@ class Selection(Case):
             client = TestClient(create_app())
         self.assertEqual(client.get("/health").json()["engine"],
                          {"name": "generation", "placeholder": True, "model": "stand-in", "retrieve": R.STAND_IN_RETRIEVE,
-                          "mode": "stand-in", "arms": [], "placeholder_routes": ["ask", "graph", "history"]})
+                          "mode": "stand-in", "transport": "stand-in", "arms": [], "placeholder_routes": ["ask", "graph", "history"]})
         body = self.ask(client, arm="hybrid", top_k=3)
         self.assertEqual((body["placeholder"], body["notice"]), (True, PLACEHOLDER_NOTICE))
         self.assertEqual(body["answer"]["arm"], "standin")              # never the arm that was asked for
@@ -221,6 +221,22 @@ class Selection(Case):
                 from_environment(Store(self.root), {**allow, **extra})
         engine = from_environment(Store(self.root), {**allow, "CROSSHOLD_MAX_USD": "2.50"})
         self.assertEqual((engine.mode, engine.budget.max_usd), ("api", 2.5))   # the SDK client is not built here
+
+    def test_the_claude_code_transport(self):
+        allow = {"CROSSHOLD_ENGINE": "generation", "CROSSHOLD_MODEL": PRICED_MODEL, "CROSSHOLD_ALLOW_API_CALLS": "1",
+                 "CROSSHOLD_MAX_USD": "1", "CROSSHOLD_ANSWER_TRANSPORT": "claude-code"}
+        with mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(self.root / "bin")), "CROSSHOLD_CLAUDE_RETRIES": "0"}):
+            client = TestClient(create_app(root=self.root, engine=from_environment(Store(self.root), allow)))
+            self.assertEqual({k: client.get("/health").json()["engine"][k] for k in ("mode", "transport")}, {"mode": "api", "transport": "claude-code"})
+            answered = self.ask(client)["answer"]                # the SDK client cannot be built here (see setUp)
+            replay = from_environment(Store(self.root), {**allow, "CROSSHOLD_ALLOW_API_CALLS": "0"})
+            replayed = self.ask(TestClient(create_app(root=self.root, engine=replay)))["answer"]
+        self.assertEqual((answered["transport"], replay.mode, replay.transport, len(claude_calls(self.root / "bin"))), ("claude-code", "replay", "claude-code", 1))
+        self.assertEqual({**replayed, "latency_ms": 0}, {**answered, "latency_ms": 0})
+        api_replay = from_environment(Store(self.root), {**allow, "CROSSHOLD_ALLOW_API_CALLS": "0", "CROSSHOLD_ANSWER_TRANSPORT": "api"})
+        self.assertEqual(self.ask(TestClient(create_app(root=self.root, engine=api_replay)), 503)["error"]["code"], "model_unavailable")
+        with self.assertRaisesRegex(ValueError, "CROSSHOLD_ANSWER_TRANSPORT"):
+            from_environment(Store(self.root), {**allow, "CROSSHOLD_ANSWER_TRANSPORT": "codex"})
 
     def test_bad_configuration(self):
         with self.assertRaisesRegex(ValueError, "use 'placeholder' or 'generation'"):

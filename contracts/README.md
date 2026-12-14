@@ -70,11 +70,16 @@ The function receives the question text only: no gold answers, evidence, pattern
   "cost_usd": 0,
   "latency_ms": 0,
   "input_tokens": 0,
-  "output_tokens": 0
+  "output_tokens": 0,
+  "model": "claude-sonnet-5-5",
+  "transport": "claude-code"
 }
 ```
 
 Graders score `answer`, and score `passage_ids` and `citations` separately. The frontend reads the whole record.
+`model` and `transport` (`api`, `claude-code` or `stand-in`) were added later and are optional for readers: records
+written before them, and the backend's placeholder, lack them. Through `claude-code` (headless `claude -p` on a Claude
+subscription) `input_tokens` include that tool's own scaffolding and `cost_usd` is a list-price equivalent, not a charge.
 
 ## 5. Arms
 
@@ -88,7 +93,8 @@ Graders score `answer`, and score `passage_ids` and `citations` separately. The 
 
 ## 6. Evaluation rules, both benchmarks
 
-- Same answer model, answer prompt, context token budget and passage text for every arm within a benchmark.
+- Same answer model, answer prompt, context token budget and passage text for every arm within a benchmark, reached
+  the same way (one transport, `api` or `claude-code`, for every arm of a split; the runner refuses a mix).
 - Same embedding model wherever a vector index is used.
 - Same cost accounting: model tokens priced at list price, graph build reported both separately and spread across questions.
 - Questions frozen before any run. Tuning on `dev_ids.json` only. The reported set runs once per arm.

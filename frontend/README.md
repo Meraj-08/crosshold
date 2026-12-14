@@ -31,8 +31,9 @@ CROSSHOLD_MODEL=claude-sonnet-5-5 CROSSHOLD_ALLOW_API_CALLS=1 CROSSHOLD_MAX_USD=
 make serve
 ```
 
-`CROSSHOLD_LLM_TRANSPORT=claude-code` is for extraction only; the answer model refuses it, so every arm answers through the
-same API. `CROSSHOLD_ARMS=contract` loads all five contract arms; without it every request uses `CROSSHOLD_RETRIEVE` and the page
+`CROSSHOLD_LLM_TRANSPORT=claude-code` is for extraction only; the answer model refuses it. To answer through `claude -p`
+on the subscription instead of the API, set `CROSSHOLD_ANSWER_TRANSPORT=claude-code`; every arm then answers that way,
+and `/health` shows the transport. `CROSSHOLD_ARMS=contract` loads all five contract arms; without it every request uses `CROSSHOLD_RETRIEVE` and the page
 says so under the question box. Answers are cached, so asking the same question again is instant and free.
 
 ## Views

@@ -6,6 +6,9 @@ Environment, read by from_environment():
   CROSSHOLD_RETRIEVE=module:function  the retrieve function (default: the stand-in in engine/generation)
   CROSSHOLD_MODEL=<model id>        the answer model (default: "stand-in", which asks no model)
   CROSSHOLD_ALLOW_API_CALLS=1       permit paid calls to that model; needs CROSSHOLD_MAX_USD
+  CROSSHOLD_ANSWER_TRANSPORT=claude-code  reach that model through `claude -p` on the signed-in subscription instead of
+                                    the API (default "api"); without CROSSHOLD_ALLOW_API_CALLS, replay its saved replies.
+                                    CROSSHOLD_MAX_USD then caps list-price-equivalent tokens. /health shows the transport
   CROSSHOLD_MAX_USD=<dollars>       hard cap on what this server process may spend
   CROSSHOLD_ARMS=contract           route /ask by its `arm`: the five contract arms, each with its own retrieve
                                     function (vector arms from engine.hybrid.vector_arms, graph arms from
@@ -21,8 +24,8 @@ A response that involved a stand-in retrieve function or the stand-in model is m
 """
 import asyncio, os
 
-from engine.generation.generate import (STAND_IN_ARM, STAND_IN_MODEL, Budget, BudgetExceeded, Generator, NotCached,
-                                        api_client, replay_client, stand_in_client)
+from engine.generation.generate import (STAND_IN_ARM, STAND_IN_MODEL, STAND_IN_TRANSPORT, Budget, BudgetExceeded, Generator,
+                                        NotCached, answer_transport, api_client, claude_code_client, replay_client, stand_in_client)
 from engine.generation.run import STAND_IN_RETRIEVE, Refused, load_retrieve
 
 from .engine import Engine, PlaceholderEngine
@@ -38,13 +41,14 @@ class GenerationEngine(Engine):
     name = "generation"
 
     def __init__(self, store, retrieve, client_for, *, model, budget=None, mode="stand-in", retrieve_name=None, history=None,
-                 retrievers=None):
+                 retrievers=None, transport=None):
         """client_for(dataset) returns an llm.py-style client for that dataset's reply cache."""
         self.store, self.retrieve, self.client_for, self.model, self.budget = store, retrieve, client_for, model, budget
         self.mode, self.retrieve_name = mode, retrieve_name or getattr(retrieve, "__name__", "retrieve")
         self.placeholder = model == STAND_IN_MODEL or bool(getattr(retrieve, "stand_in", False))
         self._clients, self._history, self._real_history = {}, PlaceholderEngine(store), history
         self.retrievers = dict(retrievers or {})  # arm -> retrieve function; arms not here use `retrieve`
+        self.transport = transport or (STAND_IN_TRANSPORT if model == STAND_IN_MODEL else "api")
 
     def is_placeholder(self, route):
         if route == "history":
@@ -53,7 +57,7 @@ class GenerationEngine(Engine):
 
     def describe(self):
         return {**super().describe(), "model": self.model, "retrieve": self.retrieve_name, "mode": self.mode,
-                "arms": sorted(self.retrievers),
+                "transport": self.transport, "arms": sorted(self.retrievers),
                 "placeholder_routes": [r for r in ("ask", "graph", "history") if self.is_placeholder(r)]}
 
     def graph(self, dataset, question, top_k, token_budget, arm=None):
@@ -105,6 +109,10 @@ def from_environment(store, env=None):
     except Refused as e:
         raise ValueError(f"CROSSHOLD_RETRIEVE: {e}")
     cache, budget = store.root / ".cache" / "generation", None
+    try:
+        transport = STAND_IN_TRANSPORT if model == STAND_IN_MODEL else answer_transport(env=env)
+    except ValueError as e:
+        raise ValueError(f"CROSSHOLD_ANSWER_TRANSPORT: {e}")
     if model == STAND_IN_MODEL:
         mode, client_for = "stand-in", lambda dataset: stand_in_client(cache / dataset)
     elif env.get("CROSSHOLD_ALLOW_API_CALLS") == "1":
@@ -114,9 +122,10 @@ def from_environment(store, env=None):
             raise ValueError("CROSSHOLD_ALLOW_API_CALLS=1 needs CROSSHOLD_MAX_USD, the most this server may spend")
         if budget.max_usd <= 0:
             raise ValueError("CROSSHOLD_MAX_USD must be more than zero")
-        mode, client_for = "api", lambda dataset: api_client(model, cache / dataset)
+        make = claude_code_client if transport == "claude-code" else api_client
+        mode, client_for = "api", lambda dataset: make(model, cache / dataset)
     else:
-        mode, client_for = "replay", lambda dataset: replay_client(model, cache / dataset)
+        mode, client_for = "replay", lambda dataset: replay_client(model, cache / dataset, transport)
     retrievers = {}
     if env.get("CROSSHOLD_ARMS") == "contract":
         for name, arm_spec in CONTRACT_ARMS.items():
@@ -132,4 +141,4 @@ def from_environment(store, env=None):
     elif env.get("CROSSHOLD_HISTORY") not in (None, "", "placeholder"):
         raise ValueError(f"CROSSHOLD_HISTORY={env['CROSSHOLD_HISTORY']!r}: use 'placeholder' or 'vector'")
     return GenerationEngine(store, retrieve, client_for, model=model, budget=budget, mode=mode, retrieve_name=spec,
-                            history=history, retrievers=retrievers)
+                            history=history, retrievers=retrievers, transport=transport)

@@ -10,8 +10,8 @@ from engine.generation import standin
 from engine.generation.context import SYSTEM_PROMPT, build_context, prompt_checksum
 from engine.generation.generate import PROMPT_OVERHEAD_TOKENS, cost_usd
 from engine.generation.tests.support import (CORPUS, DEV, FM, IDS, PASSAGES, PRICED_MODEL, QUESTIONS, REPORTED, SECRET,
-                                             CountingRetrieve, Transport, build_root, fake_client, forbidden_opens, opened,
-                                             register_retrieve)
+                                             CountingRetrieve, Transport, build_root, claude_calls, fake_claude, fake_client,
+                                             forbidden_opens, opened, register_retrieve)
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -283,6 +283,111 @@ class Refusals(Runner):
         self.refused("without a manifest")
 
 
+class ClaudeCode(Runner):
+    """Answers through `claude -p` (a fake claude executable). The API client cannot be built (see Runner)."""
+
+    def setUp(self):
+        super().setUp()
+        self.bin = self.root / "bin"
+        patcher = mock.patch.dict(os.environ, {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(self.bin)), "CROSSHOLD_CLAUDE_RETRIES": "0"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_cc(self, arm="hybrid", **options):
+        options = {"transport": "claude-code", "allow_api_calls": True, "max_usd": 1.0, **options}
+        return self.run_arm(arm=arm, retrieve=register_retrieve("counting", CountingRetrieve()), model=PRICED_MODEL, **options)
+
+    def test_answers_manifest_and_usage_name_the_transport(self):
+        manifest = self.run_cc(concurrency=8)
+        self.assertEqual((manifest["transport"], manifest["model"], manifest["this_run"]["mode"], manifest["complete"]),
+                         ("claude-code", PRICED_MODEL, "claude-code", True))
+        self.assertIn("not comparable", manifest["transport_note"])
+        self.assertIn("not charges", manifest["transport_note"])
+        self.assertTrue(all((r["model"], r["transport"], r["input_tokens"]) == (PRICED_MODEL, "claude-code", 2500) for r in self.answers("hybrid")))
+        rows = [json.loads(line) for line in (self.root / ".cache" / "generation" / FM / "usage.jsonl").read_text().splitlines()]
+        self.assertEqual({(r["transport"], r["model"]) for r in rows}, {("claude-code", PRICED_MODEL)})
+        self.assertEqual(len(claude_calls(self.bin)), 3)
+        self.assertEqual((self.run_arm()["transport"], "transport_note" in self.run_arm()), ("stand-in", False))
+
+    def test_selected_by_the_environment_and_never_by_extraction_s_variable(self):
+        with mock.patch.dict(os.environ, {"CROSSHOLD_ANSWER_TRANSPORT": "claude-code"}):
+            self.assertEqual(self.run_cc(transport=None, limit=1)["transport"], "claude-code")
+        with mock.patch.dict(os.environ, {"CROSSHOLD_LLM_TRANSPORT": "claude-code"}):
+            for transport in ("api", "claude-code"):
+                with self.assertRaisesRegex(R.Refused, "extraction only.*CROSSHOLD_ANSWER_TRANSPORT"):
+                    self.run_cc(arm=f"other_{transport.replace('-', '_')}", split="retrieval", transport=transport)
+        with self.assertRaisesRegex(R.Refused, "use api or claude-code"):
+            self.run_cc(transport="codex")
+        self.assertEqual(self.run_arm(transport="claude-code")["transport"], "stand-in")    # the stand-in model asks nobody
+
+    def test_without_permission_it_replays_claude_code_replies_only(self):
+        self.run_cc()
+        shutil.rmtree(self.out / "hybrid")
+        replayed = self.run_cc(allow_api_calls=False, max_usd=None)
+        self.assertEqual((replayed["this_run"]["mode"], replayed["this_run"]["replies_from_disk"], replayed["complete"]), ("replay", 3, True))
+        self.assertEqual(len(claude_calls(self.bin)), 3)
+        shutil.rmtree(self.out / "hybrid")
+        as_api = self.run_cc(allow_api_calls=False, max_usd=None, transport="api")
+        self.assertEqual((as_api["this_run"]["not_cached"], as_api["counts"]["answered"]), (3, 0))
+        with self.assertRaisesRegex(R.Refused, "needs --max-usd"):
+            self.run_cc(arm="vector", max_usd=None)
+
+    def test_an_arm_does_not_mix_transports_or_models(self):
+        self.with_model(Transport(), max_usd=1.0, limit=1)
+        with self.assertRaisesRegex(R.Refused, "different transport"):
+            self.run_cc()
+        manifest = json.loads((self.out / "hybrid" / "manifest.json").read_text())
+        del manifest["transport"]                         # written before transports were recorded: the API
+        (self.out / "hybrid" / "manifest.json").write_text(json.dumps(manifest))
+        self.assertEqual(self.with_model(Transport(), max_usd=1.0)["transport"], "api")
+        shutil.rmtree(self.out / "hybrid")
+        self.run_cc(limit=1)
+        path = self.out / "hybrid" / "answers.jsonl"
+        path.write_text(path.read_text().replace('"transport": "claude-code"', '"transport": "api"'))
+        with self.assertRaisesRegex(R.Refused, "made with .* via api, not .* via claude-code"):
+            self.run_cc()
+
+    def test_every_real_arm_of_a_split_uses_one_model_and_one_transport(self):
+        self.with_model(Transport(), max_usd=1.0)         # hybrid, through the API
+        with self.assertRaisesRegex(R.Refused, "arm 'hybrid' answered finmultihopqa dev with claude-haiku-5-5 via api"):
+            self.run_cc(arm="vector")
+        with self.assertRaisesRegex(R.Refused, "arm 'hybrid'"):
+            self.run_arm(arm="vector", retrieve=register_retrieve("counting", CountingRetrieve()), model="claude-opus-5-5")
+        self.assertFalse((self.out / "vector").exists())
+        self.assertEqual(self.run_cc(arm="vector_filtered", split="retrieval")["complete"], True)   # another split is another population
+        self.run_arm(arm="standin")                        # stand-ins are exempt, both ways
+        shutil.rmtree(self.out / "hybrid")
+        self.assertEqual(self.run_cc(arm="vector")["complete"], True)
+
+    def test_a_throttled_question_is_listed_and_asked_again_by_the_next_run(self):
+        fake_claude(self.bin, fail_on="Question: What does GM say")
+        manifest = self.run_cc(concurrency=8)
+        self.assertEqual((manifest["counts"]["answered"], manifest["counts"]["failed"], manifest["stopped"]), (2, 1, None))
+        [failure] = [json.loads(line) for line in (self.out / "hybrid" / "failures.jsonl").read_text().splitlines()]
+        self.assertEqual((failure["question_id"], failure["transient"], "429" in failure["error"]), (DEV[1], True, True))
+        fake_claude(self.bin)
+        again = self.run_cc()
+        self.assertEqual((again["this_run"]["model_calls"], again["complete"]), (1, True))
+        self.assertFalse((self.out / "hybrid" / "failures.jsonl").exists())
+
+    def test_other_failures_wait_for_retry_failed(self):
+        fake_claude(self.bin, fail_on="Question: What does GM say", error="schema says no")
+        self.run_cc()
+        [failure] = [json.loads(line) for line in (self.out / "hybrid" / "failures.jsonl").read_text().splitlines()]
+        self.assertNotIn("transient", failure)
+        fake_claude(self.bin)
+        self.assertEqual(self.run_cc()["this_run"]["model_calls"], 0)
+        self.assertEqual(self.run_cc(retry_failed=True)["complete"], True)
+
+    def test_a_usage_limit_stops_the_run(self):
+        fake_claude(self.bin, fail_on="Question:", error="Claude AI usage limit reached. Your limit will reset at 5pm")
+        manifest = self.run_cc(concurrency=1)
+        self.assertIn("usage limit", manifest["stopped"])
+        self.assertEqual((len(claude_calls(self.bin)), manifest["counts"]["failed"], manifest["counts"]["remaining"]), (1, 1, 2))
+        fake_claude(self.bin)
+        self.assertEqual(self.run_cc()["complete"], True)
+
+
 class CommandLine(Runner):
     def call(self, *args):
         out, err = io.StringIO(), io.StringIO()
@@ -304,6 +409,14 @@ class CommandLine(Runner):
         self.assertIn("no API call is made without --allow-api-calls", out)
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             R.main(["--arm", "standin"])                                                         # the split has no default
+
+    def test_transport_flags(self):
+        spec = register_retrieve("counting", CountingRetrieve())
+        code, _, err = self.call("--split", "dev", "--arm", "hybrid", "--retrieve", spec, "--model", PRICED_MODEL,
+                                 "--transport", "claude-code", "--allow-model-calls")
+        self.assertEqual((code, "needs --max-usd" in err), (2, True))                          # the alias is the same permission
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            R.main(["--split", "dev", "--arm", "standin", "--transport", "codex"])
 
 
 if __name__ == "__main__":
