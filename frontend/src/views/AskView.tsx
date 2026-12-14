@@ -34,7 +34,7 @@ import {
   type Passage,
 } from '../api'
 import { GraphPaths } from '../components/GraphPaths'
-import { ErrorBox, Notice, Spinner } from '../components/common'
+import { ErrorBox, Mark, Notice, PageHead, Spinner } from '../components/common'
 import { CompanyMark } from '../components/CompanyMark'
 import { QuestionLibrary } from '../components/QuestionLibrary'
 import { preview, usePassages } from '../passages'
@@ -295,341 +295,372 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
   }, [results, demoSources])
 
   return (
-    <div className="ask-layout">
-      <aside className={'watchlist panel' + (expanded ? ' expanded' : '')}>
-        <div className="watch-head">
-          <Bookmark size={18} />
-          <h2>Watchlist</h2>
-          <span className="count">{watched.length}</span>
-          <button
-            className="text-btn bulk"
-            disabled={!companies.length}
-            onClick={() => setWatchlist(all ? [] : companies.map((c) => c.company))}
-          >
-            {all ? 'Clear all' : 'Select all'}
-          </button>
-          <button className="text-btn expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? 'Done' : 'Edit'} <ChevronDown size={15} />
-          </button>
-        </div>
-        <div className="watch-body">
-          <div className="watch-caption">{demo ? 'Companies on the answer path are marked below.' : 'Select companies to add to your question.'}</div>
-          {companiesError ? (
-            <div className="watch-error">
-              Couldn’t load companies.{' '}
-              <button className="text-btn" onClick={() => setRetry((n) => n + 1)}>
-                Retry
-              </button>
-            </div>
-          ) : !companies.length ? (
-            <Spinner label="Loading companies" />
-          ) : null}
-          <ul className="company-list">
-            {companies.map((c) => {
-              const ticker = c.company
-              const on = watchlist.includes(ticker)
-              return (
-                <li key={ticker}>
-                  <label className={'company-row' + (linked.has(ticker) ? ' linked' : '')}>
-                    <CompanyMark ticker={ticker} />
-                    <span className="name">
-                      {COMPANY_NAMES[ticker] ?? ticker}
-                      <span className="ticker">
-                        {ticker}
-                        {linked.has(ticker) && ' · On path'}
-                      </span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() => setWatchlist((list) => (on ? list.filter((t) => t !== ticker) : [...list, ticker]))}
-                    />
-                  </label>
-                </li>
-              )
-            })}
-          </ul>
-          {!demo && (
+    <div className="ask-page">
+      {demo ? (
+        <PageHead
+          eyebrow="Research"
+          title={
+            <>
+              Follow a question <Mark>through the filings</Mark>.
+            </>
+          }
+          lede="Pick a saved question to see the curated answer, the relationship path behind it and every 10-K passage it cites."
+        />
+      ) : (
+        <PageHead
+          eyebrow="Research"
+          title={
+            <>
+              Ask across <Mark>every filing</Mark>.
+            </>
+          }
+          lede="Crosshold links companies, assets and deals in SEC filings, then answers with a cited passage for every claim."
+        />
+      )}
+      <div className="ask-layout">
+        <aside className={'watchlist panel' + (expanded ? ' expanded' : '')}>
+          <div className="watch-head">
+            <span className="watch-icon">
+              <Bookmark size={16} />
+            </span>
+            <h2>Watchlist</h2>
+            <span className="count">{watched.length}</span>
             <button
-              className="insert-btn"
-              disabled={!missingNames.length || busy}
-              onClick={() => {
-                const names = new Intl.ListFormat('en').format(missingNames)
-                draft(question.trim() ? question.trim() + ' (' + names + ')' : 'For ' + names + ', ')
-                setExpanded(false)
-              }}
+              className="text-btn bulk"
+              disabled={!companies.length}
+              onClick={() => setWatchlist(all ? [] : companies.map((c) => c.company))}
             >
-              <CirclePlus size={16} />
-              Add to question
+              {all ? 'Clear all' : 'Select all'}
             </button>
-          )}
-        </div>
-        {!!filings && (
-          <div className="coverage">
-            <FileText size={15} />
-            {filings.toLocaleString()} filings{' '}
-            {years.length > 0 && (
-              <>
-                {' '}
-                · {Math.min(...years)}–{Math.max(...years)}
-              </>
+            <button className="text-btn expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? 'Done' : 'Edit'} <ChevronDown size={15} />
+            </button>
+          </div>
+          <div className="watch-body">
+            <div className="watch-caption">{demo ? 'Companies on the answer path are marked below.' : 'Select companies to add to your question.'}</div>
+            {companiesError ? (
+              <div className="watch-error">
+                Couldn’t load companies.{' '}
+                <button className="text-btn" onClick={() => setRetry((n) => n + 1)}>
+                  Retry
+                </button>
+              </div>
+            ) : !companies.length ? (
+              <Spinner label="Loading companies" />
+            ) : null}
+            <ul className="company-list">
+              {companies.map((c) => {
+                const ticker = c.company
+                const on = watchlist.includes(ticker)
+                return (
+                  <li key={ticker}>
+                    <label className={'company-row' + (linked.has(ticker) ? ' linked' : '')}>
+                      <CompanyMark ticker={ticker} />
+                      <span className="name">
+                        {COMPANY_NAMES[ticker] ?? ticker}
+                        <span className="ticker">
+                          {ticker}
+                          {linked.has(ticker) && ' · On path'}
+                        </span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => setWatchlist((list) => (on ? list.filter((t) => t !== ticker) : [...list, ticker]))}
+                      />
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+            {!demo && (
+              <button
+                className="insert-btn"
+                disabled={!missingNames.length || busy}
+                onClick={() => {
+                  const names = new Intl.ListFormat('en').format(missingNames)
+                  draft(question.trim() ? question.trim() + ' (' + names + ')' : 'For ' + names + ', ')
+                  setExpanded(false)
+                }}
+              >
+                <CirclePlus size={16} />
+                Add to question
+              </button>
             )}
           </div>
-        )}
-      </aside>
-
-      <section className="ask-main">
-        {demo ? (
-          <>
-            <header className="intro">
-              <h1>Explore filing connections</h1>
-              <p>Choose a saved question to see the curated answer and its 10-K sources.</p>
-            </header>
-            <div className="demo-cards">
-              {saved.map((q) => (
-                <button key={q} className="demo-card" aria-pressed={q === question} disabled={busy} onClick={() => ask(q)}>
-                  <span className="demo-tag">
-                    {q}
-                    <ArrowUpRight size={17} />
-                  </span>
-                </button>
-              ))}
+          {!!filings && (
+            <div className="coverage">
+              <FileText size={15} />
+              {filings.toLocaleString()} filings{' '}
+              {years.length > 0 && (
+                <>
+                  {' '}
+                  · {Math.min(...years)}–{Math.max(...years)}
+                </>
+              )}
             </div>
-          </>
-        ) : (
-          <>
-            <header className="intro">
-              <h1>Ask Crosshold</h1>
-              <p>Explore connections across companies with citations from SEC filings.</p>
-            </header>
-            <form
-              className="ask-box"
-              onSubmit={(e) => {
-                e.preventDefault()
-                ask()
-              }}
-            >
-              <div className="entry">
-                <textarea
-                  id="q"
-                  ref={box}
-                  rows={3}
-                  aria-label="Research question"
-                  value={question}
-                  readOnly={busy}
-                  placeholder="Ask a question about companies, filings, or shared exposures…"
-                  onChange={(e) => setQuestion(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                      e.preventDefault()
-                      e.currentTarget.form?.requestSubmit()
-                    }
-                  }}
-                />
-                {!question ? (
-                  <kbd title="Press / to focus">/</kbd>
-                ) : (
-                  !busy && (
-                    <button className="icon-btn" type="button" aria-label="Clear question" onClick={() => draft('')}>
-                      <X size={17} />
-                    </button>
-                  )
-                )}
+          )}
+        </aside>
+
+        <section className="ask-main">
+          {demo ? (
+            <>
+              <div className="suggest-head">
+                <h2>Saved questions</h2>
+                <span className="muted small">Read-only demo · curated answers</span>
               </div>
-              <div className="ask-controls">
-                <label className="system-select" title={single ? engine?.retrieve : ARM_HINTS[arm]}>
-                  <Network size={16} />
-                  {single ? (
-                    <span>{engine?.placeholder ? 'Demo engine' : 'Default search'}</span>
+              <div className="demo-cards saved">
+                {saved.map((q, i) => (
+                  <button key={q} className="demo-card" aria-pressed={q === question} disabled={busy} onClick={() => ask(q)}>
+                    <span className="demo-tag">
+                      <span className="demo-num">[{i + 1}]</span>
+                      {q === question && results.length > 0 ? 'Showing below' : 'Saved question'}
+                      <ArrowUpRight size={17} />
+                    </span>
+                    <span className="demo-q">{q}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <form
+                className="ask-box"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  ask()
+                }}
+              >
+                <div className="entry">
+                  <textarea
+                    id="q"
+                    ref={box}
+                    rows={3}
+                    aria-label="Research question"
+                    value={question}
+                    readOnly={busy}
+                    placeholder="Ask a question about companies, filings, or shared exposures…"
+                    onChange={(e) => setQuestion(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                        e.preventDefault()
+                        e.currentTarget.form?.requestSubmit()
+                      }
+                    }}
+                  />
+                  {!question ? (
+                    <kbd title="Press / to focus">/</kbd>
                   ) : (
-                    <select
-                      aria-label="Search system"
-                      value={arm}
-                      disabled={busy}
-                      onChange={(e) => {
-                        if (e.target.value === baseline) setBaseline(arm)
-                        setArm(e.target.value)
-                      }}
-                    >
-                      {ARMS.map((a) => (
-                        <option key={a} value={a}>
-                          {ARM_LABELS[a]}
-                        </option>
-                      ))}
-                    </select>
+                    !busy && (
+                      <button className="icon-btn" type="button" aria-label="Clear question" onClick={() => draft('')}>
+                        <X size={17} />
+                      </button>
+                    )
                   )}
-                </label>
-                {!single && (
-                  <label className="switch">
-                    <input type="checkbox" checked={compare} disabled={busy} onChange={(e) => setCompare(e.target.checked)} />
-                    <span className="switch-track" />
-                    Compare
-                  </label>
-                )}
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label="Search settings"
-                  title="Search settings"
-                  aria-expanded={settings}
-                  onClick={(e) => {
-                    if (!settings || e.currentTarget.form?.reportValidity()) setSettings(!settings)
-                  }}
-                >
-                  <SlidersHorizontal size={17} />
-                </button>
-                <button
-                  type="submit"
-                  className="primary ask-btn"
-                  title="Ask (⌘ or Ctrl + Enter)"
-                  disabled={busy || !question.trim()}
-                >
-                  {busy ? 'Searching…' : compare && !single ? 'Ask both' : 'Ask'}
-                  <ArrowRight size={17} />
-                </button>
-              </div>
-              {((compare && !single) || settings) && (
-                <div className="ask-options">
-                  {compare && !single && (
-                    <label>
-                      Compare with
-                      <select value={baseline} onChange={(e) => setBaseline(e.target.value)} disabled={busy}>
-                        {ARMS.filter((a) => a !== arm).map((a) => (
+                </div>
+                <div className="ask-controls">
+                  <label className="system-select" title={single ? engine?.retrieve : ARM_HINTS[arm]}>
+                    <Network size={16} />
+                    {single ? (
+                      <span>{engine?.placeholder ? 'Demo engine' : 'Default search'}</span>
+                    ) : (
+                      <select
+                        aria-label="Search system"
+                        value={arm}
+                        disabled={busy}
+                        onChange={(e) => {
+                          if (e.target.value === baseline) setBaseline(arm)
+                          setArm(e.target.value)
+                        }}
+                      >
+                        {ARMS.map((a) => (
                           <option key={a} value={a}>
                             {ARM_LABELS[a]}
                           </option>
                         ))}
                       </select>
+                    )}
+                  </label>
+                  {!single && (
+                    <label className="switch">
+                      <input type="checkbox" checked={compare} disabled={busy} onChange={(e) => setCompare(e.target.checked)} />
+                      <span className="switch-track" />
+                      Compare
                     </label>
                   )}
-                  <div hidden={!settings} className="limits">
-                    <label>
-                      Passages
-                      <input
-                        type="number"
-                        min="1"
-                        max="50"
-                        required
-                        disabled={busy}
-                        value={topK}
-                        onChange={(e) => setTopK(e.target.value)}
-                        onInvalid={() => setSettings(true)}
-                      />
-                    </label>
-                    <label>
-                      Token budget
-                      <input
-                        type="number"
-                        min="1"
-                        required
-                        disabled={busy}
-                        value={budget}
-                        onChange={(e) => setBudget(e.target.value)}
-                        onInvalid={() => setSettings(true)}
-                      />
-                    </label>
-                    <button
-                      className="text-btn"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setTopK('10')
-                        setBudget('6000')
-                      }}
-                    >
-                      Reset
-                    </button>
-                  </div>
-                  {settings && (
-                    <span className="muted small">{single ? (engine.retrieve ?? 'Sample answers only') : ARM_HINTS[arm]}</span>
-                  )}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="Search settings"
+                    title="Search settings"
+                    aria-expanded={settings}
+                    onClick={(e) => {
+                      if (!settings || e.currentTarget.form?.reportValidity()) setSettings(!settings)
+                    }}
+                  >
+                    <SlidersHorizontal size={17} />
+                  </button>
+                  <button
+                    type="submit"
+                    className="primary ask-btn"
+                    title="Ask (⌘ or Ctrl + Enter)"
+                    disabled={busy || !question.trim()}
+                  >
+                    {busy ? 'Searching…' : compare && !single ? 'Ask both' : 'Ask'}
+                    <ArrowRight size={17} />
+                  </button>
                 </div>
-              )}
-            </form>
-          </>
-        )}
-        <ErrorBox error={error} />
-        {busy && !demo && (
-          <div className="panel progress" role="status">
-            <Spinner label="Searching filings and preparing citations" />
-            <div className="skeleton">
-              <span />
-              <span />
-              <span />
+                {((compare && !single) || settings) && (
+                  <div className="ask-options">
+                    {compare && !single && (
+                      <label>
+                        Compare with
+                        <select value={baseline} onChange={(e) => setBaseline(e.target.value)} disabled={busy}>
+                          {ARMS.filter((a) => a !== arm).map((a) => (
+                            <option key={a} value={a}>
+                              {ARM_LABELS[a]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <div hidden={!settings} className="limits">
+                      <label>
+                        Passages
+                        <input
+                          type="number"
+                          min="1"
+                          max="50"
+                          required
+                          disabled={busy}
+                          value={topK}
+                          onChange={(e) => setTopK(e.target.value)}
+                          onInvalid={() => setSettings(true)}
+                        />
+                      </label>
+                      <label>
+                        Token budget
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          disabled={busy}
+                          value={budget}
+                          onChange={(e) => setBudget(e.target.value)}
+                          onInvalid={() => setSettings(true)}
+                        />
+                      </label>
+                      <button
+                        className="text-btn"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setTopK('10')
+                          setBudget('6000')
+                        }}
+                      >
+                        Reset
+                      </button>
+                    </div>
+                    {settings && (
+                      <span className="muted small">{single ? (engine.retrieve ?? 'Sample answers only') : ARM_HINTS[arm]}</span>
+                    )}
+                  </div>
+                )}
+              </form>
+            </>
+          )}
+          <ErrorBox error={error} />
+          {busy && !demo && (
+            <div className="panel progress" role="status">
+              <span className="progress-bar" aria-hidden />
+              <Spinner label="Searching filings and preparing citations" />
+              <div className="skeleton">
+                <span />
+                <span />
+                <span />
+              </div>
+              <div className="skeleton-chips" aria-hidden>
+                <span />
+                <span />
+              </div>
             </div>
-          </div>
-        )}
-        {!demo && !busy && results.length === 0 && (
-          <>
-            <div className="suggest-head">
-              <h2>Suggested questions</h2>
-              <button className="text-btn" onClick={() => setLibrary(true)}>
-                <Search size={15} />
-                Browse questions
-              </button>
-            </div>
-            <div className="demo-cards">
-              {examples[dataset].map(({ title, icon: Icon, tickers, question: sample }) => (
-                <button key={title} className="demo-card" onClick={() => draft(sample)}>
-                  <span className="demo-tag">
-                    <span>
-                      <Icon size={18} />
-                    </span>
-                    {title}
-                    <ArrowUpRight size={17} />
-                  </span>
-                  <span className="demo-q">{sample}</span>
-                  <span className="tickers">
-                    {tickers.map((t) => (
-                      <span key={t}>{t}</span>
-                    ))}
-                  </span>
+          )}
+          {!demo && !busy && results.length === 0 && (
+            <>
+              <div className="suggest-head">
+                <h2>Suggested questions</h2>
+                <button className="text-btn" onClick={() => setLibrary(true)}>
+                  <Search size={15} />
+                  Browse questions
                 </button>
-              ))}
-            </div>
-            {library && (
-              <QuestionLibrary
-                dataset={dataset}
-                tickers={watched.map((c) => c.company)}
-                close={() => setLibrary(false)}
-                onPick={draft}
-              />
-            )}
-          </>
-        )}
-        {!!results.length && (
-          <>
-            <div className="result-bar" role="status">
-              <h2>
-                <Layers size={17} /> {results.length === 2 ? 'Comparison' : 'Answer'}
-              </h2>
-              <button className="text-btn" onClick={copyLink}>
-                <Copy size={15} />
-                {copyStatus || 'Copy link'}
-              </button>
-              <button className="text-btn" onClick={() => draft('')}>
-                <Plus size={16} />
-                New question
-              </button>
-            </div>
-            {copyStatus === 'Select link' && (
-              <input aria-label="Answer link" readOnly value={share} onFocus={(e) => e.target.select()} autoFocus />
-            )}
-            {(demo || question.trim() !== results[0].asked) && <p className="asked">{results[0].asked}</p>}
-            <div className={results.length > 1 ? 'compare-grid' : ''}>
-              {results.map((r) => (
-                <AnswerPanel
-                  key={r.arm}
+              </div>
+              <div className="demo-cards">
+                {examples[dataset].map(({ title, icon: Icon, tickers, question: sample }) => (
+                  <button key={title} className="demo-card" onClick={() => draft(sample)}>
+                    <span className="demo-tag">
+                      <span>
+                        <Icon size={18} />
+                      </span>
+                      {title}
+                      <ArrowUpRight size={17} />
+                    </span>
+                    <span className="demo-q">{sample}</span>
+                    <span className="tickers">
+                      {tickers.map((t) => (
+                        <span key={t}>{t}</span>
+                      ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {library && (
+                <QuestionLibrary
                   dataset={dataset}
-                  result={r}
-                  compact={results.length > 1}
-                  openPassage={(id) => openPassage(id, r.asked)}
+                  tickers={watched.map((c) => c.company)}
+                  close={() => setLibrary(false)}
+                  onPick={draft}
                 />
-              ))}
-            </div>
-          </>
-        )}
-      </section>
+              )}
+            </>
+          )}
+          {!!results.length && (
+            <>
+              <div className="result-bar" role="status">
+                <h2>
+                  <span className="result-icon">
+                    <Layers size={15} />
+                  </span>
+                  {results.length === 2 ? 'Comparison' : 'Answer'}
+                </h2>
+                <button className="text-btn" onClick={copyLink}>
+                  <Copy size={15} />
+                  {copyStatus || 'Copy link'}
+                </button>
+                <button className="text-btn" onClick={() => draft('')}>
+                  <Plus size={16} />
+                  New question
+                </button>
+              </div>
+              {copyStatus === 'Select link' && (
+                <input aria-label="Answer link" readOnly value={share} onFocus={(e) => e.target.select()} autoFocus />
+              )}
+              {(demo || question.trim() !== results[0].asked) && <p className="asked">“{results[0].asked}”</p>}
+              <div className={results.length > 1 ? 'compare-grid' : ''}>
+                {results.map((r) => (
+                  <AnswerPanel
+                    key={r.arm}
+                    dataset={dataset}
+                    result={r}
+                    compact={results.length > 1}
+                    openPassage={(id) => openPassage(id, r.asked)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </div>
   )
 }
@@ -669,8 +700,10 @@ function AnswerPanel({
           <span className={'system-badge' + (GRAPH_ARMS.has(answer.arm) ? ' graph' : '')}>
             {ARM_LABELS[answer.arm] ?? answer.arm}
           </span>
-          <span className="muted small">
-            {formatMs(result.ms)} · {formatUsd(answer.cost_usd)} list price · {answer.input_tokens.toLocaleString()} tokens read
+          <span className="answer-meta">
+            <span title="Time to answer">{formatMs(result.ms)}</span>
+            <span title="List price of the model call">{formatUsd(answer.cost_usd)}</span>
+            <span title="Tokens read">{answer.input_tokens.toLocaleString()} tok</span>
           </span>
         </div>
         <p className="answer-text">{answer.answer || <span className="muted">No answer.</span>}</p>
@@ -706,7 +739,9 @@ function AnswerPanel({
       {answer.graph_paths.some((path) => path.length) && (
         <section className="panel">
           <div className="panel-head">
-            <h2>Relationship path</h2>
+            <h2>
+              <Network size={16} /> Relationship path
+            </h2>
             <span className="muted small">Select a relationship to read its source</span>
           </div>
           <GraphPaths
@@ -722,7 +757,9 @@ function AnswerPanel({
 
       <section className="panel">
         <div className="panel-head">
-          <h2>Evidence</h2>
+          <h2>
+            <FileText size={16} /> Evidence
+          </h2>
           <span className="muted small">
             {answer.citations.length} cited of {answer.passage_ids.length} read
           </span>
@@ -742,6 +779,7 @@ function AnswerPanel({
                 <button className="evidence-card" onClick={() => openPassage(id)}>
                   <span className="evidence-meta">
                     {n ? <span className="cite-num">{n}</span> : <span className="cite-num ghost">·</span>}
+                    {p && <CompanyMark ticker={p.company} />}
                     <span className="co">{p ? (COMPANY_NAMES[p.company] ?? p.company) : id.split('_')[0]}</span>
                     <span className="muted small">{p && reference(id, p)}</span>
                     {onPath.has(id) && <span className="badge path">on graph path</span>}

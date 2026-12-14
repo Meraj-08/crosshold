@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
+import { ArrowRight, Building2, CalendarDays, Search } from 'lucide-react'
 import { api, COMPANY_NAMES, shortPassage, type Company, type Dataset, type Period } from '../api'
-import { Empty, ErrorBox, Highlight, Notice, Spinner } from '../components/common'
+import { CompanyMark } from '../components/CompanyMark'
+import { Empty, ErrorBox, Highlight, Mark, Notice, PageHead, Spinner } from '../components/common'
+
+const TOPICS = {
+  finmultihopqa: ['segments', 'joint venture', 'debt', 'acquisition', 'dividends'],
+  finrate: ['repurchases', 'inventory', 'risk', 'dividends', 'acquisition'],
+}
 
 interface Props {
   demo?: boolean
@@ -26,12 +33,13 @@ export function HistoryView({ demo, dataset, openPassage }: Props) {
 
   const [request, setRequest] = useState({ company, topic, asOf })
 
-  function submit(next = company) {
+  function submit(next = company, nextTopic = topic) {
     setBusy(true)
     setData(null)
     setError(null)
     setCompany(next)
-    setRequest({ company: next, topic: topic.trim(), asOf })
+    setTopic(nextTopic)
+    setRequest({ company: next, topic: nextTopic.trim(), asOf })
   }
 
   useEffect(() => {
@@ -80,12 +88,18 @@ export function HistoryView({ demo, dataset, openPassage }: Props) {
     }
   }, [companies, dataset, request])
 
+  const shownCompany = data ? request.company : company
   return (
     <div className="history">
-      <header className="page-intro">
-        <h1>Filing history</h1>
-        <p>Compare disclosures over time. Open any excerpt to read the full passage.</p>
-      </header>
+      <PageHead
+        eyebrow="Filing history"
+        title={
+          <>
+            See how a disclosure <Mark>changed</Mark>, year by year.
+          </>
+        }
+        lede="Pick a company and a topic. Each filing that mentions it lines up on the timeline, and every excerpt opens the full passage."
+      />
       <form
         className="panel history-controls"
         onSubmit={(e) => {
@@ -93,38 +107,85 @@ export function HistoryView({ demo, dataset, openPassage }: Props) {
           submit()
         }}
       >
-        <label>
-          Company
-          <select value={company} onChange={(e) => submit(e.target.value)}>
-            {companies.map((c) => (
-              <option key={c.company} value={c.company}>
-                {COMPANY_NAMES[c.company] ?? c.company} ({c.company})
-              </option>
-            ))}
-          </select>
+        <label className="field company-field">
+          <span className="field-label">Company</span>
+          <span className="field-box">
+            <CompanyMark ticker={company} />
+            <select value={company} onChange={(e) => submit(e.target.value)}>
+              {companies.map((c) => (
+                <option key={c.company} value={c.company}>
+                  {COMPANY_NAMES[c.company] ?? c.company} ({c.company})
+                </option>
+              ))}
+            </select>
+          </span>
         </label>
-        <label>
-          Topic
-          <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="segments, debt, joint ventures…" />
+        <label className="field topic-field">
+          <span className="field-label">Topic</span>
+          <span className="field-box">
+            <Search size={16} />
+            <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="segments, debt, joint ventures…" />
+          </span>
         </label>
         {(demo || dataset === 'finrate') && (
-          <label>
-            Public as of
-            <input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          <label className="field date-field">
+            <span className="field-label">Public as of</span>
+            <span className="field-box">
+              <CalendarDays size={16} />
+              <input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+            </span>
           </label>
         )}
         <button className="primary" type="submit" disabled={busy || !companies.length}>
-          {busy ? <Spinner label="Comparing" /> : 'Compare periods'}
+          {busy ? <Spinner label="Comparing" /> : (
+            <>
+              Compare periods <ArrowRight size={17} />
+            </>
+          )}
         </button>
+        {!demo && (
+          <div className="topic-chips" role="group" aria-label="Suggested topics">
+            <span className="muted small">Try</span>
+            {TOPICS[dataset].map((t) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={request.topic === t}
+                disabled={busy || !companies.length}
+                onClick={() => submit(company, t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
       </form>
 
       <ErrorBox error={error} />
       {data && <Notice placeholder={data.placeholder} notice={data.notice} />}
 
+      {busy && !data && !error && (
+        <div className="timeline-skeleton" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <span key={i} style={{ animationDelay: i * 120 + 'ms' }} />
+          ))}
+        </div>
+      )}
+
       {data && (
-        <h2 className="history-title">
-          {COMPANY_NAMES[company] ?? company} · {loadedTopic || 'All topics'}
-        </h2>
+        <div className="history-head">
+          <span className="history-mark">
+            {shownCompany ? <CompanyMark ticker={shownCompany} /> : <Building2 size={18} />}
+          </span>
+          <div>
+            <h2>{COMPANY_NAMES[shownCompany] ?? shownCompany}</h2>
+            <p className="muted small">
+              {shown.length} filing{shown.length === 1 ? '' : 's'} on{' '}
+              {loadedTopic ? <b className="topic-tag">{loadedTopic}</b> : 'every topic'}
+              {data.asOf && <> · public status on {data.asOf}</>}
+            </p>
+          </div>
+        </div>
       )}
       {data && shown.length === 0 && <Empty>No disclosures for this company and topic.</Empty>}
 
@@ -136,36 +197,45 @@ export function HistoryView({ demo, dataset, openPassage }: Props) {
       )}
 
       {data && shown.length > 0 && (
-        <div className="timeline">
-          {shown.map((p) => (
-            <section
+        <ol className="timeline">
+          {shown.map((p, i) => (
+            <li
               key={`${p.fiscal_year}-${p.filing_date}-${p.filing_type}`}
               className={'period' + (p.public_as_of === false ? ' future' : '')}
+              style={{ animationDelay: Math.min(i, 8) * 70 + 'ms' }}
             >
-              <header>
-                <div className="period-year">{p.fiscal_year != null ? `FY${p.fiscal_year}` : (p.filing_date ?? 'Undated')}</div>
-                <div className="muted small">
-                  {p.filing_type ?? 'filing'}
-                  {p.fiscal_year != null && p.filing_date && ` · filed ${p.filing_date}`}
-                </div>
-                {p.public_as_of === true && <span className="badge ok">public on {data.asOf}</span>}
-                {p.public_as_of === false && <span className="badge warn">not yet public on {data.asOf}</span>}
-              </header>
-              <ul>
-                {p.disclosures.map((d) => (
-                  <li key={d.passage_id}>
-                    <button className="disclosure" onClick={() => openPassage(d.passage_id, loadedTopic)}>
-                      <span className="small muted">{shortPassage(d.passage_id)}</span>
-                      <span>
-                        <Highlight text={d.summary} terms={loadedTopic} />
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+              <div className="period-node" aria-hidden>
+                <span />
+              </div>
+              <div className="period-card">
+                <header>
+                  <div className="period-year">{p.fiscal_year != null ? `FY${p.fiscal_year}` : (p.filing_date ?? 'Undated')}</div>
+                  <div className="period-meta">
+                    {p.filing_type ?? 'filing'}
+                    {p.fiscal_year != null && p.filing_date && ` · filed ${p.filing_date}`}
+                  </div>
+                  {p.public_as_of === true && <span className="badge ok">public on {data.asOf}</span>}
+                  {p.public_as_of === false && <span className="badge warn">not yet public on {data.asOf}</span>}
+                </header>
+                <ul>
+                  {p.disclosures.map((d) => (
+                    <li key={d.passage_id}>
+                      <button className="disclosure" onClick={() => openPassage(d.passage_id, loadedTopic)}>
+                        <span className="disclosure-ref">{shortPassage(d.passage_id)}</span>
+                        <span className="disclosure-text">
+                          <Highlight text={d.summary} terms={loadedTopic} />
+                        </span>
+                        <span className="disclosure-open">
+                          Read passage <ArrowRight size={14} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
       <p className="muted small footnote">
         {demo

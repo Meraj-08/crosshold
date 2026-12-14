@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ChartColumn, Info, Scale, Search, Swords, Table2, TriangleAlert } from 'lucide-react'
 import {
   api,
   armLabel,
@@ -14,7 +15,7 @@ import {
   type Stat,
 } from '../api'
 import { GraphPaths } from '../components/GraphPaths'
-import { Empty, ErrorBox, Notice, Spinner } from '../components/common'
+import { Empty, ErrorBox, Mark, Notice, PageHead, Spinner } from '../components/common'
 
 interface Props {
   demo?: boolean
@@ -77,6 +78,20 @@ function fmt(value: number | undefined | null, digits = 3) {
   return value.toFixed(digits)
 }
 
+/** Crosshold's own system, in any run (hybrid, standin_ret_hybrid, …), but not the ablation without the walk. */
+const isOurs = (arm: string) => /(^|_)hybrid$/.test(arm)
+/** The plain dense-vector baseline the task requires. */
+const isBaseline = (arm: string) => /(^|_)vector$/.test(arm)
+
+/** Upper end of a metric's scale, for drawing bars. */
+const scaleOf = (metric: string) => (metric === 'answer_score' ? 10 : 1)
+
+function show(metric: string, value: number | undefined | null) {
+  if (value === undefined || value === null || Number.isNaN(value)) return '—'
+  if (metric === 'answer_correct' || /^(outcome|miss|context|cited)_/.test(metric)) return `${fmt(value * 100, 1)}%`
+  return fmt(value, metric === 'answer_score' ? 2 : 3)
+}
+
 function Interval({ ci }: { ci?: [number, number] | null }) {
   if (!ci) return null
   return (
@@ -122,14 +137,22 @@ export function BenchmarksView({ demo, dataset, openPassage }: Props) {
 
   return (
     <div className="benchmarks">
-      <header className="page-intro">
-        <h1>Benchmarks</h1>
-        <p>Review retrieval scores and compare saved answers with their supporting passages.</p>
-      </header>
+      <PageHead
+        eyebrow="Benchmarks"
+        title={
+          <>
+            Every number, <Mark>with its interval</Mark>.
+          </>
+        }
+        lede="Saved scorer results for each search system: headline metrics with 95% intervals, why retrieval missed, paired head-to-heads, and any single question side by side."
+      />
       {demo && dataset === 'finmultihopqa' && (
-        <p>
-          Accuracy uses the balanced 360-question subset. Correct means 10/10. Recorded answer latency includes retrieval and
-          varies with machine load.
+        <p className="callout">
+          <Info size={16} />
+          <span>
+            Accuracy uses the balanced 360-question subset. Correct means 10/10. Recorded answer latency includes retrieval and
+            varies with machine load.
+          </span>
         </p>
       )}
 
@@ -140,7 +163,7 @@ export function BenchmarksView({ demo, dataset, openPassage }: Props) {
         <Empty>No aggregate scores saved for this dataset. Explore individual questions below.</Empty>
       )}
       {list && list.length > 0 && (
-        <div className="bench-tabs">
+        <div className="bench-tabs" role="group" aria-label="Saved result">
           {list.map((b) => (
             <button
               key={b.name}
@@ -154,15 +177,22 @@ export function BenchmarksView({ demo, dataset, openPassage }: Props) {
                 }
               }}
             >
-              <strong>{b.split}</strong>{' '}
-              <span className="muted small">
-                {b.name} · {b.questions.toLocaleString()} q
+              <strong>{b.split}</strong>
+              <span className="tab-n" title={b.name}>
+                {list.filter((o) => o.split === b.split).length > 1 && b.name + ' · '}
+                {b.questions.toLocaleString()} q
               </span>
             </button>
           ))}
         </div>
       )}
-      {selected && !result && !error && <Spinner />}
+      {selected && !result && !error && (
+        <div className="chart-skeleton" aria-hidden>
+          <span />
+          <span />
+          <span />
+        </div>
+      )}
       {result && <Result result={result} />}
 
       {(!demo || dataset !== 'finrate') && <QuestionExplorer dataset={dataset} openPassage={openPassage} />}
@@ -182,16 +212,71 @@ function Result({ result }: { result: BenchmarkResult }) {
   const activeDim = dim || dims[0]
   const activeMetric = metric || metrics[0]
 
+  const ours = arms.find(isOurs)
+  const base = arms.find(isBaseline)
+  const tiles = ours && base ? headline.slice(0, 4) : []
+
   return (
     <>
+      <section className="bench-summary">
+        <div className="bench-title">
+          <h2>{result.population}</h2>
+          <div className="meta-chips">
+            <span>{result.questions.toLocaleString()} questions</span>
+            <span>k = {result.k}</span>
+            <span>{arms.length} systems</span>
+            {result.retrieval_only && <span>retrieval only</span>}
+            {result.judge && (
+              <span>
+                judge {result.judge.model === 'gpt-5.6-luna' ? 'unofficial ' : ''}
+                {result.judge.model}
+              </span>
+            )}
+          </div>
+        </div>
+        {tiles.length > 0 && (
+          <div className="kpis" style={{ ['--n' as string]: tiles.length }}>
+            {tiles.map((m, i) => {
+              const a = result.arms[ours!].overall.metrics[m]?.mean
+              const b = result.arms[base!].overall.metrics[m]?.mean
+              const diff = a != null && b != null ? a - b : null
+              const better = diff != null && (lowerIsBetter(m) ? diff < 0 : diff > 0)
+              const pct = m === 'answer_correct'
+              return (
+                <div key={m} className="kpi" style={{ animationDelay: i * 80 + 'ms' }}>
+                  <span className="kpi-label">{metricLabel(m, result.k)}</span>
+                  <span className="kpi-value">{show(m, a)}</span>
+                  {diff != null && (
+                    <span className={'kpi-diff ' + (better ? 'up' : diff === 0 ? 'flat' : 'down')}>
+                      {diff >= 0 ? '+' : '−'}
+                      {pct ? fmt(Math.abs(diff) * 100, 1) + ' pts' : fmt(Math.abs(diff), m === 'answer_score' ? 2 : 3)}
+                      <small> vs {armLabel(base!)}</small>
+                    </span>
+                  )}
+                </div>
+              )
+            })}
+            <p className="kpi-note">
+              {armLabel(ours!)} against the dense-vector baseline, on the same {result.questions.toLocaleString()} questions.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {headline.length > 0 && (
+        <section className="chart-grid" aria-label="Headline metrics by system">
+          {headline.map((m, i) => (
+            <MetricChart key={m} result={result} arms={arms} metric={m} index={i} cols={chartSpan(headline.length, i)} />
+          ))}
+        </section>
+      )}
+
       <section className="panel">
         <div className="panel-head">
-          <h2>{result.population}</h2>
-          <span className="muted small">
-            {result.questions.toLocaleString()} questions · k = {result.k}
-            {result.retrieval_only && ' · retrieval only'}
-            {result.judge && ` · judge ${result.judge.model === 'gpt-5.6-luna' ? 'unofficial ' : ''}${result.judge.model}`}
-          </span>
+          <h2>
+            <Table2 size={16} /> All numbers
+          </h2>
+          <span className="muted small">best per column in blue · 95% intervals in brackets</span>
         </div>
         <div className="table-wrap">
           <table className="data">
@@ -219,9 +304,12 @@ function Result({ result }: { result: BenchmarkResult }) {
                 const cost = r.overall.cost?.cost_usd as Stat | undefined
                 const latency = r.overall.cost?.latency_ms as Stat | undefined
                 return (
-                  <tr key={arm}>
+                  <tr key={arm} className={isOurs(arm) ? 'ours' : ''}>
                     <th>
-                      {armLabel(arm)}
+                      <span className="arm-name">
+                        <i className={'arm-dot' + (isOurs(arm) ? ' ours' : '')} />
+                        {armLabel(arm)}
+                      </span>
                       <div className="muted small mono">{arm}</div>
                     </th>
                     <td className="num">
@@ -263,6 +351,7 @@ function Result({ result }: { result: BenchmarkResult }) {
           arms={arms}
           metrics={errors}
           title="Why retrieval missed"
+          icon={<TriangleAlert size={16} />}
           caption={`share of questions whose top ${result.k} missed gold evidence, by cause`}
         />
       )}
@@ -273,6 +362,7 @@ function Result({ result }: { result: BenchmarkResult }) {
           arms={arms}
           metrics={evidenceErrors}
           title="Wrong-company and other-filing evidence"
+          icon={<TriangleAlert size={16} />}
           caption={`share of citations, and of the top ${result.k} passages, from a company outside the evidence or another filing of the right one; lower is better`}
         />
       )}
@@ -280,14 +370,29 @@ function Result({ result }: { result: BenchmarkResult }) {
       {result.paired.length > 0 && (
         <section className="panel">
           <div className="panel-head">
-            <h2>Head to head</h2>
-            <span className="muted small">same questions, paired; a tie means p ≥ 0.05</span>
+            <h2>
+              <Swords size={16} /> Head to head
+            </h2>
+            <span className="legend">
+              <span>
+                <i className="sw a" /> first higher
+              </span>
+              <span>
+                <i className="sw t" /> tied
+              </span>
+              <span>
+                <i className="sw b" /> second higher
+              </span>
+              <span className="muted">paired on the same questions · a tie means p ≥ 0.05</span>
+            </span>
           </div>
           <div className="pairs">
             {result.paired.map((pair) => (
               <div key={pair.a + pair.b} className="pair">
                 <h3>
-                  {armLabel(pair.a)} <span className="muted">vs</span> {armLabel(pair.b)}
+                  <span className={isOurs(pair.a) ? 'ours' : ''}>{armLabel(pair.a)}</span>
+                  <span className="vs">vs</span>
+                  <span className={isOurs(pair.b) ? 'ours' : ''}>{armLabel(pair.b)}</span>
                 </h3>
                 {Object.entries(pair.overall.metrics)
                   .filter(([m]) => HEADLINE.includes(m))
@@ -303,7 +408,9 @@ function Result({ result }: { result: BenchmarkResult }) {
       {dims.length > 0 && activeMetric && (
         <section className="panel">
           <div className="panel-head">
-            <h2>Breakdown</h2>
+            <h2>
+              <ChartColumn size={16} /> Breakdown
+            </h2>
             <div className="inline-controls">
               <select value={activeDim} onChange={(e) => setDim(e.target.value)}>
                 {dims.map((d) => (
@@ -347,7 +454,7 @@ function PairRow({ name, stat, a, b }: { name: string; stat: PairedStat; a: stri
         {fmt(stat.mean_diff)} <Interval ci={stat.bootstrap_ci95 ?? stat.ci95} />
       </div>
       <span
-        className={'badge ' + (stat.verdict === 'tie' ? '' : 'ok')}
+        className={'badge verdict ' + (stat.verdict === 'tie' ? 'tie' : stat.verdict === 'a_higher' ? 'first' : 'second')}
         title={
           stat.verdict === 'tie'
             ? 'no significant difference'
@@ -370,7 +477,7 @@ function Breakdown({ result, arms, dim, metric }: { result: BenchmarkResult; arm
             <th>{dim.replace(/_/g, ' ')}</th>
             <th className="num">n</th>
             {arms.map((a) => (
-              <th key={a} className="num">
+              <th key={a} className={'num' + (isOurs(a) ? ' ours' : '')}>
                 {armLabel(a)}
               </th>
             ))}
@@ -388,7 +495,7 @@ function Breakdown({ result, arms, dim, metric }: { result: BenchmarkResult; arm
                   <td key={arms[i]} className={'num' + (v != null && v === top && arms.length > 1 ? ' best' : '')}>
                     <span
                       className="cell-bar"
-                      style={{ width: `${Math.max(0, Math.min(1, (v ?? 0) / (metric === 'answer_score' ? 10 : 1))) * 100}%` }}
+                      style={{ width: `${Math.max(0, Math.min(1, (v ?? 0) / scaleOf(metric))) * 100}%` }}
                     />
                     {fmt(v)}
                   </td>
@@ -488,22 +595,27 @@ function QuestionExplorer({ dataset, openPassage }: Props) {
   return (
     <section className="panel explorer">
       <div className="panel-head">
-        <h2>Inspect one question</h2>
+        <h2>
+          <Scale size={16} /> Inspect one question
+        </h2>
         <span className="muted small">{total.toLocaleString()} questions with saved answers</span>
       </div>
       <ErrorBox error={error} />
       <div className="explorer-grid">
         <div className="explorer-list">
-          <input
-            type="search"
-            placeholder="Search question text or id"
-            value={search}
-            aria-label="Search saved answers"
-            onChange={(e) => {
-              setSearch(e.target.value)
-              changePage(0)
-            }}
-          />
+          <label className="search-box">
+            <Search size={16} />
+            <input
+              type="search"
+              placeholder="Search question text or id"
+              value={search}
+              aria-label="Search saved answers"
+              onChange={(e) => {
+                setSearch(e.target.value)
+                changePage(0)
+              }}
+            />
+          </label>
           {!hasFile && (
             <p className="muted small">
               No questions file: run <code>make questions</code> to show question text.
@@ -556,9 +668,12 @@ function QuestionExplorer({ dataset, openPassage }: Props) {
               {compare.question && <p className="explorer-question">{compare.question}</p>}
               <div className="compare-cols">
                 {compare.answers.map((a) => (
-                  <article key={a.arm} className="compare-card">
+                  <article key={a.arm} className={'compare-card' + (isOurs(a.arm) ? ' ours' : '')}>
                     <header>
-                      <strong>{armLabel(a.arm)}</strong>
+                      <strong>
+                        <i className={'arm-dot' + (isOurs(a.arm) ? ' ours' : '')} />
+                        {armLabel(a.arm)}
+                      </strong>
                       <span className="muted small">
                         {formatUsd(a.cost_usd)} · {formatMs(a.latency_ms)}
                       </span>
@@ -577,7 +692,7 @@ function QuestionExplorer({ dataset, openPassage }: Props) {
                     </ol>
                     {a.graph_paths.some((p) => p.length) && (
                       <details>
-                        <summary>{a.graph_paths.filter((p) => p.length).length} graph paths</summary>
+                        <summary>{a.graph_paths.filter((p) => p.length).length} graph path{a.graph_paths.filter((p) => p.length).length === 1 ? '' : 's'}</summary>
                         <GraphPaths
                           paths={a.graph_paths}
                           onOpenPassage={(id) => openPassage(id, compare.question ?? undefined)}
@@ -602,17 +717,21 @@ function RatePanel({
   metrics,
   title,
   caption,
+  icon,
 }: {
   result: BenchmarkResult
   arms: string[]
   metrics: string[]
   title: string
   caption: string
+  icon?: ReactNode
 }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>{title}</h2>
+        <h2>
+          {icon} {title}
+        </h2>
         <span className="muted small">{caption}</span>
       </div>
       <div className="table-wrap">
@@ -629,8 +748,13 @@ function RatePanel({
           </thead>
           <tbody>
             {arms.map((arm) => (
-              <tr key={arm}>
-                <th>{armLabel(arm)}</th>
+              <tr key={arm} className={isOurs(arm) ? 'ours' : ''}>
+                <th>
+                  <span className="arm-name">
+                    <i className={'arm-dot' + (isOurs(arm) ? ' ours' : '')} />
+                    {armLabel(arm)}
+                  </span>
+                </th>
                 {metrics.map((m) => {
                   const v = result.arms[arm].overall.metrics[m]?.mean
                   const best = bestValue(
@@ -650,5 +774,70 @@ function RatePanel({
         </table>
       </div>
     </section>
+  )
+}
+
+/** Columns (of six) for chart `i` of `n`, so every row of the grid is full. */
+function chartSpan(n: number, i: number) {
+  if (n === 1) return 6
+  if (n === 2 || n === 4) return 3
+  if (n % 3 === 2 && i < 2) return 3
+  if (n % 3 === 1 && i === 0) return 6
+  return 2
+}
+
+/** One headline metric as a bar per system, with its 95% interval as a whisker. */
+function MetricChart({
+  result,
+  arms,
+  metric,
+  index,
+  cols,
+}: {
+  result: BenchmarkResult
+  arms: string[]
+  metric: string
+  index: number
+  cols: number
+}) {
+  const max = scaleOf(metric)
+  const values = arms.map((a) => result.arms[a].overall.metrics[metric])
+  const best = bestValue(
+    metric,
+    values.map((s) => s?.mean),
+  )
+  const top = Math.max(...values.map((s) => s?.ci95?.[1] ?? s?.mean ?? 0))
+  // Zoom proportions so the longest bar or whisker fills most of the track; never past the metric's own scale.
+  const span = Math.min(max, Math.max(top * 1.12, max * 0.08))
+  const pct = (v: number) => `${Math.max(0, Math.min(1, v / span)) * 100}%`
+  return (
+    <figure className="chart" style={{ ['--i' as string]: index, ['--span' as string]: cols }}>
+      <figcaption>
+        <h3>{metricLabel(metric, result.k)}</h3>
+        <span>{lowerIsBetter(metric) ? 'lower is better' : 'higher is better'}</span>
+      </figcaption>
+      <div className="chart-rows">
+        {arms.map((a, k) => {
+          const s = values[k]
+          return (
+            <div
+              key={a}
+              className={'chart-row' + (isOurs(a) ? ' ours' : '') + (s && s.mean === best && arms.length > 1 ? ' best' : '')}
+              title={s?.ci95 ? `${armLabel(a)}: ${show(metric, s.mean)}, 95% interval ${show(metric, s.ci95[0])} – ${show(metric, s.ci95[1])}` : armLabel(a)}
+            >
+              <span className="chart-name">
+                {armLabel(a).split(' · ')[0]}
+                {armLabel(a).includes(' · ') && <small>{armLabel(a).split(' · ')[1]}</small>}
+              </span>
+              <span className="chart-track">
+                {s && <i style={{ width: pct(s.mean), ['--k' as string]: k }} />}
+                {s?.ci95 && <s style={{ left: pct(s.ci95[0]), width: `calc(${pct(s.ci95[1])} - ${pct(s.ci95[0])})` }} />}
+              </span>
+              <em>{show(metric, s?.mean)}</em>
+            </div>
+          )
+        })}
+      </div>
+    </figure>
   )
 }

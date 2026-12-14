@@ -74,21 +74,21 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="bar-inner">
-          <a className="brand" href="#/">
-            <img src="/favicon.svg" alt="" width="35" height="35" />
-            Crosshold
+          <a className="brand" href="#/" aria-label="Crosshold home">
+            <img src="/favicon.svg" alt="" width="26" height="26" />
+            <span>Crosshold</span>
           </a>
           <nav className="views" aria-label="Workspace">
             {VIEWS.map(({ id, label, icon: Icon }) => (
               <a key={id} href={'#/' + id} aria-current={id === view.id ? 'page' : undefined}>
-                <Icon size={17} />
-                {label}
+                <Icon size={16} />
+                <span>{label}</span>
               </a>
             ))}
           </nav>
           <div className="topbar-right">
-            <label className="dataset">
-              <Database size={15} />
+            <label className="dataset" title={locked ? 'The saved demo covers FinMultiHopQA only' : 'Dataset'}>
+              <Database size={14} />
               <select
                 disabled={locked}
                 value={dataset}
@@ -113,7 +113,7 @@ export default function App() {
                   setAttempt((n) => n + 1)
                 }}
               >
-                <RefreshCw size={14} />
+                <RefreshCw size={13} />
                 Retry API
               </button>
             ) : (
@@ -122,15 +122,17 @@ export default function App() {
                 title={[engine?.name, engine?.model, engine?.retrieve].filter(Boolean).join(' · ')}
               >
                 <span className="engine-dot" />
-                {!engine
-                  ? 'Connecting'
-                  : demo
-                    ? 'Saved demo'
-                    : engine.placeholder
-                      ? 'Demo mode'
-                      : engine.mode === 'replay'
-                        ? 'Replay'
-                        : 'Live'}
+                <span className="engine-label">
+                  {!engine
+                    ? 'Connecting'
+                    : demo
+                      ? 'Saved demo'
+                      : engine.placeholder
+                        ? 'Demo mode'
+                        : engine.mode === 'replay'
+                          ? 'Replay'
+                          : 'Live'}
+                </span>
               </span>
             )}
           </div>
@@ -138,18 +140,52 @@ export default function App() {
       </header>
       {info?.corpus_passages === null && (
         <div className="banner">
-          Filing data unavailable. Rebuild with <code>make freeze DATASET={dataset}</code>.
+          <span>
+            Filing data unavailable. Rebuild with <code>make freeze DATASET={dataset}</code>.
+          </span>
         </div>
       )}
-      {(health || healthError) && (
-        <main className="content" key={dataset}>
-          <div hidden={view.id !== 'ask'}>
-            <AskView dataset={dataset} health={health} openPassage={openPassage} attempt={attempt} />
+      <main className="content" key={dataset}>
+        {!health && !healthError ? (
+          <div className="boot" role="status">
+            <span className="boot-mark" aria-hidden>
+              <img src="/favicon.svg" alt="" width="40" height="40" />
+            </span>
+            Connecting to the filings…
           </div>
-          {view.id === 'history' && <HistoryView demo={demo} key={attempt} dataset={dataset} openPassage={openPassage} />}
-          {view.id === 'benchmarks' && <BenchmarksView demo={demo} key={attempt} dataset={dataset} openPassage={openPassage} />}
-        </main>
-      )}
+        ) : (
+          <>
+            <div hidden={view.id !== 'ask'}>
+              <AskView dataset={dataset} health={health} openPassage={openPassage} attempt={attempt} />
+            </div>
+            {view.id === 'history' && <HistoryView demo={demo} key={attempt} dataset={dataset} openPassage={openPassage} />}
+            {view.id === 'benchmarks' && (
+              <BenchmarksView demo={demo} key={attempt} dataset={dataset} openPassage={openPassage} />
+            )}
+          </>
+        )}
+      </main>
+      <footer className="app-foot">
+        <div className="foot-inner">
+          <a className="brand small" href="#/">
+            <img src="/favicon.svg" alt="" width="20" height="20" />
+            Crosshold
+          </a>
+          <nav aria-label="Footer">
+            {VIEWS.map(({ id, label }, i) => (
+              <a key={id} href={'#/' + id}>
+                <span>[{i + 1}]</span>
+                {label}
+              </a>
+            ))}
+            <a href="https://github.com/Meraj-08/crosshold" target="_blank" rel="noreferrer">
+              <span>[4]</span>
+              GitHub
+            </a>
+          </nav>
+          <p>A research tool, not investment advice. Every claim links to the filing passage behind it.</p>
+        </div>
+      </footer>
       {evidence && (
         <EvidenceDrawer dataset={dataset} passageId={evidence.id} highlight={evidence.highlight} onClose={closePassage} />
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ExternalLink, X } from 'lucide-react'
 import { api, COMPANY_NAMES, type Dataset, type FilingReference, type Passage } from '../api'
 import { decodeEntities } from '../passages'
 
@@ -49,8 +50,8 @@ export function EvidenceDrawer({ dataset, passageId, highlight, onClose }: Props
             </h2>
             <code className="pid">{passageId}</code>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
-            ✕
+          <button className="icon-btn round" onClick={onClose} aria-label="Close">
+            <X size={18} />
           </button>
         </header>
         {state.error && <p className="error">{state.error}</p>}
@@ -90,13 +91,20 @@ export function EvidenceDrawer({ dataset, passageId, highlight, onClose }: Props
               <>
                 <dt>Source</dt>
                 <dd>
-                  <a href={ref.source_url} target="_blank" rel="noreferrer">
-                    Open filing
+                  <a className="ext" href={ref.source_url} target="_blank" rel="noreferrer">
+                    Open filing on SEC.gov <ExternalLink size={13} />
                   </a>
                 </dd>
               </>
             )}
           </dl>
+        )}
+        {state.loading && (
+          <div className="skeleton" aria-hidden>
+            <span />
+            <span />
+            <span />
+          </div>
         )}
         {passage && <PassageText text={passage.text} highlight={highlight} />}
       </aside>

@@ -53,3 +53,32 @@ export function Highlight({ text: raw, terms }: { text: string; terms: string })
   const parts = text.split(new RegExp(`\\b(${stems.join('|')}\\w*)`, 'gi'))
   return <>{parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))}</>
 }
+
+/** The serif page title used across the workspace, matching the landing page. */
+export function PageHead({
+  eyebrow,
+  title,
+  lede,
+  aside,
+}: {
+  eyebrow: string
+  title: ReactNode
+  lede?: ReactNode
+  aside?: ReactNode
+}) {
+  return (
+    <header className="page-head">
+      <div className="page-head-text">
+        <span className="eyebrow">{eyebrow}</span>
+        <h1>{title}</h1>
+        {lede && <p className="lede">{lede}</p>}
+      </div>
+      {aside && <div className="page-head-aside">{aside}</div>}
+    </header>
+  )
+}
+
+/** A marker highlight, as on the landing page. */
+export function Mark({ children }: { children: ReactNode }) {
+  return <mark className="hl">{children}</mark>
+}

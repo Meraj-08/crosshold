@@ -32,6 +32,8 @@ export function armLabel(name: string): string {
   if (ARM_LABELS[name]) return ARM_LABELS[name]
   const model = name.match(/^standin_model_(.+)$/)
   if (model && ARM_LABELS[model[1]]) return `${ARM_LABELS[model[1]]} · stand-in answers`
+  const run = name.match(/^standin_ret_(.+)$/)
+  if (run && ARM_LABELS[run[1]]) return `${ARM_LABELS[run[1]]} · stand-in answers`
   // standin_<arm> runs keyword (BM25) retrieval in that arm's slot, with stand-in answers.
   if (name === 'standin_vector') return 'Keyword BM25 · stand-in answers'
   if (name === 'standin_vector_filtered') return 'Keyword BM25, filtered · stand-in answers'
