@@ -877,7 +877,7 @@ function Benchmarks() {
         </Reveal>
         <div className="l-bc-list">
           {CHARTS.map((c) => (
-            <Reveal key={c.id}>
+            <Reveal key={c.id} className={c.wide ? 'l-bc-full' : ''}>
               <BarChart c={c} />
             </Reveal>
           ))}
