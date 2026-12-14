@@ -51,12 +51,12 @@ def data_root() -> Path:
     return Path(os.environ.get("CROSSHOLD_ROOT") or ROOT)
 
 
-def corpus_path(dataset: str) -> Path:
-    return data_root() / "data" / dataset / "corpus.jsonl"
+def corpus_path(dataset: str, root: Path | None = None) -> Path:
+    return (root or data_root()) / "data" / dataset / "corpus.jsonl"
 
 
-def index_dir(dataset: str, model: str = EMBED_MODEL) -> Path:
-    return data_root() / ".cache" / "vector" / dataset / model.replace("/", "__")
+def index_dir(dataset: str, model: str = EMBED_MODEL, root: Path | None = None) -> Path:
+    return (root or data_root()) / ".cache" / "vector" / dataset / model.replace("/", "__")
 
 
 def model_cache_dir() -> str:
@@ -183,16 +183,18 @@ class VectorIndex:
         return self.vectors @ self.embedder.query(query)
 
 
-def build(dataset: str, model: str = EMBED_MODEL, log=lambda m: print(m, file=sys.stderr)) -> dict:
-    """Embed every chunk of the corpus and write the index. Returns its meta (recorded by make ingest)."""
-    corpus = corpus_path(dataset)
+def build(dataset: str, model: str = EMBED_MODEL, log=lambda m: print(m, file=sys.stderr), *, root: Path | None = None) -> dict:
+    """Embed every chunk of the corpus and write the index. Returns its meta (recorded by make ingest).
+    root: where data/ and .cache/ are; default data_root() (CROSSHOLD_ROOT or the repository)."""
+    root = Path(root) if root is not None else None
+    corpus = corpus_path(dataset, root)
     if not corpus.is_file():
         raise FileNotFoundError(f"missing {corpus}: run `make freeze DATASET={dataset}` first")
     started = time.perf_counter()
     chunks = chunk_corpus(read_corpus(corpus))
     log(f"vector index {dataset}: embedding {len(chunks)} chunks with {model} (local, no API call)")
     vectors = Embedder(model).embed([c.text for c in chunks])
-    out = index_dir(dataset, model)
+    out = index_dir(dataset, model, root)
     out.mkdir(parents=True, exist_ok=True)
     np.save(out / "embeddings.npy", vectors)
     with open(out / "chunks.jsonl", "w") as f:

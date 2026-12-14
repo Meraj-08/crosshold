@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -124,6 +125,16 @@ class IndexLifecycle(VectorCase):
             f.write(json.dumps(row("GM_2024_a", "GM", 2024, "General Motors Cruise autonomous vehicles.")) + "\n")
         X._loaded.clear()
         self.assertIn("GM_2024_a", {c.passage_id for c in X.load(DS).chunks})
+
+    def test_build_reads_and_writes_under_a_given_root(self):
+        other = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other)
+        (other / "data" / DS).mkdir(parents=True)
+        (other / "data" / DS / "corpus.jsonl").write_text(json.dumps(ROWS[0]) + "\n")
+        meta = X.build(DS, log=lambda m: None, root=other)
+        self.assertEqual((meta["passages"], meta["corpus_sha256"]), (1, X.sha256(other / "data" / DS / "corpus.jsonl")))
+        self.assertTrue((X.index_dir(DS, root=other) / "meta.json").is_file())
+        self.assertEqual(json.loads((X.index_dir(DS) / "meta.json").read_text())["passages"], len(ROWS))  # CROSSHOLD_ROOT's untouched
 
     def test_no_auto_build_raises(self):
         (X.index_dir(DS) / "meta.json").unlink()
