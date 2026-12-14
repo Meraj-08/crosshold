@@ -2,6 +2,14 @@
 
 **Crosshold beats vector RAG on FinMultiHopQA's official test split: Recall@10 0.584 vs 0.430 (+0.155, 95% CI +0.140 to +0.169, n = 1,948); fully correct answers 14.4% vs 8.6% (n = 360) · Live: https://crosshold.vercel.app/**
 
+| | Recall@10 (n = 1,948) | Complete chains (n = 1,948) | Fully correct (n = 360) | p50 retrieval latency |
+| --- | ---: | ---: | ---: | ---: |
+| Plain vector RAG | 0.430 | 0.221 | 8.6% | 29 ms |
+| Filtered vector baseline | 0.588 | 0.344 | 14.2% | 1.86 s |
+| **Crosshold hybrid** | **0.584** | **0.338** | **14.4%** | **4.59 s** |
+
+Crosshold beats plain vector RAG and ties the filtered baseline.
+
 **A company- and year-filtered vector baseline ties it (Recall@10 0.588; 14.2% fully correct). The graph's value is cited cross-company paths and the filing timeline, not extra recall.**
 
 Crosshold shows what connects the companies on a watchlist. Follow the path through a shared contract, venture or regulation to the cited 10-K passage, and see how successive filings describe the same fiscal period. Built on [HydraDB](https://github.com/hydra-db/hydradb) and [SelfGraph](https://github.com/hydra-db/selfgraph).
@@ -76,6 +84,23 @@ xychart-beta
 | `vector` | **+0.155** [+0.140, +0.169] · **+36%** | **+0.117** [+0.099, +0.135] · **+53%** | **+5.8 pts** [+2.8, +8.9], p < 0.001 · **1.7×** |
 | `vector_filtered` | −0.003 [−0.008, +0.002], p = 0.20 · tie | −0.006 [−0.013, +0.002], p = 0.15 · tie | +0.3 pts [−2.2, +2.8], p = 0.83 · tie |
 | `hybrid_no_walk` | +0.001, p = 0.69 · tie | +0.002, p = 0.39 · tie | −0.8 pts, p = 0.61 · tie |
+
+### By question type
+
+Recall@10 on all 1,948 questions; fully correct answers on the 360 judged questions. Full breakdown, with complete chains, mean scores and paired intervals per group: [`results/finmultihopqa/analysis_v2.md`](results/finmultihopqa/analysis_v2.md).
+
+| Group | n (1,948 / 360) | Recall@10 · vector | Recall@10 · filtered | Recall@10 · **hybrid** | Fully correct · vector | Fully correct · filtered | Fully correct · **hybrid** |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| All | 1,948 / 360 | 0.430 | 0.588 | 0.584 | 8.6% | 14.2% | 14.4% |
+| 2-hop | 562 / 120 | 0.462 | 0.634 | 0.631 | 12.5% | 23.3% | 22.5% |
+| 3-hop | 1,386 / 240 | 0.417 | 0.569 | 0.566 | 6.7% | 9.6% | 10.4% |
+| Cross-company | 502 / 120 | 0.276 | 0.401 | 0.405 | 3.3% | 4.2% | 3.3% |
+| Cross-year | 826 / 120 | 0.486 | 0.647 | 0.641 | 7.5% | 14.2% | 15.0% |
+| Within one filing | 620 / 120 | 0.480 | 0.660 | 0.654 | 15.0% | 24.2% | 25.0% |
+| Qualitative | 880 / 180 | 0.489 | 0.626 | 0.627 | 8.9% | 12.8% | 14.4% |
+| Quantitative | 1,068 / 180 | 0.381 | 0.556 | 0.550 | 8.3% | 15.6% | 14.4% |
+
+Hybrid beats plain vector on retrieval in every group and ties the filtered baseline in every group. Cross-company questions are the hardest for everyone: about 3–4% fully correct, whichever system answers.
 
 ## Where we lose, and limits
 
