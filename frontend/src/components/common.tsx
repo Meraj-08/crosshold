@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { decodeEntities } from '../passages'
 
 export function Notice({ placeholder, notice }: { placeholder?: boolean; notice?: string }) {
   if (!placeholder) return null
@@ -43,7 +44,8 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
 }
 
 /** Text with the words of `terms` marked, matching any ending (segment, segments, segmental). */
-export function Highlight({ text, terms }: { text: string; terms: string }) {
+export function Highlight({ text: raw, terms }: { text: string; terms: string }) {
+  const text = decodeEntities(raw)
   const stems = [...new Set(terms.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [])]
     .filter((w) => !['and', 'the', 'for', 'with', 'from', 'that'].includes(w))
     .map((w) => w.replace(/(ies|es|s)$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))

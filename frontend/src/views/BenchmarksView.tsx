@@ -60,7 +60,9 @@ function metricLabel(name: string, k?: number) {
 
 // Error and miss rates, unretrieved citations, latency and cost: lower is better. Everything else: higher is better.
 function lowerIsBetter(metric: string) {
-  return /^outcome_wrong_|_wrong_(company|filing)$|missing_evidence|incomplete_chain|miss|citation_unretrieved|latency|cost/.test(metric)
+  return /^outcome_wrong_|_wrong_(company|filing)$|missing_evidence|incomplete_chain|miss|citation_unretrieved|latency|cost/.test(
+    metric,
+  )
 }
 
 // The best of `values` for `metric`, respecting its direction; undefined when no arm has a value.
@@ -92,44 +94,70 @@ export function BenchmarksView({ demo, dataset, openPassage }: Props) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    setList(null)
-    setResult(null)
-    setSelected(null)
     api
       .benchmarks(dataset)
       .then((body) => {
         setList(body.benchmarks)
         setListNotice({ placeholder: body.placeholder, notice: body.notice })
-        if (body.benchmarks[0]) setSelected((body.benchmarks.find(b => demo && !b.retrieval_only) ?? body.benchmarks[0]).name)
+        if (body.benchmarks[0]) setSelected((body.benchmarks.find((b) => demo && !b.retrieval_only) ?? body.benchmarks[0]).name)
       })
       .catch((err: Error) => setError(err.message))
-  }, [dataset])
+  }, [dataset, demo])
 
   useEffect(() => {
     if (!selected) return
-    setResult(null)
+    let active = true
     api
       .benchmark(dataset, selected)
-      .then((body) => setResult(body.result))
-      .catch((err: Error) => setError(err.message))
+      .then((body) => {
+        if (active) setResult(body.result)
+      })
+      .catch((err: Error) => {
+        if (active) setError(err.message)
+      })
+    return () => {
+      active = false
+    }
   }, [dataset, selected])
 
   return (
     <div className="benchmarks">
-      {demo && dataset === 'finmultihopqa' && <p>Accuracy uses the balanced 360-question subset. Correct means 10/10. Recorded answer latency includes retrieval and varies with machine load.</p>}
+      <header className="page-intro">
+        <h1>Benchmarks</h1>
+        <p>Review retrieval scores and compare saved answers with their supporting passages.</p>
+      </header>
+      {demo && dataset === 'finmultihopqa' && (
+        <p>
+          Accuracy uses the balanced 360-question subset. Correct means 10/10. Recorded answer latency includes retrieval and
+          varies with machine load.
+        </p>
+      )}
+
       <ErrorBox error={error} />
       <Notice placeholder={listNotice.placeholder} notice={listNotice.notice} />
       {list === null && !error && <Spinner />}
       {list && list.length === 0 && (
-        <Empty>
-          Scores are pending. Browse saved answers below.
-        </Empty>
+        <Empty>No aggregate scores saved for this dataset. Explore individual questions below.</Empty>
       )}
       {list && list.length > 0 && (
         <div className="bench-tabs">
           {list.map((b) => (
-            <button key={b.name} className={'tab' + (b.name === selected ? ' active' : '')} onClick={() => setSelected(b.name)}>
-              <strong>{b.split}</strong> <span className="muted small">{b.name} · {b.questions.toLocaleString()} q</span>
+            <button
+              key={b.name}
+              className={'tab' + (b.name === selected ? ' active' : '')}
+              aria-pressed={b.name === selected}
+              onClick={() => {
+                if (b.name !== selected) {
+                  setResult(null)
+                  setError(null)
+                  setSelected(b.name)
+                }
+              }}
+            >
+              <strong>{b.split}</strong>{' '}
+              <span className="muted small">
+                {b.name} · {b.questions.toLocaleString()} q
+              </span>
             </button>
           ))}
         </div>
@@ -183,7 +211,11 @@ function Result({ result }: { result: BenchmarkResult }) {
             <tbody>
               {arms.map((arm) => {
                 const r = result.arms[arm]
-                const best = (m: string) => bestValue(m, arms.map((a) => result.arms[a].overall.metrics[m]?.mean))
+                const best = (m: string) =>
+                  bestValue(
+                    m,
+                    arms.map((a) => result.arms[a].overall.metrics[m]?.mean),
+                  )
                 const cost = r.overall.cost?.cost_usd as Stat | undefined
                 const latency = r.overall.cost?.latency_ms as Stat | undefined
                 return (
@@ -200,17 +232,22 @@ function Result({ result }: { result: BenchmarkResult }) {
                       const s = r.overall.metrics[m]
                       return (
                         <td key={m} className={'num' + (s && s.mean === best(m) && arms.length > 1 ? ' best' : '')}>
-                          {m === 'answer_correct' && s ? `${fmt(s.mean * 100, 1)}%` : fmt(s?.mean, m === 'answer_score' ? 2 : 3)}
-                          {m === 'answer_correct' && s?.ci95
-                            ? <span className="ci">[{s.ci95.map(v => fmt(v * 100, 1) + '%').join(', ')}]</span>
-                            : <Interval ci={s?.ci95} />}
+                          {m === 'answer_correct' && s
+                            ? `${fmt(s.mean * 100, 1)}%`
+                            : fmt(s?.mean, m === 'answer_score' ? 2 : 3)}
+                          {m === 'answer_correct' && s?.ci95 ? (
+                            <span className="ci">[{s.ci95.map((v) => fmt(v * 100, 1) + '%').join(', ')}]</span>
+                          ) : (
+                            <Interval ci={s?.ci95} />
+                          )}
                         </td>
                       )
                     })}
                     <td className="num">{formatUsd(cost?.mean)}</td>
                     <td className="num">
                       {!latency && result.retrieval_only && result.dataset === 'finmultihopqa'
-                        ? 'pending' : `${formatMs(latency?.median)} / ${formatMs(latency?.p95)}`}
+                        ? 'pending'
+                        : `${formatMs(latency?.median)} / ${formatMs(latency?.p95)}`}
                     </td>
                   </tr>
                 )
@@ -221,13 +258,23 @@ function Result({ result }: { result: BenchmarkResult }) {
       </section>
 
       {errors.length > 0 && (
-        <RatePanel result={result} arms={arms} metrics={errors} title="Why retrieval missed"
-          caption={`share of questions whose top ${result.k} missed gold evidence, by cause`} />
+        <RatePanel
+          result={result}
+          arms={arms}
+          metrics={errors}
+          title="Why retrieval missed"
+          caption={`share of questions whose top ${result.k} missed gold evidence, by cause`}
+        />
       )}
 
       {evidenceErrors.length > 0 && (
-        <RatePanel result={result} arms={arms} metrics={evidenceErrors} title="Wrong-company and other-filing evidence"
-          caption={`share of citations, and of the top ${result.k} passages, from a company outside the evidence or another filing of the right one; lower is better`} />
+        <RatePanel
+          result={result}
+          arms={arms}
+          metrics={evidenceErrors}
+          title="Wrong-company and other-filing evidence"
+          caption={`share of citations, and of the top ${result.k} passages, from a company outside the evidence or another filing of the right one; lower is better`}
+        />
       )}
 
       {result.paired.length > 0 && (
@@ -242,9 +289,11 @@ function Result({ result }: { result: BenchmarkResult }) {
                 <h3>
                   {armLabel(pair.a)} <span className="muted">vs</span> {armLabel(pair.b)}
                 </h3>
-                {Object.entries(pair.overall.metrics).filter(([m]) => HEADLINE.includes(m)).map(([m, s]) => (
-                  <PairRow key={m} name={metricLabel(m, result.k)} stat={s} a={pair.a} b={pair.b} />
-                ))}
+                {Object.entries(pair.overall.metrics)
+                  .filter(([m]) => HEADLINE.includes(m))
+                  .map(([m, s]) => (
+                    <PairRow key={m} name={metricLabel(m, result.k)} stat={s} a={pair.a} b={pair.b} />
+                  ))}
               </div>
             ))}
           </div>
@@ -285,7 +334,10 @@ function PairRow({ name, stat, a, b }: { name: string; stat: PairedStat; a: stri
   return (
     <div className="pair-row">
       <div className="pair-name">{name}</div>
-      <div className="pair-bar" title={`${stat.a_higher} questions ${a} higher, ${stat.tied} tied, ${stat.b_higher} ${b} higher`}>
+      <div
+        className="pair-bar"
+        title={`${stat.a_higher} questions ${a} higher, ${stat.tied} tied, ${stat.b_higher} ${b} higher`}
+      >
         <span className="seg a" style={{ flexGrow: stat.a_higher / total }} />
         <span className="seg t" style={{ flexGrow: stat.tied / total }} />
         <span className="seg b" style={{ flexGrow: stat.b_higher / total }} />
@@ -294,7 +346,14 @@ function PairRow({ name, stat, a, b }: { name: string; stat: PairedStat; a: stri
         {stat.mean_diff >= 0 ? '+' : ''}
         {fmt(stat.mean_diff)} <Interval ci={stat.bootstrap_ci95 ?? stat.ci95} />
       </div>
-      <span className={'badge ' + (stat.verdict === 'tie' ? '' : 'ok')} title={stat.verdict === 'tie' ? 'no significant difference' : `${stat.verdict === 'a_higher' ? a : b} higher, p = ${stat.p.toFixed(4)}`}>
+      <span
+        className={'badge ' + (stat.verdict === 'tie' ? '' : 'ok')}
+        title={
+          stat.verdict === 'tie'
+            ? 'no significant difference'
+            : `${stat.verdict === 'a_higher' ? a : b} higher, p = ${stat.p.toFixed(4)}`
+        }
+      >
         {verdict}
       </span>
     </div>
@@ -327,7 +386,10 @@ function Breakdown({ result, arms, dim, metric }: { result: BenchmarkResult; arm
                 <td className="num">{result.arms[arms[0]].by?.[dim]?.[g]?.n ?? '—'}</td>
                 {values.map((v, i) => (
                   <td key={arms[i]} className={'num' + (v != null && v === top && arms.length > 1 ? ' best' : '')}>
-                    <span className="cell-bar" style={{ width: `${Math.max(0, Math.min(1, (v ?? 0) / (metric === 'answer_score' ? 10 : 1))) * 100}%` }} />
+                    <span
+                      className="cell-bar"
+                      style={{ width: `${Math.max(0, Math.min(1, (v ?? 0) / (metric === 'answer_score' ? 10 : 1))) * 100}%` }}
+                    />
                     {fmt(v)}
                   </td>
                 ))}
@@ -342,44 +404,86 @@ function Breakdown({ result, arms, dim, metric }: { result: BenchmarkResult; arm
 
 function QuestionExplorer({ dataset, openPassage }: Props) {
   const [search, setSearch] = useState('')
+  const [offset, setOffset] = useState(0)
+  const [pending, setPending] = useState(true)
   const [rows, setRows] = useState<QuestionRow[]>([])
   const [total, setTotal] = useState(0)
   const [hasFile, setHasFile] = useState(true)
   const [chosen, setChosen] = useState<string | null>(null)
-  const [compare, setCompare] = useState<{ question?: string | null; answers: AnswerRecord[]; missing: string[]; placeholder: boolean; notice?: string } | null>(null)
+  const [compare, setCompare] = useState<{
+    question?: string | null
+    answers: AnswerRecord[]
+    missing: string[]
+    placeholder: boolean
+    notice?: string
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let active = true
     const timer = setTimeout(() => {
       api
-        .questions(dataset, { q: search || undefined, answered: true, limit: 40 })
+        .questions(dataset, { q: search || undefined, answered: true, limit: 40, offset })
         .then((body) => {
+          if (!active) return
           setRows(body.questions)
           setTotal(body.total)
           setHasFile(body.questions_file)
         })
-        .catch((err: Error) => setError(err.message))
+        .catch((err: Error) => {
+          if (active) setError(err.message)
+        })
+        .finally(() => {
+          if (active) setPending(false)
+        })
     }, 200)
-    return () => clearTimeout(timer)
-  }, [dataset, search])
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [dataset, search, offset])
 
   useEffect(() => {
     if (!chosen) return
-    setCompare(null)
+    let active = true
     api
       .compare(dataset, chosen)
-      .then((body) =>
-        setCompare({ question: body.question, answers: body.answers, missing: body.missing_arms, placeholder: body.placeholder, notice: body.notice }),
+      .then(
+        (body) =>
+          active &&
+          setCompare({
+            question: body.question,
+            answers: body.answers,
+            missing: body.missing_arms,
+            placeholder: body.placeholder,
+            notice: body.notice,
+          }),
       )
-      .catch((err: Error) => setError(err.message))
+      .catch((err: Error) => {
+        if (active) setError(err.message)
+      })
+    return () => {
+      active = false
+    }
   }, [dataset, chosen])
+
+  function changePage(next: number) {
+    setOffset(next)
+    setPending(true)
+    setError(null)
+    setChosen(null)
+    setCompare(null)
+  }
 
   // Passages more than one system retrieved, to see where systems agree.
   const shared = useMemo(() => {
     const counts = new Map<string, number>()
-    for (const a of compare?.answers ?? []) for (const id of a.passage_ids.slice(0, 10)) counts.set(id, (counts.get(id) ?? 0) + 1)
+    for (const a of compare?.answers ?? [])
+      for (const id of a.passage_ids.slice(0, 10)) counts.set(id, (counts.get(id) ?? 0) + 1)
     return counts
   }, [compare])
+
+  if (!pending && !error && !search && !total) return <Empty>No saved answers for this dataset yet.</Empty>
 
   return (
     <section className="panel explorer">
@@ -390,29 +494,62 @@ function QuestionExplorer({ dataset, openPassage }: Props) {
       <ErrorBox error={error} />
       <div className="explorer-grid">
         <div className="explorer-list">
-          <input type="search" placeholder="Search question text or id" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input
+            type="search"
+            placeholder="Search question text or id"
+            value={search}
+            aria-label="Search saved answers"
+            onChange={(e) => {
+              setSearch(e.target.value)
+              changePage(0)
+            }}
+          />
           {!hasFile && (
             <p className="muted small">
               No questions file: run <code>make questions</code> to show question text.
             </p>
           )}
-          <ul>
-            {rows.map((r) => (
-              <li key={r.question_id}>
-                <button className={r.question_id === chosen ? 'active' : ''} onClick={() => setChosen(r.question_id)}>
-                  <span className="q">{r.question ?? r.question_id}</span>
-                  <span className="muted small mono">
-                    {r.question_id} · {r.arms.length} system{r.arms.length === 1 ? '' : 's'}
-                  </span>
-                </button>
-              </li>
-            ))}
-            {rows.length === 0 && <li className="muted small">No saved answers match.</li>}
-          </ul>
+          {pending ? (
+            <Spinner />
+          ) : (
+            <ul key={offset}>
+              {rows.map((r) => (
+                <li key={r.question_id}>
+                  <button
+                    className={r.question_id === chosen ? 'active' : ''}
+                    onClick={() => {
+                      if (chosen !== r.question_id) {
+                        setCompare(null)
+                        setError(null)
+                        setChosen(r.question_id)
+                      }
+                    }}
+                  >
+                    <span className="q">{r.question ?? r.question_id}</span>
+                    <span className="muted small mono">
+                      {r.question_id} · {r.arms.length} system{r.arms.length === 1 ? '' : 's'}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {rows.length === 0 && <li className="muted small">No saved answers match.</li>}
+            </ul>
+          )}
+          {total > 40 && (
+            <div className="pager">
+              <button disabled={pending || !offset} onClick={() => changePage(offset - 40)}>
+                Previous
+              </button>
+              {offset + 1}–{Math.min(offset + 40, total)} of {total}
+              <button disabled={pending || offset + 40 >= total} onClick={() => changePage(offset + 40)}>
+                Next
+              </button>
+            </div>
+          )}
         </div>
         <div className="explorer-detail">
           {!chosen && <Empty>Pick a question to see every system's answer, evidence and path side by side.</Empty>}
-          {chosen && !compare && <Spinner />}
+          {chosen && !compare && !error && <Spinner />}
           {compare && (
             <>
               <Notice placeholder={compare.placeholder} notice={compare.notice} />
@@ -441,7 +578,10 @@ function QuestionExplorer({ dataset, openPassage }: Props) {
                     {a.graph_paths.some((p) => p.length) && (
                       <details>
                         <summary>{a.graph_paths.filter((p) => p.length).length} graph paths</summary>
-                        <GraphPaths paths={a.graph_paths} onOpenPassage={(id) => openPassage(id, compare.question ?? undefined)} />
+                        <GraphPaths
+                          paths={a.graph_paths}
+                          onOpenPassage={(id) => openPassage(id, compare.question ?? undefined)}
+                        />
                       </details>
                     )}
                   </article>
@@ -456,7 +596,19 @@ function QuestionExplorer({ dataset, openPassage }: Props) {
   )
 }
 
-function RatePanel({ result, arms, metrics, title, caption }: { result: BenchmarkResult; arms: string[]; metrics: string[]; title: string; caption: string }) {
+function RatePanel({
+  result,
+  arms,
+  metrics,
+  title,
+  caption,
+}: {
+  result: BenchmarkResult
+  arms: string[]
+  metrics: string[]
+  title: string
+  caption: string
+}) {
   return (
     <section className="panel">
       <div className="panel-head">
@@ -481,7 +633,10 @@ function RatePanel({ result, arms, metrics, title, caption }: { result: Benchmar
                 <th>{armLabel(arm)}</th>
                 {metrics.map((m) => {
                   const v = result.arms[arm].overall.metrics[m]?.mean
-                  const best = bestValue(m, arms.map((a) => result.arms[a].overall.metrics[m]?.mean))
+                  const best = bestValue(
+                    m,
+                    arms.map((a) => result.arms[a].overall.metrics[m]?.mean),
+                  )
                   return (
                     <td key={m} className={'num' + (v !== undefined && v === best && arms.length > 1 ? ' best' : '')}>
                       <span className="cell-bar err" style={{ width: `${Math.min(1, v ?? 0) * 100}%` }} />
