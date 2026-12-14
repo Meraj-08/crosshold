@@ -3,15 +3,22 @@
 Model access goes through engine/extraction/llm.py, unchanged: every reply is cached on disk by that
 client, keyed by the full request, so a rerun reads the saved reply and makes no call.
 
-Three clients, all with llm.py's interface:
-  stand_in_client()  no model at all: a fixed reply, for running the whole path offline
-  replay_client()    a real model's saved replies only; a request with no saved reply raises NotCached
-  api_client()       the real client. The only one that can spend money or look up credentials.
+Four clients, all with llm.py's interface:
+  stand_in_client()     no model at all: a fixed reply, for running the whole path offline
+  replay_client()       a real model's saved replies only; a request with no saved reply raises NotCached
+  api_client()          the real client on the API. The only one that can spend money or look up credentials.
+  claude_code_client()  the real model through headless Claude Code (`claude -p`) on the signed-in subscription
+                        (engine/extraction/claude_code.py). Never builds the SDK client, never falls back to the API.
+
+The answer transport, "api" or "claude-code", is chosen with CROSSHOLD_ANSWER_TRANSPORT (or the runner's --transport).
+CROSSHOLD_LLM_TRANSPORT is extraction's and is refused here. The two transports send the same request (model, effort,
+system prompt, user text, output schema) and keep separate saved replies: a claude-code reply is never replayed as an
+API reply or the other way round.
 
 The generator reads the question, the retrieved passages and nothing else. It never opens the gold
 passages, the reference answers or any mapping from questions to passages.
 """
-import json, math, re
+import hashlib, json, math, os, re
 from types import SimpleNamespace
 
 from engine.extraction.llm import PRICES, CachedAnthropic
@@ -22,6 +29,16 @@ STAND_IN_MODEL = "stand-in"
 STAND_IN_ARM = "standin"       # results of a run that used a stand-in must go under an arm with this prefix
 DEFAULT_EFFORT, DEFAULT_MAX_TOKENS = "low", 8000  # llm.py's own defaults
 PROMPT_OVERHEAD_TOKENS = 2000  # allowance, in the worst-case estimate, for what the API adds to a request
+TRANSPORTS = ("api", "claude-code")
+STAND_IN_TRANSPORT = "stand-in"   # what an answer record of the stand-in model says it went through
+
+
+def answer_transport(value=None, env=None):
+    """The answer transport: `value`, else CROSSHOLD_ANSWER_TRANSPORT, else "api". Anything else is refused."""
+    value = value or (os.environ if env is None else env).get("CROSSHOLD_ANSWER_TRANSPORT") or "api"
+    if value not in TRANSPORTS:
+        raise ValueError(f"answer transport {value!r}: use {' or '.join(TRANSPORTS)}")
+    return value
 
 
 class NotCached(RuntimeError):
@@ -52,14 +69,31 @@ class Budget:
         self.spent += actual_usd
         self.paid_calls += 1
 
+    def release(self, reserved_usd):
+        """Give back a reservation for a call that cost nothing."""
+        self.reserved -= reserved_usd
+
 
 # ---- clients ----
 
-class _Offline(CachedAnthropic):
-    """Use the shared cache and accounting without constructing an SDK client."""
+class AnswerClient(CachedAnthropic):
+    """llm.py's client with the transport in the cache key, when it is not "api": a reply is replayed only by the
+    transport that made it, and replies saved through the API before transports existed keep their keys.
+    Extraction keeps llm.py's key, so its claude-code replies stay shared with the API on purpose."""
 
-    def __init__(self, model, cache_dir, transport, *, effort=DEFAULT_EFFORT, max_tokens=DEFAULT_MAX_TOKENS, fresh=False):
-        client = SimpleNamespace(messages=SimpleNamespace(parse=transport))
+    def _key(self, system, user, output):
+        if self.transport == "api":
+            return super()._key(system, user, output)
+        blob = json.dumps([self.model, self.effort, system, user, output.model_json_schema(), self.transport], sort_keys=True)
+        return hashlib.sha256(blob.encode()).hexdigest()
+
+
+class _Offline(AnswerClient):
+    """Use the shared cache and accounting without constructing an SDK client. `via` is the transport whose saved
+    replies it reads and writes."""
+
+    def __init__(self, model, cache_dir, transport, *, effort=DEFAULT_EFFORT, max_tokens=DEFAULT_MAX_TOKENS, fresh=False, via="api"):
+        client = SimpleNamespace(messages=SimpleNamespace(parse=transport), transport=answer_transport(via))
         super().__init__(model, cache_dir, effort=effort, max_tokens=max_tokens, fresh=fresh, client=client)
 
 
@@ -82,20 +116,38 @@ def stand_in_client(cache_dir, **options):
     return _Offline(STAND_IN_MODEL, cache_dir, _stand_in_reply, **options)
 
 
-def replay_client(model, cache_dir, **options):
-    return _Offline(model, cache_dir, _no_call, **options)
+def replay_client(model, cache_dir, transport="api", **options):
+    """Saved replies of `model` made through `transport` only."""
+    return _Offline(model, cache_dir, _no_call, via=transport, **options)
+
+
+def _real_model(model):
+    from engine.extraction import claude_code
+
+    if claude_code.selected():
+        raise ValueError("CROSSHOLD_LLM_TRANSPORT=claude-code applies to extraction only. Unset it for generation; to answer "
+                         "through claude -p, set CROSSHOLD_ANSWER_TRANSPORT=claude-code (or --transport claude-code) instead")
+    if model not in PRICES:
+        raise ValueError(f"no list price for {model!r} in engine/extraction/llm.py, so a spending cap cannot be enforced")
 
 
 def api_client(model, cache_dir, **options):
     """The real client. It can spend money, and constructing it reads credentials from the environment."""
-    from engine.extraction import claude_code
+    _real_model(model)
+    return AnswerClient(model, cache_dir, **options)
 
-    if claude_code.selected():
-        raise ValueError("CROSSHOLD_LLM_TRANSPORT=claude-code applies to extraction only: the answer model goes through the "
-                         "API for every arm. Unset it for generation")
-    if model not in PRICES:
-        raise ValueError(f"no list price for {model!r} in engine/extraction/llm.py, so a spending cap cannot be enforced")
-    return CachedAnthropic(model, cache_dir, **options)
+
+def claude_code_client(model, cache_dir, **options):
+    """The real model through `claude -p` on the subscription. Transient failures are asked again inside the
+    transport: CROSSHOLD_CLAUDE_RETRIES more times (default 4), waiting from CROSSHOLD_CLAUDE_BACKOFF_S seconds
+    (default 5) doubling up to CROSSHOLD_CLAUDE_MAX_BACKOFF_S (default 120), with jitter. No SDK client is built."""
+    from engine.extraction.claude_code import ClaudeCodeClient
+
+    _real_model(model)
+    env = os.environ
+    client = ClaudeCodeClient(int(env.get("CROSSHOLD_CLAUDE_RETRIES") or 4), base_delay=float(env.get("CROSSHOLD_CLAUDE_BACKOFF_S") or 5),
+                              max_delay=float(env.get("CROSSHOLD_CLAUDE_MAX_BACKOFF_S") or 120))
+    return AnswerClient(model, cache_dir, client=client, **options)
 
 
 # ---- generation ----
@@ -121,6 +173,10 @@ class Generator:
     def stand_in(self):
         return self.client.model == STAND_IN_MODEL
 
+    @property
+    def transport(self):
+        return STAND_IN_TRANSPORT if self.stand_in else getattr(self.client, "transport", "api")
+
     def _saved(self, user):
         """Where llm.py keeps the reply to this request. Reads its cache layout: see README.md."""
         key = self.client._key(SYSTEM_PROMPT, user, Answer)
@@ -138,6 +194,7 @@ class Generator:
         from_disk = saved.exists() and not self.client.fresh
         worst = 0.0
         if not from_disk and self.budget is not None:
+            # Through claude -p this is an estimate, not a bound: it ignores max_tokens and adds its own input.
             worst = cost_usd(self.client.model, len((SYSTEM_PROMPT + user).encode()) + PROMPT_OVERHEAD_TOKENS,
                              self.client.max_tokens)  # at most one token per byte of prompt, and a full reply
             self.budget.reserve(worst)
@@ -146,7 +203,12 @@ class Generator:
         except NotCached:
             raise
         except BaseException:
-            if worst:  # the call was made and may have been billed, but its usage is unknown: count the worst case
+            if worst and self.transport == "claude-code":
+                # claude -p bills nothing: the cap there is on list-price-equivalent tokens, and a failed call's tokens
+                # are unknown. Counting each failure at its worst case would let a burst of throttled calls use up the cap
+                # and stop a run that spent nothing, so a failure gives its reservation back.
+                self.budget.release(worst)
+            elif worst:  # the call was made and may have been billed, but its usage is unknown: count the worst case
                 self.budget.settle(worst, worst)
             raise
         meta = json.loads(saved.read_text())
@@ -165,5 +227,6 @@ class Generator:
                   "answer": reply.answer, "explanation": reply.explanation, "citations": citations,
                   "passage_ids": list(retrieval["passage_ids"]), "graph_paths": list(retrieval.get("graph_paths") or []),
                   "cost_usd": cost, "latency_ms": round(retrieval.get("retrieval_ms") or 0) + round(meta["seconds"] * 1000),
-                  "input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"]}
+                  "input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"],
+                  "model": self.client.model, "transport": self.transport}
         return record, {"from_disk": from_disk, "dropped_citations": dropped, "passages_shown": len(shown)}
