@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, CalendarRange, Check, ChevronDown, CircleDashed, Pause, Play, Quote, Route } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Pause, Play, Quote } from 'lucide-react'
 import { iso } from './iso'
 import '@fontsource-variable/newsreader/opsz.css'
 import '../landing.css'
@@ -268,8 +268,8 @@ function Hero() {
         </Reveal>
         <Reveal delay={100}>
           <p className="l-lede">
-            Crosshold reads SEC filings, links the companies, assets and deals they describe, and answers questions that
-            span them. Every claim cites the filing passage it came from, so you can check it in a click.
+            Crosshold links the companies, assets and deals in SEC filings and answers across them, citing a passage for
+            every claim.
           </p>
         </Reveal>
 
@@ -353,7 +353,7 @@ const PIPE = [
     id: 'read',
     label: 'Read',
     title: 'Read every filing once',
-    text: 'Each 10-K is split into passages. A model reads every passage and writes down the companies, assets and deals it names, and how they relate.',
+    text: 'A model reads every passage of every 10-K and notes the companies, assets and deals it names.',
     spec: [
       ['Corpus', `${TOTAL_TEXT} passages, 8 companies, 2022–2024`],
       ['Extraction', 'Claude Sonnet 5.5'],
@@ -364,18 +364,17 @@ const PIPE = [
     id: 'link',
     label: 'Link',
     title: 'Link the facts into a graph',
-    text: 'The facts become one graph across every filing. Each edge keeps the id of the passage it came from, so any step between two companies can be checked.',
+    text: 'The facts become one graph, and every edge keeps the passage it came from.',
     spec: [
       ['Node', 'a company, asset, deal or segment'],
       ['Edge', 'a relation and its source passage'],
-      ['Across', 'companies and fiscal years'],
     ],
   },
   {
     id: 'scope',
     label: 'Scope',
     title: 'Narrow to what the question names',
-    text: 'The question names Chevron, ExxonMobil and 2024, so search runs only inside those filings: keyword and meaning search together, then a reranker.',
+    text: 'Search runs only inside the companies and years the question names.',
     spec: [
       ['Searched', `${IN_SCOPE} of ${TOTAL_TEXT} passages`],
       ['Search', 'dense + BM25, reranked'],
@@ -386,7 +385,7 @@ const PIPE = [
     id: 'walk',
     label: 'Walk',
     title: 'Walk the graph between them',
-    text: 'From the companies named, the walk follows relations up to two hops. A passage it reaches can move up the list, and it can add a bridge passage the search missed.',
+    text: 'From those companies, the walk follows relations to the bridge between them.',
     spec: [
       ['Depth', 'up to 2 hops'],
       ['Moves up', 'at most 5 places'],
@@ -397,11 +396,11 @@ const PIPE = [
     id: 'answer',
     label: 'Answer',
     title: 'Answer only from what it found',
-    text: 'Claude reads the top passages and cites each claim. A citation that does not match a passage it was shown is dropped. When a part is missing, it says which.',
+    text: 'Claude answers from the top passages, cites each claim, and says which part is missing when one is.',
     spec: [
       ['Model', 'Claude Sonnet 5.5'],
       ['Reads', '10 passages, 6,000 tokens'],
-      ['Citations', 'checked against those passages'],
+      ['Citations', 'dropped if not in those passages'],
     ],
   },
 ] as const
@@ -588,8 +587,8 @@ function HowItWorks() {
             Plain search finds one side. <mark className="l-mark">Crosshold follows the link.</mark>
           </h2>
           <p className="l-sub">
-            “How did Hess connect Chevron and ExxonMobil?” reads like neither company’s filing, so similarity search tends to
-            find one side and miss the other. Here is the same question, step by step.
+            A question about two companies reads like neither company’s filing, so similarity search tends to find one
+            side. Here is one question, step by step.
           </p>
         </Reveal>
         <Reveal delay={80}>
@@ -639,84 +638,50 @@ function HowItWorks() {
   )
 }
 
-/* ---------- small isometric illustrations ---------- */
+/* ---------- filing history: Disney's segments, from the demo's two DIS passages ---------- */
 
-const M = iso(24)
-
-function ArtHistory() {
-  const slab = (k: string, x: number, i: number, tone: 'paper' | 'brand') =>
-    M.box(k, { x: x - 0.9, y: 0.6, z: i * 0.56, w: 1.8, d: 1.8, h: 0.42, tone })
-  const [ax, ay] = M.pt(1.5, 1.5, M.stackTop(2))
-  const [bx, by] = M.pt(5.5, 1.5, M.stackTop(3))
-  return (
-    <svg className="iso" viewBox="-70 -60 240 210" style={{ maxWidth: 280 }} aria-hidden>
-      {M.floor(7, 3)}
-      {slab('a0', 1.5, 0, 'paper')}
-      {slab('a1', 1.5, 1, 'paper')}
-      {slab('b0', 5.5, 0, 'paper')}
-      {slab('b1', 5.5, 1, 'paper')}
-      <g className="iso-drop">{slab('b2', 5.5, 2, 'brand')}</g>
-      <Pill x={ax} y={ay - 22} text="FY2022" small />
-      <Pill x={bx} y={by - 22} text="FY2023" small on />
-    </svg>
-  )
-}
-
-function ArtClaim() {
-  const C = iso(22)
-  const rows = [0.9, 1.5, 2.1, 2.7, 3.3, 3.9, 4.5]
-  const [px, py] = C.pt(3.6, 2.7, 0.9)
-  return (
-    <svg className="iso" viewBox="-120 -50 230 180" style={{ maxWidth: 280 }} aria-hidden>
-      {C.box('s2', { x: 0.3, y: 0.3, z: 0, w: 4, d: 5.5, h: 0.12, tone: 'soft' })}
-      {C.box('s1', { x: 0, y: 0, z: 0.16, w: 4, d: 5.5, h: 0.12, tone: 'paper' })}
-      {rows.map((r, k) => (
-        <path
-          key={r}
-          d={C.line([0.6, r, 0.28], [k === 3 ? 3.4 : 2.4 + (k % 3) * 0.4, r, 0.28])}
-          className={'iso-text' + (k === 3 ? ' on' : '')}
-        />
-      ))}
-      <Pill x={px + 40} y={py - 34} text="SO 10-K · p. 212" small on />
-    </svg>
-  )
-}
-
-function ArtMissing() {
-  const [x, y] = M.pt(1, 1, 1.75)
-  return (
-    <svg className="iso" viewBox="-90 -60 180 150" style={{ maxWidth: 230 }} aria-hidden>
-      {M.box('m0', { x: 0, y: 0, z: 0, w: 2, d: 2, h: 0.42, tone: 'paper' })}
-      {M.box('m1', { x: 0, y: 0, z: 0.56, w: 2, d: 2, h: 0.42, tone: 'paper' })}
-      <g className="iso-blink">{M.box('m2', { x: 0, y: 0, z: 1.12, w: 2, d: 2, h: 0.42, tone: 'ghost', dashed: true })}</g>
-      <Pill x={x} y={y - 22} text="Not in the passages" small />
-    </svg>
-  )
-}
-
-const FEATURES = [
-  {
-    Art: ArtHistory,
-    title: 'Filing history',
-    text: 'Line up how successive filings describe the same business. Disney reported two segments in FY2022 and three in FY2023.',
-    href: '#/history',
-    cta: 'Open filing history',
-  },
-  {
-    Art: ArtClaim,
-    title: 'Evidence, one click away',
-    text: 'Every cited claim opens the passage it came from, with the supporting words highlighted.',
-    href: askHref(PASCAGOULA.question),
-    cta: 'See a cited answer',
-  },
-  {
-    Art: ArtMissing,
-    title: 'Names what’s missing',
-    text: 'When a passage the answer needs is not there, Crosshold says which part is missing instead of guessing.',
-    href: '#/ask',
-    cta: 'Ask a question',
-  },
+const SEGMENTS = [
+  { year: 'FY2022', cite: 'DIS 10-K FY2022', parts: ['Disney Media and Entertainment Distribution', 'Disney Parks, Experiences and Products'] },
+  { year: 'FY2023', cite: 'DIS 10-K FY2023', parts: ['Entertainment', 'Sports', 'Experiences'] },
 ]
+
+function History() {
+  return (
+    <section className="l-section l-history-section">
+      <div className="l-wrap l-history">
+        <Reveal>
+          <span className="l-eyebrow">Filing history</span>
+          <h2>
+            See when a company <mark className="l-mark">redraws its own map.</mark>
+          </h2>
+          <p className="l-sub">Line up how each year’s filing describes the business, with the passage behind every change.</p>
+          <a className="l-link" href="#/history">
+            Open filing history <ArrowRight size={16} />
+          </a>
+        </Reveal>
+        <Reveal delay={100} className="l-hist">
+          <b className="l-hist-co">Disney’s reporting segments</b>
+          {SEGMENTS.map((y, i) => (
+            <div key={y.year} className={'l-hist-year' + (i ? ' on' : '')}>
+              <span className="l-hist-label">{y.year}</span>
+              <div className="l-hist-parts">
+                {y.parts.map((name, k) => (
+                  <span key={name} style={{ ['--k' as string]: k }}>
+                    {name}
+                  </span>
+                ))}
+              </div>
+              <small>
+                <Quote size={11} /> {y.cite}
+              </small>
+            </div>
+          ))}
+          <p className="l-hist-note">Two segments became three, and prior periods were recast.</p>
+        </Reveal>
+      </div>
+    </section>
+  )
+}
 
 /* ---------- benchmark: meters, head-to-head and every number ---------- */
 
@@ -951,42 +916,12 @@ function Trust() {
             Ahead of vector RAG on every test. <mark className="l-mark">And every answer shows its source.</mark>
           </h2>
           <p className="l-sub">
-            Three systems answered the same held-out questions from SEC filings, with the same answer model and the
-            same blind judge. Crosshold beats plain vector RAG on every measure. A company and year filter alone does
-            as well, and we publish that as it came out.
+            Same held-out questions, same answer model, same blind judge. The company and year filter alone ties with
+            Crosshold, and we show that too.
           </p>
         </Reveal>
         <Reveal delay={100}>
           <Scoreboard />
-        </Reveal>
-        <Reveal delay={150} className="l-notes">
-          <div>
-            <b>
-              <i className="win" />
-              Where it wins
-            </b>
-            <p>Every measure beats plain vector RAG, on paired tests over the same questions.</p>
-          </div>
-          <div>
-            <b>
-              <i className="tie" />
-              Where it ties
-            </b>
-            <p>
-              The company and year filter alone finds as much evidence and answers as well. The graph adds the path
-              you can see between companies.
-            </p>
-          </div>
-          <div>
-            <b>
-              <i className="loss" />
-              Where it loses
-            </b>
-            <p>
-              It ranks the first right passage slightly lower than the filter alone. The Fin-RATE paper’s own
-              pipeline answers twice as often correctly, by reading about six times the filing text.
-            </p>
-          </div>
         </Reveal>
         <Reveal delay={200} className="l-trust-links">
           <a className="l-btn l-btn-ghost" href="#numbers" onClick={(ev) => scrollTo(ev, 'numbers')}>
@@ -1021,8 +956,8 @@ function PriceChart() {
     <div className="l-tcard l-price">
       <h3>What more filing text buys on Fin-RATE</h3>
       <p className="l-price-sub">
-        The paper’s pipelines read whole filing sections. They answer two to three times as often correctly, and read 6
-        to 18 times the text at 5 to 14 times the cost per answer. Same answer model and judge for every row.
+        The paper’s pipelines read whole filing sections: 2–3× the correct answers for 6–18× the text and 5–14× the
+        cost.
       </p>
       <div className="l-price-grid" role="table">
         <div className="l-price-head" role="row">
@@ -1160,12 +1095,80 @@ function EveryNumber() {
   )
 }
 
-const METHOD = [
-  { title: 'Held out', text: 'Tuning used a separate development split. Every number here is from questions the system never saw while it was built.' },
-  { title: 'Same model, same budget', text: 'Every system answers with Claude Sonnet 5.5 from the same number of retrieved passages.' },
-  { title: 'Blind judge', text: 'Answers are shuffled and deduplicated before judging, so the judge never knows which system wrote one.' },
-  { title: 'Paired statistics', text: 'Every difference is paired over the same questions and shown with its 95% interval and p-value.' },
-]
+const METHOD = ['Held-out questions', 'Same model and passage budget', 'Blind, shuffled judging', 'Paired 95% intervals']
+
+/* ---------- forest plot: Crosshold minus each baseline, with 95% intervals ---------- */
+
+const F_MIN = -5
+const F_MAX = 20
+const fx = (v: number) => ((v - F_MIN) / (F_MAX - F_MIN)) * 100 + '%'
+const fw = (x: Est) => ((x.hi - x.lo) / (F_MAX - F_MIN)) * 100 + '%'
+
+function Forest() {
+  return (
+    <div className="l-tcard l-forest">
+      <h3>Crosshold minus each baseline, in points</h3>
+      <div className="l-forest-legend">
+        <span>
+          <i className="vec" /> vs vector RAG
+        </span>
+        <span>
+          <i className="fil" /> vs filter only
+        </span>
+        <span>
+          <i className="hollow" /> interval crosses zero: a tie
+        </span>
+      </div>
+      <div className="l-forest-body">
+        {METRICS.map((m) => (
+          <div key={m.id} className="l-forest-row">
+            <span className="l-forest-name">{m.tab}</span>
+            <span className="l-forest-plot">
+              <b className="zero" style={{ left: fx(0) }} />
+              {(
+                [
+                  ['vec', 'vector RAG', m.vsVector],
+                  ['fil', 'filter only', m.vsFilter],
+                ] as const
+              ).map(([k, who, x]) => (
+                <span
+                  key={k}
+                  className={'l-forest-mark ' + k + ' ' + x.verdict}
+                  title={`${m.tab} vs ${who}: ${signed(x.v)} points, 95% CI ${range(x)}, ${pText(x.p)}`}
+                >
+                  <s style={{ left: fx(x.lo), width: fw(x) }} />
+                  <i style={{ left: fx(x.v) }} />
+                </span>
+              ))}
+            </span>
+            <span className="l-forest-vals">
+              <em>
+                <i className="vec" />
+                {signed(m.vsVector.v)}
+              </em>
+              <em>
+                <i className={'fil' + (m.vsFilter.verdict === 'tie' ? ' hollow' : '')} />
+                {signed(m.vsFilter.v)}
+              </em>
+            </span>
+          </div>
+        ))}
+        <div className="l-forest-row l-forest-axis" aria-hidden>
+          <span />
+          <span className="l-forest-plot">
+            {[-5, 0, 5, 10, 15, 20].map((t) => (
+              <small key={t} style={{ left: fx(t) }}>
+                {t > 0 ? '+' + t : t === 0 ? '0' : '−' + Math.abs(t)}
+              </small>
+            ))}
+          </span>
+          <span />
+        </div>
+      </div>
+      <p className="l-price-foot">Right of zero, Crosshold is ahead. Hover a mark for its interval and p-value.</p>
+    </div>
+  )
+}
 
 function Numbers() {
   return (
@@ -1173,22 +1176,27 @@ function Numbers() {
       <div className="l-wrap">
         <Reveal>
           <h2>Every number.</h2>
-          <p className="l-sub">Percentages with 95% intervals, the paired differences behind every verdict, and the losses.</p>
         </Reveal>
         <Reveal delay={80} className="l-method">
-          {METHOD.map((m, k) => (
-            <div key={m.title}>
-              <span>{String(k + 1).padStart(2, '0')}</span>
-              <b>{m.title}</b>
-              <p>{m.text}</p>
-            </div>
+          {METHOD.map((m) => (
+            <span key={m}>
+              <Check size={15} /> {m}
+            </span>
           ))}
         </Reveal>
         <Reveal delay={100}>
-          <EveryNumber />
+          <Forest />
         </Reveal>
         <Reveal delay={100}>
           <PriceChart />
+        </Reveal>
+        <Reveal delay={100}>
+          <details className="l-tables">
+            <summary>
+              Show every number as a table <ChevronDown size={16} />
+            </summary>
+            <EveryNumber />
+          </details>
         </Reveal>
       </div>
     </section>
@@ -1197,114 +1205,38 @@ function Numbers() {
 
 /* ---------- plain answers vs checked answers ---------- */
 
-const COMPARE = [
-  {
-    plain: 'A confident paragraph.',
-    Icon: Route,
-    ours: (
-      <>
-        A <mark>path you can follow</mark>: one company, the asset or deal, then the other company, each link from a
-        filing.
-      </>
-    ),
-  },
-  {
-    plain: 'Sources you still have to find.',
-    Icon: Quote,
-    ours: (
-      <>
-        <mark>Numbered citations</mark> to the filing and page, one click from each claim.
-      </>
-    ),
-  },
-  {
-    plain: 'Mixes up companies and years.',
-    Icon: CalendarRange,
-    ours: (
-      <>
-        Search <mark>scoped to the right company and fiscal year</mark> before it reads a word.
-      </>
-    ),
-  },
-  {
-    plain: 'Fills a gap with a guess.',
-    Icon: CircleDashed,
-    ours: (
-      <>
-        <mark>Says which part is missing</mark> when the filings it read do not cover it.
-      </>
-    ),
-  },
-]
-
-function Compare() {
-  return (
-    <section className="l-section l-compare-section">
-      <div className="l-wrap">
-        <Reveal>
-          <h2>
-            An answer is only as good as <mark className="l-mark">its sources.</mark>
-          </h2>
-          <p className="l-sub">
-            Analysts check every figure. An answer that cannot be traced to a filing creates work instead of saving it.
-            Crosshold is built the other way round.
-          </p>
-        </Reveal>
-        <Reveal delay={100} className="l-compare">
-          <div className="l-compare-head">
-            <span>A typical chatbot answer</span>
-            <span className="ours">
-              <img src="/favicon.svg" alt="" width="18" height="18" /> A Crosshold answer
-            </span>
-          </div>
-          {COMPARE.map(({ plain, Icon, ours }) => (
-            <div key={plain} className="l-compare-row">
-              <p className="plain">{plain}</p>
-              <p className="ours">
-                <Icon size={22} strokeWidth={2} />
-                <span>{ours}</span>
-              </p>
-            </div>
-          ))}
-        </Reveal>
-      </div>
-    </section>
-  )
-}
-
-/* ---------- questions ---------- */
-
 const REPO = 'https://github.com/Meraj-08/crosshold'
+
+const LATENCY: [string, number][] = [
+  ['Vector RAG', 8.5],
+  ['Crosshold', 20.8],
+  ['Filter only', 29.9],
+]
 
 const FAQ: [string, ReactNode][] = [
   [
-    'What does Crosshold do?',
-    'It reads SEC filings, links the companies, assets and deals they describe, and answers questions that span several companies or years. Every claim cites the filing passage it came from.',
+    'Why is it slower than plain search?',
+    <>
+      It narrows to the right companies and years and walks the graph before answering. Median seconds per answer in the
+      judged run:
+      <span className="l-lat">
+        {LATENCY.map(([name, sec]) => (
+          <span key={name} className={name === 'Crosshold' ? 'ours' : ''}>
+            <b>{name}</b>
+            <span className="track">
+              <i style={{ width: (sec / 30) * 100 + '%' }} />
+            </span>
+            <em>{sec} s</em>
+          </span>
+        ))}
+      </span>
+    </>,
   ],
   [
     'Which companies does it cover?',
-    'The filings in two benchmarks. FinMultiHopQA covers ConocoPhillips, Chevron, Disney, Duke Energy, General Motors, NextEra Energy, Southern Co. and ExxonMobil. Fin-RATE covers Valero, Phillips 66, Ralph Lauren, VF Corp. and FIGS.',
+    'The filings in two benchmarks. FinMultiHopQA: ConocoPhillips, Chevron, Disney, Duke Energy, General Motors, NextEra Energy, Southern Co. and ExxonMobil. Fin-RATE: Valero, Phillips 66, Ralph Lauren, VF Corp. and FIGS.',
   ],
-  [
-    'Can it invent a citation?',
-    'Citations can only point at passages Crosshold retrieved and showed the model. A citation that matches none of them is dropped before you see the answer. The wording can still be wrong, which is why every claim opens its passage.',
-  ],
-  [
-    'How accurate is it?',
-    'Fully correct answers are rare on these hard multi-company tests: 14.4% on FinMultiHopQA and 10.3% on Fin-RATE. More than half of Fin-RATE answers are at least partly right. Every number, with its interval, is above.',
-  ],
-  [
-    'How did you keep the benchmark fair?',
-    'Questions were held out, and tuning used a separate development split. Every system had the same answer model and passage budget. Answers were shuffled and judged blind. Differences are paired over the same questions, and the losses are published with the wins.',
-  ],
-  [
-    'Why is it slower than plain search?',
-    'It narrows the search to the right companies and years and walks the graph before it answers. In the judged run the median answer took about 21 seconds, against 8.5 for plain vector RAG.',
-  ],
-  [
-    'Is it investment advice?',
-    'No. Crosshold supports research. It knows only what the filings it has read say, so a missing link is not proof that none exists.',
-  ],
+  ['Is it investment advice?', 'No. It knows only what the filings it has read say, so a missing link is not proof that none exists.'],
   [
     'Can I run it myself?',
     <>
@@ -1320,7 +1252,7 @@ function Questions() {
         <Reveal>
           <h2>Questions worth asking.</h2>
           <p className="l-sub">
-            What it does, where the filings come from and how we measured it. Something missing?{' '}
+            Something missing?{' '}
             <a href={REPO + '/issues'}>Open an issue on GitHub.</a>
           </p>
         </Reveal>
@@ -1414,31 +1346,9 @@ export function Landing() {
 
       <main>
         <Hero />
-        <Compare />
         <HowItWorks />
 
-        <section className="l-section l-features-section">
-          <div className="l-wrap">
-            <Reveal>
-              <h2>Built for checking, not just asking</h2>
-            </Reveal>
-            <div className="l-features">
-              {FEATURES.map(({ Art, title, text, href, cta }, k) => (
-                <Reveal key={title} delay={k * 80} className="l-feature">
-                  <div className="l-feature-art">
-                    <Art />
-                  </div>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                  <a className="l-link" href={href}>
-                    {cta} <ArrowRight size={16} />
-                  </a>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
+        <History />
         <Trust />
         <Numbers />
         <Questions />
