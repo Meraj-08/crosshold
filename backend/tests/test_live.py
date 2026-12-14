@@ -102,7 +102,7 @@ class Live(unittest.TestCase):
         self.assertIs(second["cached"], True)
         self.assertEqual(first["answer"], second["answer"])
         parse.assert_awaited_once()
-        self.assertEqual(service.ledger.paid_calls, 1)
+        self.assertEqual(service.ledger.current.paid_calls, 1)
 
     def test_health_reports_mode_budget_and_readiness_without_the_key(self):
         service, client = self.app(ready=False)
@@ -126,15 +126,43 @@ class Live(unittest.TestCase):
     def test_ledger_reserves_settles_persists_and_rolls_over(self):
         day = ["2026-12-15"]
         ledger = L.DailyLedger(self.tmp / "l.json", 1.0, today=lambda: day[0])
-        ledger.reserve(0.6)
+        call = L.CallBudget(ledger)
+        call.reserve(0.6)
         with self.assertRaises(L.BudgetExceeded):
-            ledger.reserve(0.5)  # 0.6 in flight + 0.5 would pass the cap
-        ledger.settle(0.6, 0.2)
+            L.CallBudget(ledger).reserve(0.5)  # 0.6 in flight + 0.5 would pass the cap
+        call.settle(0.6, 0.2)
         self.assertAlmostEqual(ledger.remaining(), 0.8)
         again = L.DailyLedger(self.tmp / "l.json", 1.0, today=lambda: day[0])
-        self.assertAlmostEqual(again.spent, 0.2)  # a restart keeps the day's spend
+        self.assertAlmostEqual(again.current.spent, 0.2)  # a restart keeps the day's spend
         day[0] = "2026-12-16"
         self.assertAlmostEqual(again.remaining(), 1.0)  # a new UTC day starts at zero
+
+    def test_midnight_settlement_independent_of_health_poll(self):
+        for poll in (False, True):
+            with self.subTest(poll=poll):
+                path = self.tmp / f"midnight-{poll}.json"
+                day = ["2026-12-15"]
+                ledger = L.DailyLedger(path, 10, today=lambda: day[0])
+                old, late_release = L.CallBudget(ledger), L.CallBudget(ledger)
+                old.reserve(6)
+                late_release.reserve(4)
+                day[0] = "2026-12-16"
+                if poll:
+                    self.assertEqual(ledger.remaining(), 10)
+                    new = L.CallBudget(ledger)
+                    new.reserve(6)
+                old.settle(6, 5)
+                self.assertEqual(old.budget.spent, 5)
+                if not poll:
+                    self.assertEqual(ledger.remaining(), 10)
+                    new = L.CallBudget(ledger)
+                    new.reserve(6)
+                late_release.release(4)
+                self.assertEqual(ledger.remaining(), 4)
+                self.assertEqual(L.DailyLedger(path, 10, today=lambda: day[0]).remaining(), 4)
+                new.settle(6, 2)
+                self.assertEqual(ledger.remaining(), 8)
+                self.assertEqual(json.loads(path.read_text()), {"day": day[0], "spent_usd": 2, "calls": 1})
 
     def test_capped_refuses_before_calling_the_model(self):
         service, client = self.app(CROSSHOLD_DAILY_CAP_USD="0.05")  # below one call's worst case
@@ -147,7 +175,7 @@ class Live(unittest.TestCase):
         service, client = self.app(CROSSHOLD_DAILY_CAP_USD="0.5", CROSSHOLD_RATE_PER_MIN="100", CROSSHOLD_RATE_PER_DAY="100")
         statuses = [self.ask(client, f"question {i}").json()["status"] for i in range(20)]
         self.assertIn("capped", statuses)
-        self.assertLessEqual(service.ledger.spent, 0.5)
+        self.assertLessEqual(service.ledger.current.spent, 0.5)
         self.assertEqual(statuses[statuses.index("capped"):], ["capped"] * (20 - statuses.index("capped")))
 
     def test_a_failed_call_counts_its_worst_case(self):
@@ -155,7 +183,7 @@ class Live(unittest.TestCase):
         service, client = self.app()
         r = self.ask(client)
         self.assertEqual((r.status_code, r.json()["status"]), (502, "error"))
-        self.assertGreater(service.ledger.spent, 0.1)
+        self.assertGreater(service.ledger.current.spent, 0.1)
 
     # ---- rate and load limits ----
 
@@ -184,17 +212,18 @@ class Live(unittest.TestCase):
     def test_reservation_recovery_and_release(self):
         path = self.tmp / "ledger.json"
         ledger = L.DailyLedger(path, 10)
-        ledger.reserve(5)
-        ledger.reserve(4)
-        ledger.settle(5, 3)
+        first, second = L.CallBudget(ledger), L.CallBudget(ledger)
+        first.reserve(5)
+        second.reserve(4)
+        first.settle(5, 3)
         recovered = L.DailyLedger(path, 10)
-        self.assertEqual(recovered.spent, 7)
+        self.assertEqual(recovered.current.spent, 7)
         with self.assertRaises(L.BudgetExceeded):
-            recovered.reserve(4)
-        ledger.release(4)
+            L.CallBudget(recovered).reserve(4)
+        second.release(4)
         self.assertEqual(L.DailyLedger(path, 10).remaining(), 7)
         with mock.patch.object(ledger, "_save", side_effect=OSError), self.assertRaises(OSError):
-            ledger.reserve(2)
+            L.CallBudget(ledger).reserve(2)
         self.assertEqual(ledger.remaining(), 7)
 
     def test_cloudflare_requires_authenticated_loopback(self):

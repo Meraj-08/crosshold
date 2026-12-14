@@ -64,53 +64,71 @@ def utc_day():
     return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
 
-class DailyLedger(Budget):
+class DailyLedger:
     """The generator's reserve-then-settle Budget, capped per UTC day and persisted, so a restart keeps the day's
     spend. Unsettled reservations count as spent on recovery; a call that fails counts its worst case."""
 
     def __init__(self, path, max_usd, today=utc_day):
-        super().__init__(max_usd)
+        self.current = Budget(max_usd)
+        self.max_usd = self.current.max_usd
         self.path, self.today, self.lock = Path(path), today, threading.Lock()
         self.day = today()
         if self.path.is_file():
             saved = json.loads(self.path.read_text())
             if saved.get("day") == self.day:
-                self.spent, self.paid_calls = float(saved["spent_usd"]), int(saved["calls"])
+                self.current.spent = float(saved["spent_usd"])
+                self.current.paid_calls = int(saved["calls"])
 
     def _roll(self):
-        if self.today() != self.day:
-            self.day, self.spent, self.paid_calls = self.today(), 0.0, 0
+        today = self.today()
+        if today != self.day:
+            self.day, self.current = today, Budget(self.max_usd)
 
     def _save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"day": self.day, "spent_usd": self.spent + self.reserved, "calls": self.paid_calls}))
+        tmp.write_text(json.dumps({"day": self.day, "spent_usd": self.current.spent + self.current.reserved,
+                                   "calls": self.current.paid_calls}))
         os.replace(tmp, self.path)
-
-    def reserve(self, usd):
-        with self.lock:
-            self._roll()
-            super().reserve(usd)
-            try:
-                self._save()
-            except Exception:
-                super().release(usd)
-                raise
-
-    def settle(self, reserved_usd, actual_usd):
-        with self.lock:
-            super().settle(reserved_usd, actual_usd)
-            self._save()
-
-    def release(self, reserved_usd):
-        with self.lock:
-            super().release(reserved_usd)
-            self._save()
 
     def remaining(self):
         with self.lock:
             self._roll()
-            return max(0.0, self.max_usd - self.spent - self.reserved)
+            return max(0.0, self.max_usd - self.current.spent - self.current.reserved)
+
+
+class CallBudget:
+    """One generator call holds its reservation-day budget even if another request rolls the ledger."""
+
+    def __init__(self, ledger):
+        self.ledger = ledger
+
+    def reserve(self, usd):
+        with self.ledger.lock:
+            self.ledger._roll()
+            self.budget = self.ledger.current
+            self.budget.reserve(usd)
+            try:
+                self.ledger._save()
+            except Exception:
+                self.budget.release(usd)
+                raise
+
+    def _finish(self, reserved_usd, actual_usd):
+        with self.ledger.lock:
+            if actual_usd is None:
+                self.budget.release(reserved_usd)
+            else:
+                self.budget.settle(reserved_usd, actual_usd)
+            # Only the active day owns the persisted snapshot.
+            if self.budget is self.ledger.current:
+                self.ledger._save()
+
+    def settle(self, reserved_usd, actual_usd):
+        self._finish(reserved_usd, actual_usd)
+
+    def release(self, reserved_usd):
+        self._finish(reserved_usd, None)
 
 
 class RateLimiter:
@@ -235,7 +253,7 @@ class LiveService:
 
     async def answer(self, question, worker):
         retrieval = await asyncio.shield(worker)
-        generator = Generator(self.client, self.corpus, context_budget=CONTEXT_BUDGET, budget=self.ledger)
+        generator = Generator(self.client, self.corpus, context_budget=CONTEXT_BUDGET, budget=CallBudget(self.ledger))
         record, details = await generator.answer_with_details(question, retrieval, ARM, dataset=DATASET)
         return {**record, "cached": details["from_disk"]}
 
