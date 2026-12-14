@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Quote } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { iso } from './iso'
 import '@fontsource-variable/newsreader/opsz.css'
 import '../landing.css'
@@ -665,10 +665,64 @@ function HowItWorks() {
 
 /* ---------- filing history: Disney's segments, from the demo's two DIS passages ---------- */
 
-const SEGMENTS = [
-  { year: 'FY2022', cite: 'DIS 10-K FY2022', parts: ['Disney Media and Entertainment Distribution', 'Disney Parks, Experiences and Products'] },
-  { year: 'FY2023', cite: 'DIS 10-K FY2023', parts: ['Entertainment', 'Sports', 'Experiences'] },
+/** Disney's segments in two filings, one floating layer per year; each FY2023 segment sits over the one it came from. */
+const ZU = 5.5
+const OLD = [
+  { name: 'Media & Entertainment Distribution', x0: 0.6, x1: 5.4 },
+  { name: 'Parks, Experiences & Products', x0: 6.0, x1: 9.4 },
 ]
+const NEW = [
+  { name: 'Entertainment', x0: 0.6, x1: 2.8 },
+  { name: 'Sports', x0: 3.2, x1: 5.4 },
+  { name: 'Experiences', x0: 6.0, x1: 9.4 },
+]
+const mid = (s: { x0: number; x1: number }) => (s.x0 + s.x1) / 2
+
+function HistoryArt() {
+  const plate = (k: string, z: number) => J.box(k, { x: 0, y: 0, z: z - 0.35, w: 10, d: 3, h: 0.35, tone: 'paper' })
+  const yearAt = (z: number) => at([0, 3, z], 0)
+  return (
+    <svg className="iso iso-scene" viewBox="-185 -200 480 380" role="img" aria-label="Disney reported two segments in its FY2022 10-K and three in its FY2023 10-K: Entertainment and Sports came from Media and Entertainment Distribution, and Experiences from Parks, Experiences and Products">
+      {plate('p0', 0)}
+      <g {...pop(0)}>
+        {OLD.map((o, i) => J.box('o' + i, { x: o.x0, y: 0.8, w: o.x1 - o.x0, d: 1.4, h: 0.9, tone: 'paper' }))}
+      </g>
+      {NEW.map((n, i) => (
+        <path key={n.name} className="iso-tether iso-rise" style={{ ['--d' as string]: 2 + i }} d={J.line([mid(n), 1.5, 0.9], [mid(n), 1.5, ZU - 0.35])} />
+      ))}
+      {plate('p1', ZU)}
+      {NEW.map((n, i) => (
+        <g key={n.name} {...pop(4 + i)}>
+          {J.box('n' + i, { x: n.x0, y: 0.8, z: ZU, w: n.x1 - n.x0, d: 1.4, h: 0.9, tone: 'brand' })}
+        </g>
+      ))}
+      {OLD.map((o) => (
+        <Pill key={o.name} {...at([mid(o), 1.5, 0.9], -20)} text={o.name} small />
+      ))}
+      {NEW.map((n, i) => (
+        <g key={n.name} {...pop(5 + i)}>
+          <Pill {...at([mid(n), 1.5, ZU + 0.9], -20)} text={n.name} small on />
+        </g>
+      ))}
+      {[
+        ['FY2022', 0, false],
+        ['FY2023', ZU, true],
+      ].map(([y, z, on]) => {
+        const p = yearAt(z as number)
+        return (
+          <g key={y as string}>
+            <text x={p.x - 16} y={p.y - 2} textAnchor="end" className={'iso-year' + (on ? ' on' : '')}>
+              {y as string}
+            </text>
+            <text x={p.x - 16} y={p.y + 14} textAnchor="end" className="iso-label">
+              Disney 10-K
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
 
 function History() {
   return (
@@ -685,23 +739,7 @@ function History() {
           </a>
         </Reveal>
         <Reveal delay={100} className="l-hist">
-          <b className="l-hist-co">Disney’s reporting segments</b>
-          {SEGMENTS.map((y, i) => (
-            <div key={y.year} className={'l-hist-year' + (i ? ' on' : '')}>
-              <span className="l-hist-label">{y.year}</span>
-              <div className="l-hist-parts">
-                {y.parts.map((name, k) => (
-                  <span key={name} style={{ ['--k' as string]: k }}>
-                    {name}
-                  </span>
-                ))}
-              </div>
-              <small>
-                <Quote size={11} /> {y.cite}
-              </small>
-            </div>
-          ))}
-          <p className="l-hist-note">Two segments became three, and prior periods were recast.</p>
+          <HistoryArt />
         </Reveal>
       </div>
     </section>
