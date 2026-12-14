@@ -156,7 +156,7 @@
 /* features */
 
 /* why trust it */
-.l-bench-section { background: var(--l-tile); border-top: 1px solid var(--l-line); border-bottom: 1px solid var(--l-line); }
+.l-bench-section { background: #fff; border-top: 1px solid var(--l-line); border-bottom: 1px solid var(--l-line); }
 .l-table-wrap { margin-top: 48px; overflow-x: auto; background: #fff; border: 1px solid var(--l-line); border-radius: 22px; }
 .l-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .l-table th { padding: 18px 24px; font-size: 13px; font-weight: 600; text-align: left; color: var(--l-soft); border-bottom: 1px solid var(--l-line); }
@@ -497,4 +497,30 @@
   .l-bc-row em { font-size: 13.5px; }
   .l-bc.wide .l-bc-diffs { grid-template-columns: 1fr; }
   .l-bc.wide .l-bc-diffs li { border-bottom: 1px solid var(--l-line); padding: 10px 0; }
+}
+
+/* ---- benchmarks: unframed charts on an endless horizontal loop ---- */
+.l-marquee { margin-top: 56px; overflow: hidden; border-top: 1px solid var(--l-line); border-bottom: 1px solid var(--l-line); }
+.l-marquee-track { display: flex; width: max-content; animation: l-mq 70s linear infinite; }
+.l-marquee:hover .l-marquee-track, .l-marquee:focus-within .l-marquee-track { animation-play-state: paused; }
+@keyframes l-mq { to { transform: translateX(-50%); } }
+.l-mq-item { flex: none; width: 460px; padding: 36px 44px 32px; border-right: 1px solid var(--l-line); }
+.l-mq-item.wide { width: 760px; }
+.l-mq-item .l-bc { padding: 0; background: none; border: 0; border-radius: 0; }
+.l-mq-item .l-bc-track { background: #f0f2f6; }
+.l-mq-item .l-bc.wide .l-bc-diffs { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 28px; }
+.l-mq-item .l-bc.wide .l-bc-diffs li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; padding: 14px 0 0; border-bottom: 0; }
+.l-mq-item .l-bc.wide .l-bc-diffs li > span:first-child { grid-column: 1 / -1; }
+.l-mq-item .l-bc.wide .l-bc-num { justify-items: start; }
+.l-mq-item .l-bc.wide .l-bc-row { gap: 12px; min-height: 26px; }
+.l-mq-item .l-bc.wide .l-bc-plot { gap: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .l-marquee { overflow-x: auto; }
+  .l-marquee-track { animation: none; }
+}
+@media (max-width: 640px) {
+  .l-marquee { margin-top: 36px; }
+  .l-mq-item { width: 330px; padding: 26px 22px 22px; }
+  .l-mq-item.wide { width: 520px; padding: 26px 22px 22px; }
+  .l-marquee-track { animation-duration: 55s; }
 }

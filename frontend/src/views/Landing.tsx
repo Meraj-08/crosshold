@@ -875,13 +875,17 @@ function Benchmarks() {
             filter alone ties with Crosshold, and the Fin-RATE paper’s pipeline answers more by reading far more text.
           </p>
         </Reveal>
-        <div className="l-bc-grid">
-          {CHARTS.map((c, k) => (
-            <Reveal key={c.id} delay={k * 60} className={c.wide ? 'l-bc-wide' : ''}>
+      </div>
+      <Reveal className="l-marquee">
+        <div className="l-marquee-track">
+          {[...CHARTS, ...CHARTS].map((c, k) => (
+            <div key={k} className={'l-mq-item' + (c.wide ? ' wide' : '')} aria-hidden={k >= CHARTS.length || undefined}>
               <BarChart c={c} />
-            </Reveal>
+            </div>
           ))}
         </div>
+      </Reveal>
+      <div className="l-wrap">
         <Reveal className="l-bench-foot">
           <p>
             Bars start at zero. Lines show the 95% bootstrap interval. Differences are in points, paired over the same
