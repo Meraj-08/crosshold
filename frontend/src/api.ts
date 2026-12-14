@@ -1,6 +1,6 @@
 // Typed client for the Crosshold API (backend/README.md). Every response carries `dataset` and `placeholder`.
 
-const BASE = import.meta.env.VITE_API_BASE ?? '/api'
+const BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/+$/, '')
 
 export type Dataset = 'finmultihopqa' | 'finrate'
 export const DATASETS: { id: Dataset; label: string }[] = [
@@ -11,6 +11,7 @@ export const DATASETS: { id: Dataset; label: string }[] = [
 export const ARMS = ['hybrid', 'hybrid_no_walk', 'selfgraph_stock', 'vector_filtered', 'vector'] as const
 export type Arm = (typeof ARMS)[number]
 export const ARM_LABELS: Record<string, string> = {
+  curated: 'Curated answer',
   hybrid: 'Crosshold hybrid',
   hybrid_no_walk: 'Hybrid, no walk',
   selfgraph_stock: 'SelfGraph stock',

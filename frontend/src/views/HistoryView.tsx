@@ -113,9 +113,8 @@ export function HistoryView({ dataset, openPassage }: Props) {
         </div>
       )}
       <p className="muted small footnote">
-        Each line is the passage's sentence that best matches the topic, quoted verbatim; open it for the full passage.
-        FinMultiHopQA labels each filing by the year in its file name, which is not the fiscal period for every filing,
-        and gives no filing dates, so "public as of" needs a dataset that has them.
+        Open a disclosure for evidence. Saved demo entries summarize filings.
+        Public status is unknown where filing dates are unavailable.
       </p>
     </div>
   )

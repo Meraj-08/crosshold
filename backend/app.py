@@ -20,6 +20,7 @@ from starlette.exceptions import HTTPException
 
 from engine.generation.context import DEFAULT_CONTEXT_BUDGET
 
+from .demo import DATASET, Demo, check_public
 from .engine import PLACEHOLDER_NOTICE, PlaceholderEngine
 from .store import ARM_NAME, DATASETS, ApiError, Store, filing_reference
 
@@ -40,13 +41,19 @@ class AskRequest(BaseModel):
 def create_app(root=None, engine=None):
     """root: the directory holding datasets/, data/ and results/ (default: the repository, or $CROSSHOLD_ROOT).
     engine: an Engine from backend/engine.py (default: what $CROSSHOLD_ENGINE selects, else the placeholder)."""
-    store = Store(root or os.environ.get("CROSSHOLD_ROOT") or ROOT)
+    demo = os.getenv("CROSSHOLD_DEMO") == "1"
+    if demo:
+        store = engine = Demo()
+    else:
+        store = Store(root or os.environ.get("CROSSHOLD_ROOT") or ROOT)
     if engine is None and (os.environ.get("CROSSHOLD_ENGINE") or "placeholder") != "placeholder":
         from .generation_engine import from_environment  # imported only when asked for: it loads the model client
         engine = from_environment(store)
     engine = engine or PlaceholderEngine(store)
     app = FastAPI(title="Crosshold API", version="0.1.0")
-    app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    app.add_middleware(CORSMiddleware, allow_origins=[
+        origin.strip().rstrip("/") for origin in os.getenv("CROSSHOLD_ORIGINS", "").split(",") if origin.strip()
+    ], allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
                        allow_methods=["GET", "POST"], allow_headers=["*"])
 
     def error(status, code, message):
@@ -67,15 +74,19 @@ def create_app(root=None, engine=None):
 
     def reply(dataset, placeholder=False, **payload):
         """Every response names its dataset and says whether it is placeholder data."""
-        return {"dataset": dataset, "placeholder": placeholder, **({"notice": PLACEHOLDER_NOTICE} if placeholder else {}),
+        result = {"dataset": dataset, "placeholder": placeholder, **({"notice": PLACEHOLDER_NOTICE} if placeholder else {}),
                 **payload}
+
+        if demo:
+            check_public(result)
+        return result
 
     # ---- served from files ----
 
     @app.get("/health")
     def health():
         datasets = {}
-        for dataset in DATASETS:
+        for dataset in ((DATASET,) if demo else DATASETS):
             corpus = store.corpus(dataset)
             questions = store.questions(dataset)
             datasets[dataset] = {"corpus_passages": None if corpus is None else len(corpus),
@@ -165,7 +176,7 @@ def create_app(root=None, engine=None):
     @app.post("/ask")
     async def ask(body: AskRequest):
         store.check_dataset(body.dataset)
-        if body.arm not in ARMS:
+        if not demo and body.arm not in ARMS:
             raise ApiError(422, "invalid_request", f"arm: {body.arm!r} is not one of {', '.join(ARMS)}")
         answer = engine.ask(body.dataset, body.question, body.arm, body.top_k, body.token_budget, body.question_id)
         if inspect.isawaitable(answer):

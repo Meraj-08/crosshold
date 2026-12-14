@@ -93,6 +93,9 @@ class Store:
     def companies(self, dataset):
         """The companies of a dataset with their filings. Counts come from the corpus when it is on disk."""
         listed = self._read(self.root / "datasets" / dataset / "frozen" / "companies.json", json.loads)
+        return self.company_index(dataset, listed)
+
+    def company_index(self, dataset, listed=None):
         corpus = self.corpus(dataset)
         if listed is None and corpus is None:
             raise ApiError(503, "dataset_unavailable", f"nothing on disk for {dataset} yet: no company list and no corpus")

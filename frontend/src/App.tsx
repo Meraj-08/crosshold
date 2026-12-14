@@ -38,6 +38,7 @@ export default function App() {
     api
       .health()
       .then((h) => {
+        if (h.engine.name === 'demo') setDataset('finmultihopqa')
         setHealth(h)
         setHealthError(false)
       })
@@ -73,7 +74,7 @@ export default function App() {
           ))}
         </nav>
         <div className="topbar-right">
-          <select value={dataset} onChange={(e) => setDataset(e.target.value as Dataset)} aria-label="Dataset">
+          <select disabled={engine?.name === 'demo'} value={dataset} onChange={(e) => setDataset(e.target.value as Dataset)} aria-label="Dataset">
             {DATASETS.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.label}
@@ -96,7 +97,7 @@ export default function App() {
               : engine
                 ? engine.placeholder
                   ? 'placeholder engine'
-                  : `Live · ${(engine.model ?? engine.name).replace(/^claude-/, '')}`
+                  : engine.name === 'demo' ? 'Saved demo' : `Live · ${(engine.model ?? engine.name).replace(/^claude-/, '')}`
                 : '…'}
           </span>
         </div>

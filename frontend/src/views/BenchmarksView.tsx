@@ -114,7 +114,7 @@ export function BenchmarksView({ dataset, openPassage }: Props) {
       {list === null && !error && <Spinner />}
       {list && list.length === 0 && (
         <Empty>
-          No saved scores for this dataset yet. Run <code>make score SPLIT=dev ARMS="…" SCORE_ARGS="--out results/{dataset}/scores_dev.json"</code>.
+          Scores are pending. Browse saved answers below.
         </Empty>
       )}
       {list && list.length > 0 && (
