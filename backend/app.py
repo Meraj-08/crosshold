@@ -118,7 +118,8 @@ def create_app(root=None, engine=None):
 
     @app.get("/benchmarks")
     def benchmarks(dataset: str = Query(...), name: Optional[str] = Query(None)):
-        store.check_dataset(dataset)
+        if not (demo and dataset == "finrate"):
+            store.check_dataset(dataset)
         saved = store.benchmarks(dataset)
         if name is not None:
             if name not in saved:

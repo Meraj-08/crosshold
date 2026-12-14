@@ -3,7 +3,8 @@ import json
 import sys
 from pathlib import Path
 
-from .demo import BUNDLE, DATASET, check_public
+from .demo import BUNDLE, DATASET, Demo, check_public
+from .store import filing_reference
 
 CASES = [
     ("pascagoula", "How does Southern Company supply Chevron at Pascagoula?",
@@ -32,6 +33,44 @@ DISNEY = {
     "2022": ("2022-11-29", "000174448922000213/dis-20221001.htm"),
     "2023": ("2023-11-21", "000174448923000216/dis-20230930.htm"),
 }
+
+
+ROOT = BUNDLE.parents[1]
+
+
+def official_scores():
+    # Read the published rounded values. Never infer missing metrics or answer scores.
+    tables = (ROOT / "README.md").read_text().split("| Retrieval arm | Recall@10 | Whole-chain@10 | MRR@10 |")
+    scores = {}
+    for table, split, count in zip(tables[1:3], ("Official test", "Judging subset"), (1948, 360), strict=True):
+        arms = {}
+        for line in table.strip().splitlines()[1:]:
+            if not line.startswith("|"):
+                break
+            arm, *values = (cell.strip(" `") for cell in line.strip("|").split("|"))
+            if values == ["completing"] * 3:
+                continue
+            metrics = {key: {"mean": float(value)} for key, value in
+                       zip(("recall", "chain", "mrr"), values, strict=True)}
+            arms[arm] = dict(records=count, missing=0, complete=True, overall=dict(n=count, metrics=metrics))
+        if not arms:
+            raise ValueError("Missing README retrieval results")
+        scores[f"n={count}"] = dict(dataset=DATASET, split=split, population="FinMultiHopQA · " + split,
+                                  questions=count, k=10, retrieval_only=True, arms=arms, paired=[])
+    return scores
+
+
+def supplementary():
+    raw = json.loads((ROOT / "results/finrate/scores_finrate-bm25-v1_retrieval.json").read_text())
+    keep = ("recall", "chain", "mrr", "context_wrong_company", "context_wrong_filing")
+    arms = {}
+    for arm, row in raw["arms"].items():
+        overall = row["overall"]
+        metrics = {key: overall["metrics"][key] for key in keep}
+        arms[arm] = dict(records=row["records"], missing=row["missing"], complete=row["complete"],
+                         overall=dict(n=overall["n"], metrics=metrics))
+    return {"held-out": dict(dataset="finrate", split="Supplementary", population="Fin-RATE · no official test split",
+                             questions=raw["questions"], k=raw["k"], retrieval_only=True, arms=arms, paired=[])}
 
 
 def export(score_path=None):
@@ -70,9 +109,15 @@ def export(score_path=None):
                 raise ValueError("Refusing stand-in or incomplete run")
             result["arms"][arm] = {k: row[k] for k in ("records", "missing", "complete", "overall")}
         scores[score_path.stem] = result
-    return dict(questions=questions, passages=passages, answers={"curated": answers}, scores=scores)
+    return dict(questions=questions, passages=passages, answers={"curated": answers}, scores=scores or official_scores(),
+                finrate=supplementary())
 
 
 if __name__ == "__main__":
     data = export(Path(sys.argv[1]) if len(sys.argv) > 1 else None)
+    check_public(data)
     BUNDLE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+
+    snapshot = dict(data, **Demo().companies(DATASET),
+                    references={pid: filing_reference(p) for pid, p in data["passages"].items()})
+    (ROOT / "frontend/src/demo.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n")

@@ -30,6 +30,10 @@ class DemoTests(unittest.TestCase):
         self.get("companies")
         for score in self.get("benchmarks")["benchmarks"]:
             self.get("benchmarks", name=score["name"])
+        self.assertEqual([r["questions"] for r in self.get("benchmarks")["benchmarks"]], [1948, 360])
+        rows = self.client.get("/benchmarks?dataset=finrate").json()["benchmarks"]
+        self.assertEqual(rows[0]["questions"], 747)
+        self.assertNotIn("answer_correct", rows[0]["arms"]["vector"]["overall"]["metrics"])
         questions = self.get("questions")["questions"]
         self.assertEqual(len(questions), 4)
         for row in questions:
@@ -57,7 +61,7 @@ class DemoTests(unittest.TestCase):
 
     def test_export(self):
         saved = json.loads(BUNDLE.read_text())
-        self.assertEqual({**saved, "scores": {}}, export())
+        self.assertEqual(saved, export())
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "scores.json"
             path.write_text(json.dumps(SCORES))

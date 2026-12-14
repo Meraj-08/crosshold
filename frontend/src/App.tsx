@@ -19,8 +19,10 @@ function viewFromHash(): View {
 
 export default function App() {
   const [view, setView] = useState<View>(viewFromHash)
-  const [dataset, setDataset] = useState<Dataset>(() => (localStorage.getItem('crosshold.dataset') as Dataset) || 'finmultihopqa')
+  const [selection, setDataset] = useState<Dataset>(() => (localStorage.getItem('crosshold.dataset') as Dataset) || 'finmultihopqa')
   const [health, setHealth] = useState<Health | null>(null)
+  const demo = health?.engine.name === 'demo'
+  const dataset = demo && view !== 'benchmarks' ? 'finmultihopqa' : selection
   const [healthError, setHealthError] = useState(false)
   const [evidence, setEvidence] = useState<{ id: string; highlight?: string } | null>(null)
 
@@ -38,7 +40,6 @@ export default function App() {
     api
       .health()
       .then((h) => {
-        if (h.engine.name === 'demo') setDataset('finmultihopqa')
         setHealth(h)
         setHealthError(false)
       })
@@ -74,7 +75,7 @@ export default function App() {
           ))}
         </nav>
         <div className="topbar-right">
-          <select disabled={engine?.name === 'demo'} value={dataset} onChange={(e) => setDataset(e.target.value as Dataset)} aria-label="Dataset">
+          <select disabled={demo && view !== 'benchmarks'} value={dataset} onChange={(e) => setDataset(e.target.value as Dataset)} aria-label="Dataset">
             {DATASETS.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.label}
@@ -109,11 +110,11 @@ export default function App() {
         </div>
       )}
 
-      <main className="content">
+      {(health || healthError) && <main className="content">
         {view === 'ask' && <AskView dataset={dataset} health={health} openPassage={openPassage} />}
         {view === 'history' && <HistoryView demo={engine?.name === 'demo'} dataset={dataset} openPassage={openPassage} />}
-        {view === 'benchmarks' && <BenchmarksView dataset={dataset} openPassage={openPassage} />}
-      </main>
+        {view === 'benchmarks' && <BenchmarksView key={dataset} demo={demo} dataset={dataset} openPassage={openPassage} />}
+      </main>}
 
       <EvidenceDrawer dataset={dataset} passageId={evidence?.id ?? null} highlight={evidence?.highlight} onClose={closePassage} />
     </div>

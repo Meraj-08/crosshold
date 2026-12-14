@@ -54,7 +54,7 @@ class Demo(Store):
         return self.data["answers"].get(arm, {})
 
     def benchmarks(self, dataset):
-        return self.data["scores"]
+        return self.data["finrate" if dataset == "finrate" else "scores"]
 
     def ask(self, dataset, question, arm, top_k, token_budget, question_id):
         for qid, text in self.questions(dataset).items():
