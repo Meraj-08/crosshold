@@ -131,7 +131,12 @@ def fiscal_year_name(fiscal_year: int) -> str:
     return f"FY{int(fiscal_year)}"
 
 
-def filing_name(ticker: str, fiscal_year: int, form: str = "10-K") -> str:
+def filing_name(ticker: str, fiscal_year: int | None, form: str = "10-K", *, filing_date: str | None = None) -> str:
+    """'CVX 10-K FY2023'; without a fiscal year (Fin-RATE), 'VLO 10-K filed 2025-02-26'."""
+    if fiscal_year is None:
+        if not filing_date:
+            raise ValueError("a filing needs a fiscal year or a filing date")
+        return f"{ticker} {form} filed {filing_date}"
     return f"{ticker} {form} {fiscal_year_name(fiscal_year)}"
 
 
