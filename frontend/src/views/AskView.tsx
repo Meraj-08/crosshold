@@ -278,16 +278,21 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
     setTimeout(() => setCopyStatus(''), 4000)
   }
 
+  // Saved graph labels can name subsidiaries. The filing identifies the listed company.
+  const demoSources = usePassages(dataset, demo ? results.flatMap(r => r.answer.graph_paths.flat().map(h => h.passage_id)) : [])
   const linked = useMemo(() => {
     const touched = new Set<string>()
     for (const r of results)
-      for (const hop of r.answer.graph_paths.flat())
+      for (const hop of r.answer.graph_paths.flat()) {
+        const source = demoSources[hop.passage_id]
+        if (source) touched.add(source.company)
         for (const node of [hop.from, hop.to]) {
           const ticker = companyOf(node)
           if (ticker) touched.add(ticker)
         }
+      }
     return touched
-  }, [results])
+  }, [results, demoSources])
 
   return (
     <div className="ask-layout">
