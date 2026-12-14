@@ -357,8 +357,6 @@ const PIPE = [
     text: 'A model reads every passage of every 10-K and notes the companies, assets and deals it names.',
     spec: [
       ['Corpus', `${TOTAL_TEXT} passages, 8 companies, 2022–2024`],
-      ['Extraction', 'Claude Sonnet 5.5'],
-      ['Stored in', 'HydraDB'],
     ],
   },
   {
@@ -367,10 +365,7 @@ const PIPE = [
     hint: 'facts into a graph',
     title: 'Link the facts into a graph',
     text: 'The facts become one graph, and every edge keeps the passage it came from.',
-    spec: [
-      ['Node', 'a company, asset, deal or segment'],
-      ['Edge', 'a relation and its source passage'],
-    ],
+    spec: [],
   },
   {
     id: 'scope',
@@ -380,8 +375,7 @@ const PIPE = [
     text: 'Search runs only inside the companies and years the question names.',
     spec: [
       ['Searched', `${IN_SCOPE} of ${TOTAL_TEXT} passages`],
-      ['Search', 'dense + BM25, reranked'],
-      ['Kept', '50 candidates'],
+      ['Method', 'dense + BM25, reranked'],
     ],
   },
   {
@@ -391,9 +385,7 @@ const PIPE = [
     title: 'Walk the graph between them',
     text: 'From those companies, the walk follows relations to the bridge between them.',
     spec: [
-      ['Depth', 'up to 2 hops'],
-      ['Moves up', 'at most 5 places'],
-      ['Adds', 'at most 1 passage'],
+      ['Limit', 'adds at most 1 passage to the top 10'],
     ],
   },
   {
@@ -403,7 +395,6 @@ const PIPE = [
     title: 'Answer only from what it found',
     text: 'Claude answers from the top passages, cites each claim, and says which part is missing when one is.',
     spec: [
-      ['Model', 'Claude Sonnet 5.5'],
       ['Reads', '10 passages, 6,000 tokens'],
       ['Citations', 'dropped if not in those passages'],
     ],
@@ -465,9 +456,6 @@ function ReadArt() {
           </g>
         ))}
       </svg>
-      <p className="l-iso-foot">
-        <b>{TOTAL_TEXT}</b> passages read once, before any question is asked
-      </p>
     </div>
   )
 }
@@ -518,7 +506,6 @@ function LinkArt() {
         <Pill {...at([stab.x, stab.y, 1.28], -18)} text="Stabroek Block" on />
         <Pill {...at([xom.x, xom.y, J.stackTop(3, 0.4, 0.12)], -22)} text="ExxonMobil" on />
       </svg>
-      <p className="l-iso-foot">Every edge keeps the page it came from, so an answer can cite it.</p>
     </div>
   )
 }
@@ -561,9 +548,7 @@ function ScopeArt() {
           )
         })}
       </svg>
-      <p className="l-iso-foot">
-        <b>{IN_SCOPE}</b> of {TOTAL_TEXT} passages searched · block height is passages per filing
-      </p>
+      <p className="l-iso-foot">Block height: passages per filing</p>
     </div>
   )
 }
@@ -578,7 +563,6 @@ function WalkArt() {
         <span>Stabroek Block</span>
         <ArrowRight size={13} />
         <span>ExxonMobil</span>
-        <em>2 hops</em>
       </div>
     </div>
   )
@@ -617,7 +601,6 @@ function AnswerArt() {
         ))}
         {READ.map((on, k) => on && <Pill key={'p' + k} {...at([k * 1.05 + 0.42, 0.45, 0.6], -16)} text={String(READ_MARK[k])} on small />)}
       </svg>
-      <p className="l-iso-foot">Top 10 passages, 6,000 tokens · a citation outside them is dropped</p>
     </div>
   )
 }
@@ -656,14 +639,16 @@ function HowItWorks() {
               <div className="l-pipe-text" key={'t' + step.id}>
                 <h3>{step.title}</h3>
                 <p>{step.text}</p>
-                <dl>
-                  {step.spec.map(([k, v]) => (
-                    <div key={k}>
-                      <dt>{k}</dt>
-                      <dd>{v}</dd>
-                    </div>
-                  ))}
-                </dl>
+                {step.spec.length > 0 && (
+                  <dl>
+                    {step.spec.map(([k, v]) => (
+                      <div key={k}>
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </div>
               <div className="l-pipe-art" key={'a' + step.id}>
                 <Art />
