@@ -6,6 +6,10 @@ the reranker), and the best PER_PERIOD are returned. Each disclosure's `summary`
 generated summary: the sentence of the passage that best matches the topic, verbatim, cut at MAX_EXTRACT
 characters. Without a topic, passages keep corpus order and the extract is the passage's first sentence.
 
+With a topic, only passages that mention it are disclosures: they contain every topic word (singular forms,
+stopwords dropped), or at least half of them for a topic of three or more words. A filing without one keeps its
+place in the timeline with no disclosures, so a 10-Q or 8-K that never mentions the topic does not show its cover page.
+
 Response shape: backend/engine.py, Engine.history.
 """
 from __future__ import annotations
@@ -65,6 +69,12 @@ def extract(text: str, topic: str | None) -> str:
     return best if len(best) <= MAX_EXTRACT else best[: MAX_EXTRACT - 1].rstrip() + "…"
 
 
+def mentions(text: str, want: set[str]) -> bool:
+    """Whether a passage mentions the topic: every topic word, or half of them for three or more."""
+    need = len(want) if len(want) <= 2 else -(-len(want) // 2)
+    return len(want & set(content_tokens(text))) >= need
+
+
 def history(dataset: str, company: str, topic: str | None, as_of: str | None, corpus: dict[str, dict] | None) -> list[dict]:
     rows = [p for p in (corpus or {}).values() if p.get("company") == company]
     filings: dict[tuple, list[dict]] = {}
@@ -94,6 +104,9 @@ def history(dataset: str, company: str, topic: str | None, as_of: str | None, co
         passages = filings[key]
         if rank:
             passages = sorted(passages, key=lambda p: (-rank.get(p["passage_id"], 0.0), p["passage_id"]))
+        want = set(content_tokens(topic)) if topic else set()
+        if want:
+            passages = [p for p in passages if mentions(p["text"], want)]
         periods.append({
             "fiscal_year": year, "filing_type": form, "filing_date": date,
             "public_as_of": None if as_of is None or date is None else date <= as_of,

@@ -43,6 +43,27 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(diff["mean_diff"], -.5)
         self.assertEqual(diff["bootstrap_ci95"], [-1, 0])
         self.assertEqual(report, self.run_score())
+        self.assertEqual(report["arms"]["one"]["overall"], group["arms"]["one"])
+        self.assertEqual(report["arms"]["one"]["by"]["task"]["EC-QA"], report["groups"]["EC-QA"]["arms"]["one"])
+        self.assertEqual((report["arms"]["one"]["records"], report["arms"]["one"]["complete"]), (1, False))
+        self.assertEqual(report["paired"][0]["overall"], group["paired"]["one - two"])
+
+    def test_error_rates(self):
+        meta = {"x": ("VLO", "2025-02-26", "10-K"), "y": ("PSX", "2025-02-19", "10-K"), "z": ("RL", "2024-05-20", "10-K"),
+                "n": ("VLO", "2024-02-22", "10-K"), "w": ("FIGS", "2025-03-01", "10-K")}
+        rates = s.error_rates(["x", "y"], dict(self.record, passage_ids=["x", "n", "w", "y"], citations=["n", "w"]), meta)
+        self.assertEqual(rates, {"context_wrong_company": .25, "context_wrong_filing": .25,
+                                 "cited_wrong_company": .5, "cited_wrong_filing": .5})
+        self.assertEqual(s.error_rates(["x"], None, meta)["context_wrong_company"], 0.0)
+        self.assertEqual(s.error_rates(["x"], dict(self.record, passage_ids=["unknown"], citations=[]), meta),
+                         dict.fromkeys(s.ERROR_METRICS, 0.0))
+        with patch.object(s, "population", return_value=self.pop):
+            report = s.score("retrieval", ["one", "two"], self.results, meta=meta)
+            plain = s.score("retrieval", ["one", "two"], self.results, meta=None)
+        one = report["groups"]["all"]["arms"]["one"]["metrics"]
+        self.assertEqual(one["context_wrong_filing"]["mean"], .45)  # a: 9 of 10 context passages are "n" (VLO, other filing)
+        self.assertIn("lower is better", report["error_metrics"])
+        self.assertNotIn("context_wrong_company", plain["groups"]["all"]["arms"]["one"]["metrics"])
 
     def test_rejects_mixed_runs(self):
         for changes in [{"question_id": "dev"}, {"arm": "two"}, {"dataset": "other"}, {"cost_usd": -1}]:

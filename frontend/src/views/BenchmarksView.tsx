@@ -41,10 +41,16 @@ const METRIC_LABELS: Record<string, string> = {
   miss_wrong_company: 'Misses: wrong company',
   miss_wrong_fiscal_year: 'Misses: other filing',
   miss_missing_evidence: 'Misses: missing evidence',
+  context_wrong_company: 'Context: wrong company',
+  context_wrong_filing: 'Context: other filing',
+  cited_wrong_company: 'Cited: wrong company',
+  cited_wrong_filing: 'Cited: other filing',
 }
 // The main table shows these; every metric is available in the breakdown.
 const HEADLINE = ['answer_correct', 'answer_score', 'recall', 'mrr', 'chain', 'citation_recall', 'citation_precision']
 const ERRORS = ['outcome_wrong_company', 'outcome_wrong_fiscal_year', 'outcome_missing_evidence', 'outcome_incomplete_chain']
+// Fin-RATE: share of passages in context, and of citations, from the wrong company or another filing of the right one.
+const EVIDENCE_ERRORS = ['cited_wrong_company', 'cited_wrong_filing', 'context_wrong_company', 'context_wrong_filing']
 
 function metricLabel(name: string, k?: number) {
   const label = METRIC_LABELS[name] ?? name.replace(/_/g, ' ')
@@ -53,7 +59,7 @@ function metricLabel(name: string, k?: number) {
 
 // Error and miss rates, unretrieved citations, latency and cost: lower is better. Everything else: higher is better.
 function lowerIsBetter(metric: string) {
-  return /^outcome_wrong_|missing_evidence|incomplete_chain|miss|citation_unretrieved|latency|cost/.test(metric)
+  return /^outcome_wrong_|_wrong_(company|filing)$|missing_evidence|incomplete_chain|miss|citation_unretrieved|latency|cost/.test(metric)
 }
 
 // The best of `values` for `metric`, respecting its direction; undefined when no arm has a value.
@@ -139,6 +145,7 @@ function Result({ result }: { result: BenchmarkResult }) {
   const metrics = useMemo(() => [...new Set(arms.flatMap((a) => Object.keys(result.arms[a].overall.metrics)))], [arms, result])
   const headline = HEADLINE.filter((m) => metrics.includes(m))
   const errors = ERRORS.filter((m) => metrics.includes(m))
+  const evidenceErrors = EVIDENCE_ERRORS.filter((m) => metrics.includes(m))
   const dims = useMemo(() => [...new Set(arms.flatMap((a) => Object.keys(result.arms[a].by ?? {})))], [arms, result])
   const [dim, setDim] = useState<string>('')
   const [metric, setMetric] = useState<string>('')
@@ -209,42 +216,13 @@ function Result({ result }: { result: BenchmarkResult }) {
       </section>
 
       {errors.length > 0 && (
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Why retrieval missed</h2>
-            <span className="muted small">share of questions whose top {result.k} missed gold evidence, by cause</span>
-          </div>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>System</th>
-                  {errors.map((m) => (
-                    <th key={m} className="num">
-                      {metricLabel(m)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {arms.map((arm) => (
-                  <tr key={arm}>
-                    <th>{armLabel(arm)}</th>
-                    {errors.map((m) => {
-                      const v = result.arms[arm].overall.metrics[m]?.mean
-                      return (
-                        <td key={m} className="num">
-                          <span className="cell-bar err" style={{ width: `${Math.min(1, v ?? 0) * 100}%` }} />
-                          {v === undefined ? '—' : `${(v * 100).toFixed(1)}%`}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <RatePanel result={result} arms={arms} metrics={errors} title="Why retrieval missed"
+          caption={`share of questions whose top ${result.k} missed gold evidence, by cause`} />
+      )}
+
+      {evidenceErrors.length > 0 && (
+        <RatePanel result={result} arms={arms} metrics={evidenceErrors} title="Wrong-company and other-filing evidence"
+          caption={`share of citations, and of the top ${result.k} passages, from a company outside the evidence or another filing of the right one; lower is better`} />
       )}
 
       {result.paired.length > 0 && (
@@ -468,6 +446,48 @@ function QuestionExplorer({ dataset, openPassage }: Props) {
             </>
           )}
         </div>
+      </div>
+    </section>
+  )
+}
+
+function RatePanel({ result, arms, metrics, title, caption }: { result: BenchmarkResult; arms: string[]; metrics: string[]; title: string; caption: string }) {
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>{title}</h2>
+        <span className="muted small">{caption}</span>
+      </div>
+      <div className="table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>System</th>
+              {metrics.map((m) => (
+                <th key={m} className="num">
+                  {metricLabel(m)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {arms.map((arm) => (
+              <tr key={arm}>
+                <th>{armLabel(arm)}</th>
+                {metrics.map((m) => {
+                  const v = result.arms[arm].overall.metrics[m]?.mean
+                  const best = bestValue(m, arms.map((a) => result.arms[a].overall.metrics[m]?.mean))
+                  return (
+                    <td key={m} className={'num' + (v !== undefined && v === best && arms.length > 1 ? ' best' : '')}>
+                      <span className="cell-bar err" style={{ width: `${Math.min(1, v ?? 0) * 100}%` }} />
+                      {v === undefined ? '—' : `${(v * 100).toFixed(1)}%`}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   )
