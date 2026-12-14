@@ -567,37 +567,24 @@ function AnswerArt() {
   )
 }
 
-/** Five arcs, one per step: done arcs are filled, the current one fills while it plays. */
+/** One unbroken ring for the whole walk-through: it fills through each step while it plays. */
 function StepRing({ at, running }: { at: number; running: boolean }) {
   const r = 26
   const c = 2 * Math.PI * r
-  const part = c / PIPE.length
-  const seg = part - 5
+  const from = (c * at) / PIPE.length
+  const to = (c * (at + 1)) / PIPE.length
   return (
     <svg className="l-ring" viewBox="0 0 64 64" aria-hidden>
       <g transform="rotate(-90 32 32)">
-        {PIPE.map((s, k) => (
-          <circle
-            key={s.id}
-            cx="32"
-            cy="32"
-            r={r}
-            className={'l-ring-seg' + (k < at || (k === at && !running) ? ' done' : '')}
-            strokeDasharray={`${seg} ${c - seg}`}
-            strokeDashoffset={-k * part}
-          />
-        ))}
-        {running && (
-          <circle
-            key={'run' + at}
-            cx="32"
-            cy="32"
-            r={r}
-            className="l-ring-run"
-            strokeDashoffset={-at * part}
-            style={{ ['--seg' as string]: seg, ['--c' as string]: c, ['--ms' as string]: STEP_MS + 'ms' }}
-          />
-        )}
+        <circle cx="32" cy="32" r={r} className="l-ring-track" />
+        <circle
+          key={'fill' + at + (running ? 'run' : '')}
+          cx="32"
+          cy="32"
+          r={r}
+          className={'l-ring-fill' + (running ? ' run' : '')}
+          style={{ strokeDasharray: `${to} ${c}`, ['--from' as string]: from, ['--c' as string]: c, ['--ms' as string]: STEP_MS + 'ms' }}
+        />
       </g>
       <text x="32" y="32" dy="5.5" textAnchor="middle" className="l-ring-n">
         {at + 1}
@@ -645,29 +632,29 @@ function HowItWorks() {
                   <h3>{step.title}</h3>
                   <p>{step.text}</p>
                 </div>
-                <div className="l-ring-row">
-                  <StepRing at={i} running={playing && seen} />
-                  <div className="l-ring-status" aria-live="polite">
-                    <b>{step.label}</b>
-                    <span>
-                      Step {i + 1} of {PIPE.length}
-                    </span>
-                  </div>
-                  <div className="l-ring-ctl">
-                    <button className="l-icon" onClick={() => go(-1)} aria-label="Previous step">
-                      <ChevronLeft size={16} />
-                    </button>
-                    <button className="l-icon" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
-                      {playing ? <Pause size={15} /> : <Play size={15} />}
-                    </button>
-                    <button className="l-icon" onClick={() => go(1)} aria-label="Next step">
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
-                </div>
               </div>
               <div className="l-pipe-art" key={'a' + step.id}>
                 <Art />
+              </div>
+            </div>
+            <div className="l-ring-row">
+              <StepRing at={i} running={playing && seen} />
+              <div className="l-ring-status" aria-live="polite">
+                <b>{step.label}</b>
+                <span>
+                  Step {i + 1} of {PIPE.length}
+                </span>
+              </div>
+              <div className="l-ring-ctl">
+                <button className="l-icon" onClick={() => go(-1)} aria-label="Previous step">
+                  <ChevronLeft size={16} />
+                </button>
+                <button className="l-icon" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
+                  {playing ? <Pause size={15} /> : <Play size={15} />}
+                </button>
+                <button className="l-icon" onClick={() => go(1)} aria-label="Next step">
+                  <ChevronRight size={16} />
+                </button>
               </div>
             </div>
           </div>

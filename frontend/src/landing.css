@@ -507,19 +507,19 @@
 }
 
 /* ---- how it works: the progress ring and current step ---- */
-.l-ring-row { display: flex; align-items: center; gap: 14px; margin-top: 32px; }
+.l-ring-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; padding-top: 22px; border-top: 1px solid var(--l-line); }
+.l-ring-track { fill: none; stroke: var(--l-line); stroke-width: 5; }
+.l-ring-fill { fill: none; stroke: var(--l-brand); stroke-width: 5; stroke-linecap: round; transition: stroke-dasharray 0.4s ease; }
+.l-ring-fill.run { transition: none; animation: l-ring-fill var(--ms) linear both; }
+@keyframes l-ring-fill { from { stroke-dasharray: var(--from) var(--c); } }
 .l-ring { flex: none; width: 64px; height: 64px; }
-.l-ring-seg { fill: none; stroke: var(--l-line); stroke-width: 5; stroke-linecap: round; transition: stroke 0.3s; }
-.l-ring-seg.done { stroke: var(--l-brand); }
-.l-ring-run { fill: none; stroke: var(--l-brand); stroke-width: 5; stroke-linecap: round; stroke-dasharray: var(--seg) var(--c); animation: l-ring-fill var(--ms) linear both; }
-@keyframes l-ring-fill { from { stroke-dasharray: 0 var(--c); } }
 .l-ring-n { font-family: var(--mono); font-size: 17px; font-weight: 700; fill: var(--l-ink); }
 .l-ring-status { display: grid; gap: 2px; min-width: 0; }
 .l-ring-status b { font-size: 17px; font-weight: 700; color: var(--l-ink); }
 .l-ring-status span { font-family: var(--mono); font-size: 12px; color: var(--l-faint); }
 .l-ring-ctl { display: flex; gap: 6px; margin-left: 10px; }
 @media (max-width: 640px) {
-  .l-ring-row { margin-top: 20px; }
+  .l-ring-row { justify-content: flex-start; margin-top: 4px; padding-top: 16px; }
   .l-ring { width: 54px; height: 54px; }
   .l-ring-ctl { margin-left: auto; }
 }
