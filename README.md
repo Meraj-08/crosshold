@@ -109,7 +109,7 @@ The benchmark's own file names get this wrong: `DIS_10k_2023.pdf` and `DIS_10k_2
 
 ## How a question is answered
 
-<a href="docs/img/answer-flow.svg"><img src="docs/img/answer-flow.svg" width="100%" alt="How a question is answered: a question draws a vector list from the vector and keyword index of the filing passages, scoped to its companies and years and reranked, and a graph walk over the HydraDB graph built by SelfGraph, from the entities it names. The graph re-ranks the list: a passage rises up to 5 places, plus at most 1 bridge passage. The answer model gets the top passages within 6,000 tokens and returns the answer, the graph path and the cited filings."></a>
+<a href="docs/img/answer-flow.svg?raw=true"><img src="docs/img/answer-flow.svg" width="100%" alt="How a question is answered: a question draws a vector list from the vector and keyword index of the filing passages, scoped to its companies and years and reranked, and a graph walk over the HydraDB graph built by SelfGraph, from the entities it names. The graph re-ranks the list: a passage rises up to 5 places, plus at most 1 bridge passage. The answer model gets the top passages within 6,000 tokens and returns the answer, the graph path and the cited filings."></a>
 
 <sub>On a phone, tap the diagram to open it full size.</sub>
 
