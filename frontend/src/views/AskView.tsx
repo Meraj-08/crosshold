@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import {
   api,
+  isStaticDemo,
   companyOf,
   ARM_HINTS,
   ARM_LABELS,
@@ -406,15 +407,15 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
         <section className="ask-main">
           {demo ? (
             <>
-              {dataset === 'finmultihopqa' && <LiveAsk />}
+              {isStaticDemo && dataset === 'finmultihopqa' && <LiveAsk />}
               <div className="suggest-head">
                 <h2>Recorded demo</h2>
                 <span className="muted small">Saved examples · no new answers computed</span>
               </div>
-              <p className="muted small">
+              {isStaticDemo && <p className="muted small">
                 Curated by Crosshold · Snapshot committed 14 December 2026 ·{' '}
                 <a href="https://github.com/Meraj-08/crosshold/blob/781c2aaab3a397f6aaaec6db0d6c7217d7e7e21c/frontend/src/demo.json">781c2aa</a>
-              </p>
+              </p>}
               <div className="demo-cards saved">
                 {saved.map((q, i) => (
                   <button key={q} className="demo-card" aria-pressed={q === question} disabled={busy} onClick={() => ask(q)}>

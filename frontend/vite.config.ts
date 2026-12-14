@@ -10,6 +10,7 @@ export default defineConfig({
   plugins: [react(), {
     name: 'local-live-endpoint',
     configureServer(server) {
+      if (server.config.env.VITE_DEMO_STATIC !== '1') return
       server.middlewares.use('/live-endpoint.json', (_request, response, next) => {
         readFile(join(homedir(), 'crosshold-live', 'live-endpoint.json'), (error, data) => {
           if (error) return next()

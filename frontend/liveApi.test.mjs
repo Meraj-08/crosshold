@@ -53,3 +53,16 @@ test('missing endpoint, wrong dataset and wrong arm never enable the live form',
   t.mock.method(globalThis, 'fetch', async () => Response.json(responses.shift()))
   for (let i = 0; i < 3; i++) assert.equal(await endpoint(), null)
 })
+
+test('local endpoint middleware is available only in the static demo', async () => {
+  const { default: config } = await import('./vite.config.ts')
+  const plugin = config.plugins.find(p => p.name === 'local-live-endpoint')
+  for (const mode of [undefined, '0', '1']) {
+    const paths = []
+    plugin.configureServer({
+      config: { env: { VITE_DEMO_STATIC: mode } },
+      middlewares: { use: path => paths.push(path) },
+    })
+    assert.deepEqual(paths, mode === '1' ? ['/live-endpoint.json'] : [])
+  }
+})
