@@ -25,17 +25,18 @@ A quick (~10-minute) side-by-side timing check comparing **Crosshold** ([live de
 ## Timing & stop rules
 
 - **Start the stopwatch** on the first click or keystroke in that arm for the task.
-- **Stop the stopwatch** only when both the **answer** and the **supporting SEC filing citation** (company, form, filing date, and passage/page) are visible on screen and verified.
-- **Stop rule (manual arm):** Cap **`WITHOUT Crosshold` at 10:00 per task**. If the answer and filing citation are not confirmed by `10:00`, stop searching and record `>10:00 (capped)`.
-- Target total duration: **~10 minutes** for the session if manual lookups stay ~2–3 minutes each (longer only if a manual task hits the 10-minute cap).
+- **Same verification standard in both arms (stop condition):** Stop the stopwatch only when the **answer**, the **filing date**, and the **supporting verbatim passage inside the primary SEC filing** are open and verified on screen.
+- **Required verification steps in `WITH Crosshold`:** Do **not** stop on Crosshold's summary card alone. Because the live demo's static snapshot ([`frontend/src/demo.json`](../frontend/src/demo.json)) serves summaries with `null` filing dates on several cards and `source_url` links to issuer EDGAR listings (rather than inline dated filing text), keep the stopwatch running in the **`WITH Crosshold`** arm while you follow the SEC link(s) from Crosshold, open the 10-K(s), and locate the dated passage(s). Both arms must reach the same primary-filing verification before stopping the clock.
+- **Stop rule (manual arm):** Cap **`WITHOUT Crosshold` at 10:00 per task**. If the answer, filing date, and dated passage are not confirmed by `10:00`, stop searching and record `>10:00 (capped)`.
+- Target total duration: **~10 minutes** for the session if lookups stay ~2–3 minutes each (longer only if a manual task hits the 10-minute cap).
 
 ## Tasks (from the live demo's verified examples)
 
-| ID | Task | Verified completion criteria |
+| ID | Task | Verified completion criteria (both arms) |
 | --- | --- | --- |
-| **T1** | **Southern Company → Chevron (Pascagoula supply)** | Find the retail electricity supply relationship between Southern Company (Mississippi Power) and Chevron's Pascagoula refinery through at least 2038, **and** verify the supporting 10-K filing and filing date. |
-| **T2** | **ConocoPhillips & Chevron (Alba JV stakes)** | Find **both** ConocoPhillips' and Chevron's reported Alba venture/field stakes (Alba Plant LLC / Alba field), **and** verify the 10-K passage(s) and filing date(s) for both figures. |
-| **T3** | **Disney segment shift (three segments)** | Find **when** Walt Disney Company moved from two reportable segments to three segments (Entertainment, Sports, Experiences), **and** verify the prior two-segment 10-K vs. the first three-segment 10-K filing date. |
+| **T1** | **Southern Company → Chevron (Pascagoula supply)** | Find the retail electricity supply relationship between Southern Company (Mississippi Power) and Chevron's Pascagoula refinery through at least 2038, **and** locate the dated supporting 10-K passage (with filing date) on SEC EDGAR. |
+| **T2** | **ConocoPhillips & Chevron (Alba JV stakes)** | Find **both** ConocoPhillips' and Chevron's reported Alba venture/field stakes (Alba Plant LLC / Alba field), **and** locate the dated 10-K passage(s) (with filing dates) for both figures on SEC EDGAR. |
+| **T3** | **Disney segment shift (three segments)** | Find **when** Walt Disney Company moved from two reportable segments to three segments (Entertainment, Sports, Experiences), **and** locate the dated passages (with filing dates) in the prior two-segment 10-K and the first three-segment 10-K on SEC EDGAR. |
 
 ## Results template
 
@@ -44,7 +45,7 @@ A quick (~10-minute) side-by-side timing check comparing **Crosshold** ([live de
 - **Stopwatch:** _pending_
 - **Randomized task & arm sequence:** _pending_
 
-| Run order | Task | Arm order (`WITH` / `WITHOUT` first) | Time WITH Crosshold | Time WITHOUT Crosshold (10:00 cap) | Answer + filing verified? | Notes (queries tried / friction) |
+| Run order | Task | Arm order (`WITH` / `WITHOUT` first) | Time WITH Crosshold | Time WITHOUT Crosshold (10:00 cap) | Dated passage(s) verified? | Notes (queries tried / friction) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | | | | | | |
 | 2 | | | | | | |
