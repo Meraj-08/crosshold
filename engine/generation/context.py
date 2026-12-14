@@ -56,6 +56,11 @@ def estimate_tokens(text):
 
 
 def header(passage):
+    """The passage header. An unknown fiscal year (SUPPLEMENTARY Fin-RATE) is omitted, never shown as FYNone.
+    Passages with a year render exactly as HEADER_TEMPLATE, so existing prompts are unchanged."""
+    if passage["fiscal_year"] is None:
+        return HEADER_TEMPLATE.replace(" | Fiscal year: FY{fiscal_year}", "").format(
+            company=passage["company"], filing_type=passage["filing_type"])
     return HEADER_TEMPLATE.format(company=passage["company"], fiscal_year=passage["fiscal_year"],
                                   filing_type=passage["filing_type"])
 

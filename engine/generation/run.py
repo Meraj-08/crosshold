@@ -104,13 +104,19 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
         retrieve = f"{retrieve_fn.__module__}:{getattr(retrieve_fn, '__name__', type(retrieve_fn).__name__)}"
     else:
         retrieve_fn = load_retrieve(retrieve)
+    version = getattr(retrieve_fn, "window_version", None)
+    if version is not None:
+        from engine.hybrid.finrate_windows import validate
+
+        validate(dataset, version)
     expected = getattr(retrieve_fn, "arm", None)
     if expected and expected != arm:
         raise Refused(f"retrieve function requires arm {expected!r}")
     if getattr(retrieve_fn, "dataset", dataset) != dataset:
         raise Refused("retrieve function is bound to a different dataset")
     if expected and getattr(retrieve_fn, "stand_in", False):
-        if split != "dev" or allow_api_calls:
+        # Only the supplementary Fin-RATE window smoke check spans all splits.
+        if allow_api_calls or (split != "dev" and not (version and model == STAND_IN_MODEL)):
             raise Refused("offline graph checks require dev and disabled API calls")
         retrieve = getattr(retrieve_fn, "spec", None) or f"engine.hybrid.offline:offline_retrievers[{expected}]"
     elif arm in {"standin_selfgraph_stock", "standin_hybrid", "standin_hybrid_no_walk"}:
@@ -137,12 +143,17 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
     if untexted:
         raise Refused(f"{len(untexted)} {split} questions have no text in {paths['questions'].relative_to(root)}, for example {untexted[0]}")
 
-    out = (Path(out_root) if out_root else root) / "results" / dataset / arm
+    out = (Path(out_root) if out_root else root) / "results" / dataset
+    if version:
+        out = out / version / split
+    out = out / arm
     shown = M.portable(out, root)
     answers_path, manifest_path, failures_path = out / "answers.jsonl", out / "manifest.json", out / "failures.jsonl"
     config = {"dataset": dataset, "split": split, "arm": arm, "retrieve": retrieve, "model": model, "effort": effort,
               "max_tokens": max_tokens, "context_budget": context_budget, "top_k": top_k, "prompt_sha256": prompt_checksum(),
               "inputs": {name: {"path": path.relative_to(root).as_posix(), "sha256": sha256(path)} for name, path in paths.items()}}
+    if version:
+        config.update(window_version=version, status="SUPPLEMENTARY")
     previous = json.loads(manifest_path.read_text()) if manifest_path.exists() else None
     if previous:
         changed = [k for k in SAME_ON_RESUME if previous.get(k) != config[k]]
@@ -169,6 +180,8 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
     pending = [q for q in ids if q not in done and q not in failed][:limit]
 
     cache = Path(cache_root) if cache_root else root / ".cache"
+    if version:
+        cache = cache / version / config["inputs"]["corpus"]["sha256"]
     options = {"effort": effort, "max_tokens": max_tokens, "fresh": fresh}
     budget = None
     if model == STAND_IN_MODEL:
@@ -222,6 +235,8 @@ def run(*, split, arm, dataset="finmultihopqa", retrieve=STAND_IN_RETRIEVE, mode
 
     async def one(question_id):
         retrieval = retrieve_cached(text[question_id], dataset, top_k, context_budget)
+        if version and retrieval.get("window_version") != version:
+            raise Refused("window version mismatch")
         return await generator.answer_with_details(text[question_id], retrieval, arm, dataset=dataset, question_id=question_id)
 
     async def work():
