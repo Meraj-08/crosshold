@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, ChevronDown, Pause, Play } from 'lucide-react'
 import { iso } from './iso'
+import '@fontsource-variable/newsreader/opsz.css'
 import '../landing.css'
 
 /* ---------- content: saved demo answers (src/demo.json) and results/ ---------- */
@@ -488,77 +489,308 @@ const FEATURES = [
   },
 ]
 
-/* ---------- why trust it ---------- */
+/* ---------- why trust it: scoreboard and every number ---------- */
 
-const TABLE = [
-  { metric: 'Right passages in the top 10 (Recall@10)', n: 'FinMultiHopQA test, 1,948 questions', vector: '0.430', filter: '0.588', ours: '0.584' },
-  { metric: 'Whole evidence chain found', n: 'FinMultiHopQA test, 1,948 questions', vector: '0.221', filter: '0.344', ours: '0.338' },
-  { metric: 'Fully correct answers', n: 'FinMultiHopQA test, 360 judged', vector: '8.6%', filter: '14.2%', ours: '14.4%' },
-  { metric: 'Correct answers', n: 'Fin-RATE, 747 held-out questions', vector: '6.8%', filter: '10.0%', ours: '10.3%' },
-]
+// All values from results/: FinMultiHopQA scores_v2_retrieval.json (1,948 test questions),
+// scores_v2_test_judged.json (360 judged) and Fin-RATE paper_comparison_retrieval.json (747 held out).
+type Est = { v: number; lo: number; hi: number }
+type Diff = Est & { verdict: 'win' | 'tie' | 'loss' }
+const e = (v: number, lo: number, hi: number): Est => ({ v, lo, hi })
+const d = (v: number, lo: number, hi: number, verdict: Diff['verdict']): Diff => ({ v, lo, hi, verdict })
+
+const METRICS = [
+  {
+    id: 'recall',
+    tab: 'Evidence found',
+    meta: 'Recall@10 · FinMultiHopQA · 1,948 test questions',
+    ours: e(58.4, 56.8, 60.0),
+    filter: e(58.8, 57.2, 60.4),
+    vector: e(43.0, 41.3, 44.7),
+    vsVector: d(15.5, 14.0, 16.9, 'win'),
+    vsFilter: d(-0.3, -0.8, 0.2, 'tie'),
+  },
+  {
+    id: 'chain',
+    tab: 'Whole chain',
+    meta: 'Every gold passage in the top 10 · FinMultiHopQA · 1,948 test questions',
+    ours: e(33.8, 31.8, 36.0),
+    filter: e(34.4, 32.3, 36.5),
+    vector: e(22.1, 20.3, 24.0),
+    vsVector: d(11.7, 9.9, 13.5, 'win'),
+    vsFilter: d(-0.6, -1.3, 0.2, 'tie'),
+  },
+  {
+    id: 'fmqa',
+    tab: 'Correct answers',
+    meta: 'Fully correct, judged · FinMultiHopQA · 360 test questions',
+    ours: e(14.4, 11.2, 18.5),
+    filter: e(14.2, 10.9, 18.1),
+    vector: e(8.6, 6.1, 12.0),
+    vsVector: d(5.8, 2.7, 8.9, 'win'),
+    vsFilter: d(0.3, -2.2, 2.8, 'tie'),
+  },
+  {
+    id: 'finrate',
+    tab: 'Fin-RATE answers',
+    meta: 'Correct, judged with the paper’s prompt · Fin-RATE · 747 held-out questions',
+    ours: e(10.3, 8.3, 12.7),
+    filter: e(10.0, 8.1, 12.4),
+    vector: e(6.8, 5.2, 8.9),
+    vsVector: d(3.5, 1.8, 5.2, 'win'),
+    vsFilter: d(0.3, -1.1, 1.6, 'tie'),
+  },
+] as const
+
+const signed = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1)
+const range = (x: Est) => `${signed(x.lo)} to ${signed(x.hi)}`
+
+/* A 5 × 7 dot-matrix numeral face, drawn as squares. */
+const GLYPHS: Record<string, string[]> = {
+  '0': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  '.': ['00', '00', '00', '00', '00', '11', '11'],
+}
+
+function DotNumber({ value, on }: { value: string; on?: boolean }) {
+  const cell = 10
+  let x = 0
+  const cells: { x: number; y: number }[] = []
+  for (const ch of value) {
+    const g = GLYPHS[ch]
+    if (!g) continue
+    g.forEach((row, r) => [...row].forEach((bit, c) => bit === '1' && cells.push({ x: x + c * cell, y: r * cell })))
+    x += (g[0].length + 1) * cell
+  }
+  return (
+    <svg className={'l-dots' + (on ? ' on' : '')} viewBox={`0 0 ${x - cell} ${7 * cell}`} role="img" aria-label={value}>
+      {cells.map((p, k) => (
+        <rect key={k} x={p.x + 1} y={p.y + 1} width={cell - 2} height={cell - 2} rx={1.5} style={{ animationDelay: (p.x / 4 + p.y) * 4 + 'ms' }} />
+      ))}
+    </svg>
+  )
+}
+
+const SYSTEMS = [
+  { key: 'ours', name: 'Crosshold', note: 'company and year filter + graph paths' },
+  { key: 'filter', name: 'Filter only', note: 'company and year filter, no graph' },
+  { key: 'vector', name: 'Vector RAG', note: 'plain similarity search' },
+] as const
+
+function Scoreboard() {
+  const [i, setI] = useState(0)
+  const m = METRICS[i]
+  return (
+    <div className="l-board">
+      <div className="l-board-top">
+        <div className="l-seg" role="tablist" aria-label="Metric">
+          {METRICS.map((x, k) => (
+            <button key={x.id} role="tab" aria-selected={k === i} onClick={() => setI(k)}>
+              {x.tab}
+            </button>
+          ))}
+        </div>
+        <span className="l-board-meta">{m.meta}</span>
+      </div>
+      <div className="l-board-cols" key={m.id}>
+        {SYSTEMS.map((s) => {
+          const x = m[s.key]
+          return (
+            <div key={s.key} className={'l-board-col' + (s.key === 'ours' ? ' ours' : '')}>
+              <b>{s.name}</b>
+              <span>{s.note}</span>
+              <DotNumber value={x.v.toFixed(1)} on={s.key === 'ours'} />
+              <small>95% CI {x.lo.toFixed(1)} to {x.hi.toFixed(1)}</small>
+            </div>
+          )
+        })}
+      </div>
+      <div className="l-board-verdicts">
+        <p>
+          <em className="win">A clear win</em>
+          <span>
+            Crosshold minus vector RAG: <b>{signed(m.vsVector.v)}</b>, 95% CI <b>{range(m.vsVector)}</b>
+          </span>
+        </p>
+        <p>
+          <em className="tie">A statistical tie</em>
+          <span>
+            Crosshold minus filter only: <b>{signed(m.vsFilter.v)}</b>, 95% CI <b>{range(m.vsFilter)}</b>
+          </span>
+        </p>
+      </div>
+    </div>
+  )
+}
+
+const cell = (x: Est | null) =>
+  x ? (
+    <>
+      {x.v.toFixed(1)}
+      <span>
+        {x.lo.toFixed(1)} to {x.hi.toFixed(1)}
+      </span>
+    </>
+  ) : (
+    <i>not run</i>
+  )
+
+const dcell = (x: Diff | null) =>
+  x ? (
+    <span className={'l-diff ' + x.verdict}>
+      {signed(x.v)}
+      <span>{range(x)}</span>
+    </span>
+  ) : (
+    <i>not run</i>
+  )
+
+function EveryNumber() {
+  const rows = [
+    { name: 'Crosshold', note: 'filter + graph paths', vals: METRICS.map((m) => m.ours) },
+    { name: 'Filter only', note: 'company and year filter', vals: METRICS.map((m) => m.filter) },
+    { name: 'Vector RAG', note: 'plain similarity search', vals: METRICS.map((m) => m.vector) },
+    { name: 'Fin-RATE paper pipeline', note: 'top 5 whole sections, about 6× the text', vals: [null, null, null, e(20.6, 17.9, 23.7)] },
+  ]
+  const diffs = [
+    { name: 'Crosshold minus vector RAG', vals: METRICS.map((m) => m.vsVector) },
+    { name: 'Crosshold minus filter only', vals: METRICS.map((m) => m.vsFilter) },
+    { name: 'Crosshold minus Fin-RATE paper pipeline', vals: [null, null, null, d(-10.3, -13.5, -7.1, 'loss')] },
+  ]
+  return (
+    <>
+      <div className="l-tcard">
+        <h3>Held-out results, each system run once</h3>
+        <div className="l-table-wrap">
+          <table className="l-table">
+            <thead>
+              <tr>
+                <th>System</th>
+                {METRICS.map((m) => (
+                  <th key={m.id} className="num">
+                    {m.tab}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.name} className={r.name === 'Crosshold' ? 'ours' : ''}>
+                  <td>
+                    <b>{r.name}</b>
+                    <span>{r.note}</span>
+                  </td>
+                  {r.vals.map((v, k) => (
+                    <td key={k} className="num">
+                      {cell(v)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="l-tcard">
+        <h3>Paired differences on the same questions, in points</h3>
+        <div className="l-table-wrap">
+          <table className="l-table">
+            <thead>
+              <tr>
+                <th>Difference</th>
+                {METRICS.map((m) => (
+                  <th key={m.id} className="num">
+                    {m.tab}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {diffs.map((r) => (
+                <tr key={r.name}>
+                  <td>
+                    <b>{r.name}</b>
+                  </td>
+                  {r.vals.map((v, k) => (
+                    <td key={k} className="num">
+                      {dcell(v)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  )
+}
 
 function Trust() {
   return (
     <section id="trust" className="l-section l-trust">
       <div className="l-wrap">
         <Reveal>
-          <h2>Why trust it</h2>
+          <p className="l-eyebrow">Benchmark · FinMultiHopQA and Fin-RATE</p>
+          <h2>
+            Graph vs vector RAG, <mark className="l-mark">measured in the open.</mark>
+          </h2>
           <p className="l-sub">
-            We tested Crosshold against plain vector RAG, the usual way to search documents, on two public financial
-            benchmarks: 2,695 questions it was not tuned on. Every arm used the same filings, the same answer model and
-            the same context budget.
+            Three systems answered the same held-out questions from SEC filings, with the same answer model and the same
+            judge. Crosshold clearly beats plain vector RAG. It ties a simple company and year filter, and we
+            publish that as it came out.
           </p>
         </Reveal>
         <Reveal delay={100}>
-          <div className="l-table-wrap">
-            <table className="l-table">
-              <thead>
-                <tr>
-                  <th>Share of questions</th>
-                  <th className="num">Vector RAG</th>
-                  <th className="num">Company and year filter only</th>
-                  <th className="num ours">Crosshold</th>
-                </tr>
-              </thead>
-              <tbody>
-                {TABLE.map((r) => (
-                  <tr key={r.metric}>
-                    <td>
-                      {r.metric}
-                      <span>{r.n}</span>
-                    </td>
-                    <td className="num">{r.vector}</td>
-                    <td className="num">{r.filter}</td>
-                    <td className="num ours">{r.ours}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Scoreboard />
         </Reveal>
         <Reveal delay={150} className="l-notes">
           <div>
             <b>Where it wins</b>
-            <p>Crosshold beats plain vector RAG on every row, and every gap is statistically clear.</p>
+            <p>Every metric beats plain vector RAG, on paired tests over the same questions.</p>
           </div>
           <div>
             <b>Where it ties</b>
             <p>
-              Filtering by company and year alone does as well. That filter drives most of the gain; the graph adds the
-              visible path between companies, not extra recall.
+              The company and year filter alone does as well. It drives most of the gain. The graph adds the visible
+              path between companies, not extra recall.
             </p>
           </div>
           <div>
             <b>Where it loses</b>
             <p>
-              Our run of the Fin-RATE paper’s own pipeline gives the model about six times more filing text. It answers
-              20.6% correctly against our 10.3%, at about five times the cost per answer.
+              Our run of the Fin-RATE paper’s own pipeline reads about six times more filing text. It answers 20.6%
+              correctly against our 10.3%, at about five times the cost per answer.
             </p>
           </div>
         </Reveal>
+      </div>
+    </section>
+  )
+}
+
+function Numbers() {
+  return (
+    <section id="numbers" className="l-section">
+      <div className="l-wrap">
         <Reveal>
+          <h2>Every number.</h2>
+          <p className="l-sub">
+            Percentages with 95% intervals. Differences are paired over the same questions. The judge saw the
+            question, the reference and one answer, never which system wrote it.
+          </p>
+        </Reveal>
+        <Reveal delay={100}>
+          <EveryNumber />
           <a className="l-link" href="#/benchmarks">
-            Every number with its interval <ArrowRight size={16} />
+            Explore every run in the app <ArrowRight size={16} />
           </a>
         </Reveal>
       </div>
@@ -618,6 +850,7 @@ export function Landing() {
         </section>
 
         <Trust />
+        <Numbers />
 
         <section className="l-cta">
           <div className="l-wrap">
