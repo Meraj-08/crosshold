@@ -5,6 +5,7 @@ import { EvidenceDrawer } from './components/Evidence'
 import { AskView } from './views/AskView'
 import { BenchmarksView } from './views/BenchmarksView'
 import { HistoryView } from './views/HistoryView'
+import { Landing } from './views/Landing'
 
 const VIEWS = [
   { id: 'ask', label: 'Research', icon: MessagesSquare },
@@ -12,8 +13,12 @@ const VIEWS = [
   { id: 'benchmarks', label: 'Benchmarks', icon: ChartColumn },
 ]
 
+const HOME = { id: 'home', label: 'Graph RAG for SEC filings', icon: MessagesSquare }
+
 function currentView() {
-  return VIEWS.find((v) => '#/' + v.id === location.hash.split('?')[0]) ?? VIEWS[0]
+  const route = location.hash.split('?')[0]
+  if (route === '' || route === '#' || route === '#/') return HOME
+  return VIEWS.find((v) => '#/' + v.id === route) ?? VIEWS[0]
 }
 
 function initialDataset() {
@@ -63,11 +68,13 @@ export default function App() {
   const engine = health?.engine
   const info = health?.datasets?.[dataset]
 
+  if (view.id === 'home') return <Landing />
+
   return (
     <div className="app">
       <header className="topbar">
         <div className="bar-inner">
-          <a className="brand" href="#/ask">
+          <a className="brand" href="#/">
             <img src="/favicon.svg" alt="" width="35" height="35" />
             Crosshold
           </a>
