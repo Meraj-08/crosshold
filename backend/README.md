@@ -6,6 +6,63 @@ A read-only HTTP service for the frontend. Four routes serve files that already 
 
 It makes no model call and needs neither HydraDB nor SelfGraph.
 
+## Live mode (`CROSSHOLD_MODE=live`): public `/ask` for any typed question
+
+[live.py](live.py) serves only `GET /health` and `POST /ask`, with the frozen `freeze-fmqa-v2` configuration
+unchanged: the `hybrid` arm (`engine.hybrid.arms:hybrid`, top 10, 6,000-token context) and `claude-sonnet-5-5` through
+the Anthropic API (effort `low`, at most 8,000 output tokens, the fixed system prompt; the question goes only into the
+user message, no tools). The graph, vector index and reranker load once at startup in the background and are warmed
+with one retrieval; `/health` says `"ready": true` when done.
+
+```sh
+docker build -f Dockerfile.live -t crosshold-live .
+docker run -p 7860:7860 -v ~/crosshold-live-data:/data:ro -e ANTHROPIC_API_KEY crosshold-live
+curl -s localhost:7860/health
+curl -s localhost:7860/ask -H 'content-type: application/json' -d '{"question": "How did Chevron'"'"'s upstream earnings change in 2023?"}'
+```
+
+`POST /ask {"question": "..."}` (1–500 characters; nothing else in the body is read) returns `status: "ok"`, the
+answer and explanation, `citations`, `evidence` (per cited passage: a snippet of at most 300 characters and its
+filing reference), `retrieved` (the 10 passage ids with filing references, no text), `graph_paths`, `cost_usd`,
+`latency_ms`, tokens, `budget_remaining_usd` and the licence line. Every refusal is JSON with `fallback: true`:
+
+| HTTP | `status` | When |
+| --- | --- | --- |
+| 503 | `warming` | the engine is still loading |
+| 503 | `capped` | the next call could pass today's cap (no model call is made) |
+| 429 | `rate_limited` | more than 5 questions a minute or 30 a day from one address |
+| 429 | `busy` | 2 questions already in flight |
+| 422 | `invalid` | missing, empty, non-string or over-long question, or a body that is not JSON |
+| 504 | `timeout` | no answer within 120 s |
+| 502, 500, 503 | `error` | a model, retrieval or startup error (its type is logged; its text is never returned) |
+
+Guards and settings (environment):
+
+| Variable | Default | |
+| --- | --- | --- |
+| `CROSSHOLD_DAILY_CAP_USD` | `10` | spend per **UTC day**. Each call reserves its worst case (full context plus 8,000 output tokens, about $0.13) before it is made and settles to its real cost after; a failed call counts its worst case. Persisted in `$CROSSHOLD_STATE/ledger.json` |
+| `CROSSHOLD_RATE_PER_MIN`, `CROSSHOLD_RATE_PER_DAY` | `5`, `30` | per client address |
+| `CROSSHOLD_TRUST_PROXY` | unset (`1` in the image) | use the last `X-Forwarded-For` entry, the one the host's proxy appends |
+| `CROSSHOLD_CONCURRENCY`, `CROSSHOLD_TIMEOUT_S` | `2`, `120` | questions in flight (graph retrieval runs one at a time); seconds per question |
+| `CROSSHOLD_ORIGINS` | none | extra CORS origins. Always allowed: `https://crosshold.vercel.app` and this team's Vercel previews |
+| `ANTHROPIC_API_KEY` | required | read by the Anthropic client only; never logged or returned. Use a separate key with a console spend limit |
+
+**Text exposed.** FinMultiHopQA's corpus is CC BY-NC 4.0 (non-commercial, attribution). The server returns the model's
+answer and explanation, for each cited passage a snippet of at most 300 characters with its filing reference, entity
+and relation names on graph paths, and passage ids: never whole passages, benchmark questions or reference answers.
+`/health` carries the licence and attribution notice; every answer carries the licence line.
+
+**Data** is never in the image or the repository. The container expects, mounted at `/data` or downloaded there at
+startup from a private Hugging Face dataset (`CROSSHOLD_DATA_REPO` plus the `HF_TOKEN` secret):
+`data/finmultihopqa/corpus.jsonl`, `vector/finmultihopqa/…` (index v2), `fastembed/` (embedding and reranker models)
+and `graph/fmqa-sonnet55-full-70ce62d-a71e.kuzu`: 1.6 GB in all. The graph is copied into the container's state
+directory before it is opened, so the mounted original is never modified.
+
+**Measured** (Docker on an Apple-silicon Mac, CPU only, image 847 MB): cold start to ready 67 s (59 s loading and
+warming); memory 2.3 GB warm, 2.5 GB after a question. Four real questions: 16–22 s each (retrieval about 3–5 s, the
+rest generation), $0.023–$0.028 each (9,700–11,400 input tokens, 260–485 output tokens), so the $10 cap allows
+about 350–400 questions a day.
+
 ## Run and test
 
 From the repository root. Dependencies come from the project's uv environment (`pyproject.toml`, `uv.lock`):

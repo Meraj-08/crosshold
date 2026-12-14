@@ -1,0 +1,20 @@
+# Live API (backend/live.py): /ask answers typed questions with the frozen hybrid arm and claude-sonnet-5-5.
+# CPU only. The image holds code and locked dependencies, never data: mount it at /data or set CROSSHOLD_DATA_REPO
+# (a private Hugging Face dataset) with the HF_TOKEN secret. Secrets: ANTHROPIC_API_KEY (and HF_TOKEN), from the host.
+#   docker build -f Dockerfile.live -t crosshold-live .
+#   docker run -p 7860:7860 -v /path/to/data:/data:ro --env-file secrets.env crosshold-live
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_PROJECT_ENVIRONMENT=/opt/venv PATH=/opt/venv/bin:$PATH \
+    CROSSHOLD_MODE=live CROSSHOLD_ROOT=/app CROSSHOLD_STATE=/tmp/crosshold \
+    CROSSHOLD_NAMESPACE=fmqa-sonnet55-full-70ce62d-a71e CROSSHOLD_TRUST_PROXY=1 PORT=7860
+RUN pip install --no-cache-dir uv
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-install-project && uv pip install --no-cache --python /opt/venv/bin/python huggingface_hub && rm -rf /root/.cache
+COPY engine/ engine/
+COPY backend/ backend/
+COPY infrastructure/live/ infrastructure/live/
+RUN useradd --create-home --uid 1000 app && mkdir -p /data /tmp/crosshold && chown -R app /app /tmp/crosshold /data
+USER 1000
+EXPOSE 7860
+CMD ["sh", "/app/infrastructure/live/entrypoint.sh"]
