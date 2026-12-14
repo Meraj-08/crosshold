@@ -126,9 +126,9 @@ Rendered with mermaid-cli from [`docs/img/answer-flow.mmd`](docs/img/answer-flow
 flowchart TB
     A["Filing passages"] --> B["SelfGraph extraction"]
     B --> C[("HydraDB graph")]
-    A --> D[("Vector and keyword index")]
-    Q["Question"] --> V["Vector list<br/>scoped to the question's companies and years<br/>dense + BM25, reranked"]
-    Q --> E["Graph walk<br/>from the companies and entities<br/>the question names"]
+    A --> D[("Vector and<br/>keyword index")]
+    Q["Question"] --> V["Vector list<br/>scoped to its companies<br/>and years, reranked"]
+    Q --> E["Graph walk<br/>from the entities<br/>the question names"]
     D --> V
     C --> E
     V --> G["Graph re-ranks the list<br/>a passage rises at most 5 places,<br/>plus at most 1 bridge passage"]
