@@ -1,0 +1,1451 @@
+{
+ "answers_test_split": {
+  "vector": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "test",
+   "arm": "vector",
+   "retrieve": "engine.hybrid.vector_arms:vector",
+   "model": "claude-sonnet-5-5",
+   "transport": "claude-code",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": false,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "transport_note": "claude -p adds its own harness and system scaffolding to every call (about 2,150 input tokens per call more than the prompt's estimate, measured once), so input_tokens and cost_usd are not comparable with runs through the API. cost_usd and paid_usd are list-price equivalents of the tokens, not charges: the signed-in subscription is used, not an API key. claude -p does not enforce max_tokens, so no call has a hard output bound.",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "claude-sonnet-5-5"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T08:26:42+00:00",
+   "runs": 12,
+   "counts": {
+    "questions": 360,
+    "answered": 360,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 3856260,
+    "output_tokens": 291070,
+    "cost_usd": 10.62322
+   },
+   "this_run": {
+    "mode": "claude-code",
+    "replies_from_disk": 0,
+    "model_calls": 30,
+    "not_cached": 0,
+    "paid_usd": 0.92092,
+    "max_usd": 20.0
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T08:42:44+00:00"
+  },
+  "vector_filtered": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "test",
+   "arm": "vector_filtered",
+   "retrieve": "engine.hybrid.vector_arms:vector_filtered",
+   "model": "claude-sonnet-5-5",
+   "transport": "claude-code",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": false,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "transport_note": "claude -p adds its own harness and system scaffolding to every call (about 2,150 input tokens per call more than the prompt's estimate, measured once), so input_tokens and cost_usd are not comparable with runs through the API. cost_usd and paid_usd are list-price equivalents of the tokens, not charges: the signed-in subscription is used, not an API key. claude -p does not enforce max_tokens, so no call has a hard output bound.",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "claude-sonnet-5-5"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T08:42:49+00:00",
+   "runs": 12,
+   "counts": {
+    "questions": 360,
+    "answered": 360,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 3918223,
+    "output_tokens": 307275,
+    "cost_usd": 10.909196
+   },
+   "this_run": {
+    "mode": "claude-code",
+    "replies_from_disk": 0,
+    "model_calls": 30,
+    "not_cached": 0,
+    "paid_usd": 0.947678,
+    "max_usd": 20.0
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T10:05:18+00:00"
+  },
+  "selfgraph_stock": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "test",
+   "arm": "selfgraph_stock",
+   "retrieve": "engine.hybrid.arms:selfgraph_stock",
+   "model": "claude-sonnet-5-5",
+   "transport": "claude-code",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": false,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "transport_note": "claude -p adds its own harness and system scaffolding to every call (about 2,150 input tokens per call more than the prompt's estimate, measured once), so input_tokens and cost_usd are not comparable with runs through the API. cost_usd and paid_usd are list-price equivalents of the tokens, not charges: the signed-in subscription is used, not an API key. claude -p does not enforce max_tokens, so no call has a hard output bound.",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "claude-sonnet-5-5"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T10:05:28+00:00",
+   "runs": 12,
+   "counts": {
+    "questions": 360,
+    "answered": 360,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 3166034,
+    "output_tokens": 256350,
+    "cost_usd": 8.895568
+   },
+   "this_run": {
+    "mode": "claude-code",
+    "replies_from_disk": 0,
+    "model_calls": 30,
+    "not_cached": 0,
+    "paid_usd": 0.777748,
+    "max_usd": 20.0
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T11:02:57+00:00"
+  },
+  "hybrid": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "test",
+   "arm": "hybrid",
+   "retrieve": "engine.hybrid.arms:hybrid",
+   "model": "claude-sonnet-5-5",
+   "transport": "claude-code",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": false,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "transport_note": "claude -p adds its own harness and system scaffolding to every call (about 2,150 input tokens per call more than the prompt's estimate, measured once), so input_tokens and cost_usd are not comparable with runs through the API. cost_usd and paid_usd are list-price equivalents of the tokens, not charges: the signed-in subscription is used, not an API key. claude -p does not enforce max_tokens, so no call has a hard output bound.",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "claude-sonnet-5-5"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T11:03:00+00:00",
+   "runs": 12,
+   "counts": {
+    "questions": 360,
+    "answered": 360,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 3900479,
+    "output_tokens": 311455,
+    "cost_usd": 10.915508
+   },
+   "this_run": {
+    "mode": "claude-code",
+    "replies_from_disk": 7,
+    "model_calls": 23,
+    "not_cached": 0,
+    "paid_usd": 0.729622,
+    "max_usd": 20.0
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T11:39:50+00:00"
+  },
+  "hybrid_no_walk": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "test",
+   "arm": "hybrid_no_walk",
+   "retrieve": "engine.hybrid.arms:hybrid_no_walk",
+   "model": "claude-sonnet-5-5",
+   "transport": "claude-code",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": false,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "transport_note": "claude -p adds its own harness and system scaffolding to every call (about 2,150 input tokens per call more than the prompt's estimate, measured once), so input_tokens and cost_usd are not comparable with runs through the API. cost_usd and paid_usd are list-price equivalents of the tokens, not charges: the signed-in subscription is used, not an API key. claude -p does not enforce max_tokens, so no call has a hard output bound.",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "claude-sonnet-5-5"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T11:39:54+00:00",
+   "runs": 12,
+   "counts": {
+    "questions": 360,
+    "answered": 360,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 3873229,
+    "output_tokens": 306269,
+    "cost_usd": 10.809148
+   },
+   "this_run": {
+    "mode": "claude-code",
+    "replies_from_disk": 19,
+    "model_calls": 11,
+    "not_cached": 0,
+    "paid_usd": 0.34298,
+    "max_usd": 20.0
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T11:53:07+00:00"
+  }
+ },
+ "retrieval_split_stage1": {
+  "vector": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "retrieval",
+   "arm": "standin_ret_vector",
+   "retrieve": "engine.hybrid.vector_arms:vector",
+   "model": "stand-in",
+   "transport": "stand-in",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": true,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "stand-in"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T08:26:42+00:00",
+   "runs": 1,
+   "counts": {
+    "questions": 1948,
+    "answered": 1948,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 11889816,
+    "output_tokens": 99348,
+    "cost_usd": 0.0
+   },
+   "this_run": {
+    "mode": "stand-in",
+    "replies_from_disk": 838,
+    "model_calls": 1110,
+    "not_cached": 0,
+    "paid_usd": 0.0,
+    "max_usd": null
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T08:34:19+00:00"
+  },
+  "vector_filtered": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "retrieval",
+   "arm": "standin_ret_vector_filtered",
+   "retrieve": "engine.hybrid.vector_arms:vector_filtered",
+   "model": "stand-in",
+   "transport": "stand-in",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": true,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "stand-in"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T08:34:26+00:00",
+   "runs": 1,
+   "counts": {
+    "questions": 1948,
+    "answered": 1948,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 11626568,
+    "output_tokens": 99348,
+    "cost_usd": 0.0
+   },
+   "this_run": {
+    "mode": "stand-in",
+    "replies_from_disk": 144,
+    "model_calls": 1804,
+    "not_cached": 0,
+    "paid_usd": 0.0,
+    "max_usd": null
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T11:42:18+00:00"
+  },
+  "selfgraph_stock": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "retrieval",
+   "arm": "standin_ret_selfgraph_stock",
+   "retrieve": "engine.hybrid.arms:selfgraph_stock",
+   "model": "stand-in",
+   "transport": "stand-in",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": true,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "stand-in"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T08:26:42+00:00",
+   "runs": 2,
+   "counts": {
+    "questions": 1948,
+    "answered": 388,
+    "failed": 0,
+    "remaining": 1560,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 2009613,
+    "output_tokens": 19788,
+    "cost_usd": 0.0
+   },
+   "this_run": {
+    "mode": "stand-in",
+    "replies_from_disk": 2,
+    "model_calls": 2,
+    "not_cached": 0,
+    "paid_usd": 0.0,
+    "max_usd": null
+   },
+   "complete": false,
+   "stopped": null,
+   "updated_at": "2026-12-14T13:15:53+00:00"
+  },
+  "hybrid": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "retrieval",
+   "arm": "standin_ret_hybrid",
+   "retrieve": "engine.hybrid.arms:hybrid",
+   "model": "stand-in",
+   "transport": "stand-in",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": true,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "stand-in"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T08:26:42+00:00",
+   "runs": 1,
+   "counts": {
+    "questions": 1948,
+    "answered": 1948,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 11666842,
+    "output_tokens": 99348,
+    "cost_usd": 0.0
+   },
+   "this_run": {
+    "mode": "stand-in",
+    "replies_from_disk": 923,
+    "model_calls": 1025,
+    "not_cached": 0,
+    "paid_usd": 0.0,
+    "max_usd": null
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T12:17:40+00:00"
+  },
+  "hybrid_no_walk": {
+   "kind": "generation",
+   "dataset": "finmultihopqa",
+   "split": "retrieval",
+   "arm": "standin_ret_hybrid_no_walk",
+   "retrieve": "engine.hybrid.arms:hybrid_no_walk",
+   "model": "stand-in",
+   "transport": "stand-in",
+   "effort": "low",
+   "max_tokens": 8000,
+   "context_budget": 6000,
+   "top_k": 10,
+   "prompt_sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+   "inputs": {
+    "ids": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "questions": {
+     "path": "data/finmultihopqa/questions.jsonl",
+     "sha256": "a70809fa72a43613152c23a4bea23ac14aa48a0dd1ffebab6f649a41dea5b67a"
+    },
+    "corpus": {
+     "path": "data/finmultihopqa/corpus.jsonl",
+     "sha256": "aee88eb1d6492bd6a95f39b76a5fc6b3a9852c13f92b4047fac543e0825017bf"
+    }
+   },
+   "stand_in": true,
+   "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+   "prompts": {
+    "answer": {
+     "sha256": "f95c8d310b8e7ffe4ef6f36ee34919da6cad4834bc5ebe4ce3fad07bb53a5c98",
+     "system": "You answer questions about companies' annual reports (SEC Form 10-K filings) for a financial analyst.\n\nYou are given a numbered list of passages retrieved from those filings, then a question. Each passage starts with a header naming the company, the fiscal year label and the form. The passages are all you know about the filings. Answer from them alone and not from memory, because the analyst will check every claim against the passages you cite.\n\n- Give the answer the question asks for, directly. For a figure, state the number with its unit and period as the passage gives it. If you calculate, use figures from the passages and show the arithmetic in the explanation.\n- When a question spans companies or years, take each part from a passage of that company and year. Check the header before using a figure.\n- If the passages do not contain what is needed, say which part is missing instead of guessing, and answer the parts you can.\n- Cite the passages your answer relies on by their labels, such as P1. Cite only passages you used; do not cite a passage merely because it is on the topic.",
+     "user_template": "<passages>\n{passages}\n</passages>\n\nQuestion: {question}",
+     "passage_separator": "\n\n",
+     "passage_template": "[P{rank}] {header}\n{text}",
+     "header_template": "[Company: {company} | Fiscal year: FY{fiscal_year} | Form {filing_type}]",
+     "no_passages": "(no passages were retrieved)",
+     "cut_marker": "\n[passage cut here to fit the context budget]",
+     "chars_per_token": 4,
+     "min_truncated_tokens": 100,
+     "context_rule": "ranked order with separators charged to following passage; whole passages while they fit; cut the first that does not fit; stop; tokens estimated on the text with each whitespace run counted as one character",
+     "reply_schema": {
+      "description": "What the answer model returns.",
+      "properties": {
+       "answer": {
+        "description": "The answer to the question, in one to three sentences.",
+        "title": "Answer",
+        "type": "string"
+       },
+       "explanation": {
+        "description": "How the cited passages support the answer, with any arithmetic shown.",
+        "title": "Explanation",
+        "type": "string"
+       },
+       "citations": {
+        "description": "Labels of the passages the answer relies on, for example ['P1', 'P3'].",
+        "items": {
+         "type": "string"
+        },
+        "title": "Citations",
+        "type": "array"
+       }
+      },
+      "required": [
+       "answer",
+       "explanation",
+       "citations"
+      ],
+      "title": "Answer",
+      "type": "object"
+     }
+    }
+   },
+   "models": {
+    "answer": "stand-in"
+   },
+   "frozen": {
+    "manifest.json": {
+     "path": "datasets/finmultihopqa/frozen/manifest.json",
+     "sha256": "01ec668015b6739d743e8c10e0a2b4555a2dabf97ae648d09c3190fb97c89898"
+    },
+    "companies.json": {
+     "path": "datasets/finmultihopqa/frozen/companies.json",
+     "sha256": "690aa938f9bb12f8fed676be7f74edd47ba9b0d241f2aa1f1ce35444a20cb508"
+    },
+    "dev_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/dev_ids.json",
+     "sha256": "ff9fd6d59f4aa1eb1555e4a48fe9694adc2fcc00fa46bbd04893d384dd403e08"
+    },
+    "retrieval_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/retrieval_ids.json",
+     "sha256": "762833b85497839f47ac8ce2588a0b57184b7ff419a5933496338e55d23b1223"
+    },
+    "test_ids.json": {
+     "path": "datasets/finmultihopqa/frozen/test_ids.json",
+     "sha256": "61e4edb022ccfb9c455f2491cb7c3d5a1069eb8f9fbd41ee91a6bcc7d6888570"
+    }
+   },
+   "environment": {
+    "python": "3.12.15",
+    "packages": {
+     "anthropic": "2.20.0",
+     "selfgraph": "0.3.0",
+     "kuzu": "0.11.3",
+     "pydantic": "2.14.4",
+     "pandas": "3.1.2",
+     "pyarrow": "26.0.1",
+     "numpy": "2.5.5",
+     "fastapi": "0.168.0"
+    },
+    "uv_lock_sha256": "81b10714083d8eba1e1c1b4616b8a86f1520a115b999e889d7daeb3eb809d00d"
+   },
+   "retrieve_settings": null,
+   "engine_commits": [
+    "6193ce5b3b436cbe44d4ed887eecadf4d48c1c49"
+   ],
+   "engine_dirty": false,
+   "started_at": "2026-12-14T08:26:42+00:00",
+   "runs": 1,
+   "counts": {
+    "questions": 1948,
+    "answered": 1948,
+    "failed": 0,
+    "remaining": 0,
+    "invalid_citations_dropped": 0
+   },
+   "usage": {
+    "input_tokens": 11642351,
+    "output_tokens": 99348,
+    "cost_usd": 0.0
+   },
+   "this_run": {
+    "mode": "stand-in",
+    "replies_from_disk": 426,
+    "model_calls": 1522,
+    "not_cached": 0,
+    "paid_usd": 0.0,
+    "max_usd": null
+   },
+   "complete": true,
+   "stopped": null,
+   "updated_at": "2026-12-14T11:58:31+00:00"
+  }
+ }
+}
