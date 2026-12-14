@@ -2,17 +2,19 @@
 Run from the repository root: uv run python -m unittest discover -s engine/generation -t .
 No test touches the network: constructing the Anthropic SDK client fails the test.
 """
-import asyncio, json, shutil, tempfile, unittest
+import asyncio, json, os, shutil, tempfile, unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from engine.generation import context as C
-from engine.generation.generate import (STAND_IN_MODEL, Budget, BudgetExceeded, Generator, NotCached, api_client, cost_usd,
-                                        replay_client, stand_in_client)
-from engine.generation.tests.support import CORPUS, FM, IDS, PASSAGES, PRICED_MODEL, Transport, fake_client, retrieval
+from engine.generation.generate import (STAND_IN_MODEL, Budget, BudgetExceeded, Generator, NotCached, answer_transport, api_client,
+                                        claude_code_client, cost_usd, replay_client, stand_in_client)
+from engine.generation.tests.support import (CORPUS, FM, IDS, PASSAGES, PRICED_MODEL, Transport, claude_calls, fake_claude, fake_client,
+                                             retrieval)
 
 ANSWER_FIELDS = ["question_id", "dataset", "arm", "answer", "explanation", "citations", "passage_ids", "graph_paths",
-                 "cost_usd", "latency_ms", "input_tokens", "output_tokens"]
+                 "cost_usd", "latency_ms", "input_tokens", "output_tokens", "model", "transport"]
 
 
 class Offline(unittest.TestCase):
@@ -32,6 +34,11 @@ class Offline(unittest.TestCase):
 class Context(Offline):
     def test_header_is_the_contract_line(self):
         self.assertEqual(C.header(PASSAGES[1]), "[Company: DIS | Fiscal year: FY2023 | Form 10-K]")
+
+    def test_header_omits_unknown_fiscal_year(self):
+        unknown = dict(PASSAGES[1], fiscal_year=None)
+        self.assertEqual(C.header(unknown), "[Company: DIS | Form 10-K]")
+        self.assertNotIn("FYNone", C.passage_text(unknown))
 
     def test_passages_in_ranked_order_then_the_question(self):
         text, shown = C.build_context("  What changed?  ", [PASSAGES[3], PASSAGES[0]], 10_000)
@@ -112,6 +119,7 @@ class AnswerRecord(Offline):
         self.assertEqual(record["passage_ids"], IDS[:4])
         self.assertEqual((record["input_tokens"], record["output_tokens"]), (1000, 100))
         self.assertEqual(record["cost_usd"], 0.00015)               # 1,000 in at $0.10 and 100 out at $0.50 per million
+        self.assertEqual((record["model"], record["transport"]), (PRICED_MODEL, "api"))
         self.assertGreaterEqual(record["latency_ms"], 7)            # retrieval time plus model time
         self.assertIsInstance(record["latency_ms"], int)
         self.assertEqual(details, {"from_disk": False, "dropped_citations": [], "passages_shown": 4})
@@ -204,8 +212,93 @@ class Clients(Offline):
 
     def test_the_real_client_refuses_the_claude_code_transport(self):
         with mock.patch.dict("os.environ", {"CROSSHOLD_LLM_TRANSPORT": "claude-code"}):
-            with self.assertRaisesRegex(ValueError, "extraction only"):
-                api_client(PRICED_MODEL, self.tmp)
+            for make in (api_client, claude_code_client):
+                with self.assertRaisesRegex(ValueError, "extraction only.*CROSSHOLD_ANSWER_TRANSPORT=claude-code"):
+                    make(PRICED_MODEL, self.tmp)
+
+
+class ClaudeCode(Offline):
+    """Answers through `claude -p`, against a fake claude executable. The API client cannot be built (see Offline)."""
+
+    def setUp(self):
+        super().setUp()
+        self.bin = self.tmp / "bin"
+        env = {"CROSSHOLD_CLAUDE_BIN": str(fake_claude(self.bin)), "CROSSHOLD_CLAUDE_RETRIES": "0"}
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.cache = self.tmp / "cache"
+
+    def test_the_transport_is_chosen_explicitly(self):
+        self.assertEqual(answer_transport(env={}), "api")
+        self.assertEqual(answer_transport(env={"CROSSHOLD_ANSWER_TRANSPORT": "claude-code"}), "claude-code")
+        self.assertEqual(answer_transport("api", env={"CROSSHOLD_ANSWER_TRANSPORT": "claude-code"}), "api")
+        self.assertEqual(answer_transport(env={"CROSSHOLD_LLM_TRANSPORT": "claude-code"}), "api")   # extraction's variable
+        for value in ("claude", "codex", "API"):
+            with self.assertRaisesRegex(ValueError, "use api or claude-code"):
+                answer_transport(value)
+        with self.assertRaisesRegex(ValueError, "no list price"):
+            claude_code_client("some-unpriced-model", self.cache)
+
+    def test_same_request_as_the_api(self):
+        """Only the transport differs: system prompt, user text, schema, model and effort are byte for byte the same."""
+        sent = []
+
+        async def parse(**request):
+            sent.append(request)
+            return await Transport()(**request)
+
+        api = SimpleNamespace(messages=SimpleNamespace(parse=parse))
+        with mock.patch("anthropic.AsyncAnthropic", return_value=api):
+            self.ask(api_client("claude-sonnet-5-5", self.tmp / "api", effort="medium"), retrieval(IDS[:5]))
+        self.ask(claude_code_client("claude-sonnet-5-5", self.cache, effort="medium"), retrieval(IDS[:5]))
+        [request], [call] = sent, claude_calls(self.bin)
+        argv = call["argv"]
+        self.assertEqual(argv[argv.index("--system-prompt") + 1], request["system"])
+        self.assertEqual(call["stdin"], request["messages"][0]["content"])
+        self.assertEqual(argv[argv.index("--json-schema") + 1], json.dumps(request["output_format"].model_json_schema()))
+        self.assertEqual((argv[argv.index("--model") + 1], argv[argv.index("--effort") + 1]),
+                         (request["model"], request["output_config"]["effort"]))
+        self.assertEqual((request["model"], request["output_config"]["effort"], request["system"]), ("claude-sonnet-5-5", "medium", C.SYSTEM_PROMPT))
+        self.assertNotIn("ANTHROPIC_API_KEY", call["env"])
+
+    def test_record_usage_and_saved_reply_name_the_transport(self):
+        record, details = self.ask(claude_code_client(PRICED_MODEL, self.cache), retrieval(IDS[:3]))
+        self.assertEqual((record["model"], record["transport"], record["input_tokens"], details["from_disk"]),
+                         (PRICED_MODEL, "claude-code", 2500, False))
+        [row] = [json.loads(line) for line in (self.cache / "usage.jsonl").read_text().splitlines()]
+        self.assertEqual((row["transport"], row["model"]), ("claude-code", PRICED_MODEL))
+        [saved] = self.cache.glob("*/*.json")
+        self.assertEqual(json.loads(saved.read_text())["transport"], "claude-code")
+
+    def test_replies_are_replayed_only_by_the_transport_that_made_them(self):
+        first, _ = self.ask(claude_code_client(PRICED_MODEL, self.cache), retrieval(IDS[:3]))
+        with self.assertRaises(NotCached):
+            self.ask(replay_client(PRICED_MODEL, self.cache), retrieval(IDS[:3]))            # not as an API reply
+        replayed, details = self.ask(replay_client(PRICED_MODEL, self.cache, "claude-code"), retrieval(IDS[:3]))
+        self.assertEqual((replayed, details["from_disk"]), (first, True))
+        api, _ = self.ask(fake_client(self.cache, Transport()), retrieval(IDS[:3]))            # the API asks for itself
+        again, details = self.ask(claude_code_client(PRICED_MODEL, self.cache), retrieval(IDS[:3]))
+        self.assertEqual((api["transport"], again["transport"], details["from_disk"]), ("api", "claude-code", True))
+        self.assertEqual(len(claude_calls(self.bin)), 1)
+        self.assertEqual(len(list(self.cache.glob("*/*.json"))), 2)
+
+    def test_the_api_cache_key_is_unchanged(self):
+        from engine.extraction.llm import CachedAnthropic
+        plain = CachedAnthropic(PRICED_MODEL, self.cache, client=SimpleNamespace(messages=None))
+        self.assertEqual(fake_client(self.cache)._key("s", "u", C.Answer), plain._key("s", "u", C.Answer))
+        self.assertNotEqual(claude_code_client(PRICED_MODEL, self.cache)._key("s", "u", C.Answer), plain._key("s", "u", C.Answer))
+
+    def test_a_failed_call_costs_nothing_and_does_not_stop_the_next(self):
+        """claude -p bills no money, so a failure gives back its reservation instead of counting its worst case, and
+        llm.py's unknown-usage latch (armed only under extraction's BudgetedClient) does not stop the next call."""
+        fake_claude(self.bin, fail_on="What changed?")
+        client, budget = claude_code_client(PRICED_MODEL, self.cache), Budget(1.0)
+        with self.assertRaisesRegex(RuntimeError, "Rate limited"):
+            self.ask(client, retrieval(IDS[:3]), budget=budget)
+        self.assertEqual((budget.spent, budget.reserved, budget.paid_calls), (0.0, 0.0, 0))
+        record, _ = self.ask(client, retrieval(IDS[:3]), question="Something else?", budget=budget)
+        self.assertEqual((round(budget.spent, 6), budget.paid_calls), (record["cost_usd"], 1))
 
 
 class SpendingCap(Offline):

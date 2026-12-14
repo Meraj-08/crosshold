@@ -133,6 +133,25 @@ the retrieve function and the model are stand-ins, so the path runs offline and 
 model is called only with `--allow-api-calls` and a spending cap. The prompt, the context rule and a cost estimate
 are in [engine/generation/README.md](engine/generation/README.md).
 
+**The five arms on the subscription.** `--transport claude-code` (or `CROSSHOLD_ANSWER_TRANSPORT=claude-code`) sends
+the same request through headless `claude -p` on the signed-in Claude subscription instead of the API: no API key is
+used and nothing is charged; `--max-usd` then caps list-price-equivalent tokens. Every real arm of a split must use one
+model and one transport, and the runner refuses a mix. On the 360 `test` questions (use `SPLIT=dev` for the 90 tuning
+questions first), with the graph in `CROSSHOLD_STORE` and the vector index built:
+
+```bash
+export CROSSHOLD_STORE=kuzu:$PWD/.cache/graph/finmultihopqa-sub.kuzu   # the graph the three graph arms read
+for arm in vector vector_filtered selfgraph_stock hybrid hybrid_no_walk; do
+  case $arm in vector*) module=engine.hybrid.vector_arms ;; *) module=engine.hybrid.arms ;; esac
+  make answers SPLIT=test ARM=$arm RUN_ARGS="--retrieve $module:$arm --model claude-sonnet-5-5 \
+    --transport claude-code --allow-model-calls --max-usd 20 --concurrency 8"
+done
+```
+
+A run that stops (usage limit, interruption) is continued by the same command; throttled questions are asked again
+then, and declined ones with `--retry-failed` in `RUN_ARGS`. Without `--allow-model-calls` the same command replays the
+saved claude-code replies only. Details in [engine/generation/README.md](engine/generation/README.md).
+
 ## Score saved answers
 
 ```bash

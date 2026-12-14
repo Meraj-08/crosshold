@@ -103,28 +103,42 @@ def supported_paths(order: list[str], cands: dict[str, Candidate]) -> list[list[
     return out
 
 
-def _result(order: list[str], corpus: Corpus, paths: list, started: float, tokens: int) -> dict:
-    return {
-        "passage_ids": order,
-        "passages": [corpus.texts[p] for p in order],
+def ranked_context(question, dataset, ranked, corpus, top_k, token_budget, window_version):
+    """Apply the context budget after ranking. Whole parent passages remain the default."""
+    if window_version is not None:
+        from engine.hybrid.finrate_windows import select, validate
+
+        validate(dataset, window_version)
+        return select(question, ranked, corpus.rows, top_k, token_budget)
+    order, tokens = apply_budget(ranked, corpus.texts, top_k, token_budget)
+    return {"passage_ids": order, "passages": [corpus.texts[p] for p in order], "tokens": tokens}
+
+
+def _result(context, paths, started):
+    result = {
+        "passage_ids": context["passage_ids"],
+        "passages": context["passages"],
         "graph_paths": paths,
         "retrieval_ms": round((time.perf_counter() - started) * 1000, 1),
-        "tokens": tokens,
+        "tokens": context["tokens"],
     }
+    if "window_ids" in context:
+        result.update(window_ids=context["window_ids"], window_version=context["window_version"])
+    return result
 
 
-async def hybrid_retrieve(question, dataset, top_k, token_budget, *, graph, catalog, corpus, vector, config):
+async def hybrid_retrieve(question, dataset, top_k, token_budget, *, graph, catalog, corpus, vector, config, window_version=None):
     started = time.perf_counter()
     entries = find_entry_nodes(question, catalog)
     cands = await graph_candidates(graph, question, entries, catalog, corpus.meta, config.walk)
     vector_list = [p for p in ranked_passages(vector, question, dataset, config.vector_k) if p in corpus.texts]
     ranked = fused_order(vector_list, cands, config, top_k)
-    order, tokens = apply_budget(ranked, corpus.texts, top_k, token_budget)
-    paths = supported_paths(order, {c.passage_id: c for c in cands})
-    return _result(order, corpus, paths, started, tokens)
+    result = ranked_context(question, dataset, ranked, corpus, top_k, token_budget, window_version)
+    paths = supported_paths(result["passage_ids"], {c.passage_id: c for c in cands})
+    return _result(result, paths, started)
 
 
-async def stock_retrieve(question, dataset, top_k, token_budget, *, graph, corpus):  # noqa: ARG001
+async def stock_retrieve(question, dataset, top_k, token_budget, *, graph, corpus, window_version=None):  # noqa: ARG001
     started = time.perf_counter()
     res = await graph.retrieve(question, budget_tokens=token_budget)
     ranked: list[str] = []
@@ -134,8 +148,8 @@ async def stock_retrieve(question, dataset, top_k, token_budget, *, graph, corpu
         piece = corpus.piece_of_version.get(rec.id.split(":chunk:")[0])
         if piece is not None and passage_of(piece) not in ranked:
             ranked.append(passage_of(piece))
-    order, tokens = apply_budget(ranked, corpus.texts, top_k, token_budget)
-    returned = set(order)
+    result = ranked_context(question, dataset, ranked, corpus, top_k, token_budget, window_version)
+    returned = set(result["passage_ids"])
     names = {e.id: e.name for e in res.subgraph.entities}
     rels = {r.id: r for r in res.subgraph.relations}
     paths = []
@@ -147,7 +161,7 @@ async def stock_retrieve(question, dataset, top_k, token_budget, *, graph, corpu
             r = rels[rid]
             hop = Hop(names.get(r.from_entity, r.from_entity), r.type, names.get(r.to_entity, r.to_entity), hits[0])
             paths.append([hop.to_dict()])
-    return _result(order, corpus, paths, started, tokens)
+    return _result(result, paths, started)
 
 
 def make_retriever(
@@ -159,6 +173,7 @@ def make_retriever(
     allow_stand_in: bool = False,
     config: HybridConfig | None = None,
     namespace: str | None = None,
+    window_version: str | None = None,
 ) -> Callable[[str, str, int, int], dict]:
     """A retrieve(question, dataset, top_k, token_budget) function for one arm."""
     if arm not in ARMS:
@@ -175,11 +190,13 @@ def make_retriever(
 
             async def go():
                 graph = await rt.graph(store_kind(), dataset, namespace)
-                return await stock_retrieve(question, dataset, top_k, token_budget, graph=graph, corpus=corpus)
+                return await stock_retrieve(question, dataset, top_k, token_budget, graph=graph, corpus=corpus,
+                                            window_version=window_version)
 
             return rt.run(go())
 
         retrieve.__name__ = arm
+        retrieve.window_version = window_version
         return retrieve
 
     cfg = config or (HYBRID if arm == "hybrid" else HYBRID_NO_WALK)
@@ -199,12 +216,13 @@ def make_retriever(
             catalog = await rt.catalog(store_kind(), dataset, namespace)
             return await hybrid_retrieve(
                 question, dataset, top_k, token_budget,
-                graph=graph, catalog=catalog, corpus=corpus, vector=chosen[0], config=cfg,
+                graph=graph, catalog=catalog, corpus=corpus, vector=chosen[0], config=cfg, window_version=window_version,
             )
 
         return rt.run(go())
 
     retrieve.__name__ = arm
+    retrieve.window_version = window_version
     retrieve.stand_in = vector is not None and is_stand_in(vector)
     return retrieve
 
