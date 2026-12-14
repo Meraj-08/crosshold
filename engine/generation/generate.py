@@ -128,7 +128,14 @@ class Generator:
     async def answer_with_details(self, question, retrieval, arm, *, dataset, question_id=None):
         """(record, details). details: was the reply read from disk, which cited labels were dropped
         because they name no shown passage, and how many passages the model was shown."""
-        user, shown = build_context(question, resolve_passages(retrieval, self.corpus), self.context_budget, self.count)
+        if dataset == "finrate" and "window_version" in retrieval:
+            from engine.hybrid.finrate_windows import resolve, validate
+
+            validate(dataset, retrieval["window_version"])
+            passages = resolve(retrieval, self.corpus, self.context_budget)
+        else:
+            passages = resolve_passages(retrieval, self.corpus)
+        user, shown = build_context(question, passages, self.context_budget, self.count)
         saved = self._saved(user)
         from_disk = saved.exists() and not self.client.fresh
         worst = 0.0
@@ -161,4 +168,8 @@ class Generator:
                   "passage_ids": list(retrieval["passage_ids"]), "graph_paths": list(retrieval.get("graph_paths") or []),
                   "cost_usd": cost, "latency_ms": round(retrieval.get("retrieval_ms") or 0) + round(meta["seconds"] * 1000),
                   "input_tokens": usage["input_tokens"], "output_tokens": usage["output_tokens"]}
+        if dataset == "finrate" and "window_version" in retrieval:
+            audit = dict(zip(record["passage_ids"], retrieval["window_ids"], strict=True))
+            record.update(window_version=retrieval["window_version"], window_ids=retrieval["window_ids"],
+                          citation_window_ids=[audit[p] for p in citations])
         return record, {"from_disk": from_disk, "dropped_citations": dropped, "passages_shown": len(shown)}

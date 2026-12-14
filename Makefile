@@ -23,6 +23,18 @@ questions:     ## export question ids and text of the frozen slice to data/DATAS
 
 endif
 
+.PHONY: finrate-window-graph finrate-window-smoke
+finrate-window-graph:  ## SUPPLEMENTARY Fin-RATE, local Kuzu with deterministic facts only
+	$(MAKE) check DATASET=finrate
+	@test ! -e .cache/graph/finrate-v1-standin.kuzu
+	$(PY) -I -c 'import sys; sys.path.insert(0, "."); from engine.extraction.pilot import main; sys.exit(main())' \
+		--dataset finrate --ids all --stand-in --max-usd 1000 --store kuzu:.cache/graph/finrate-v1-standin.kuzu \
+		--out .cache/graph/finrate-v1-report
+
+finrate-window-smoke:  ## SUPPLEMENTARY Fin-RATE, five offline arms on dev and held-out splits
+	$(MAKE) check DATASET=finrate
+	$(PY) -I evaluation/finrate/window_smoke.py
+
 .PHONY: finrate-smoke
 finrate-smoke:
 	$(MAKE) check DATASET=finrate

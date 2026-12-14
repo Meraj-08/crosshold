@@ -31,7 +31,7 @@ def population(split, dr_only=False):
     return ids, tasks, read("gold_passages.json")
 
 
-def load(path, arm, wanted):
+def load(path, arm, wanted, window_version=None):
     records = {}
     with path.open(encoding="utf-8") as stream:
         for line in stream:
@@ -45,6 +45,15 @@ def load(path, arm, wanted):
                 ids = record[key]
                 if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
                     raise ValueError(f"invalid {key}")
+            if record.get("window_version") != window_version:
+                raise ValueError("window version mismatch")
+            if window_version:
+                by_parent = dict(zip(record["passage_ids"], record["window_ids"], strict=True))
+                if len(by_parent) != len(record["passage_ids"]) or any(
+                    not re.fullmatch(re.escape(pid) + r"@[0-9]+:[0-9]+", wid)
+                    for pid, wid in by_parent.items()
+                ) or record["citation_window_ids"] != [by_parent.get(pid) for pid in record["citations"]]:
+                    raise ValueError("invalid window audit mapping")
             for key in shared.COST_FIELDS:
                 n = record[key]
                 if type(n) not in (float, int) or not math.isfinite(n) or n < 0:
@@ -53,7 +62,7 @@ def load(path, arm, wanted):
     return records
 
 
-def score(split, arms, results=RESULTS, labels=None, dr_only=False):
+def score(split, arms, results=RESULTS, labels=None, dr_only=False, window_version=None):
     ids, tasks, gold = population(split, dr_only)
     if not arms or len(set(arms)) != len(arms) or not all(re.fullmatch("[a-z0-9_]{1,64}", a) for a in arms):
         raise ValueError("expected distinct arm names")
@@ -64,10 +73,16 @@ def score(split, arms, results=RESULTS, labels=None, dr_only=False):
               "split": split, "pipeline_check": all(standin), "k": 10,
               "bootstrap_reps": shared.BOOTSTRAP_REPS, "bootstrap_seed": shared.BOOTSTRAP_SEED,
               "groups": {}}
+    if window_version is not None:
+        from engine.hybrid.finrate_windows import validate
+
+        validate("finrate", window_version)
+        report["window_version"] = window_version
+        results = results / window_version / split
     rows = {}
     kinds = {**METRICS, **(shared.ANSWER_METRICS if labels else {})}
     for arm in arms:
-        records = load(results / arm / "answers.jsonl", arm, set(ids))
+        records = load(results / arm / "answers.jsonl", arm, set(ids), window_version)
         rows[arm] = {q: shared.score_question(q, gold[q], records.get(q), k=10) for q in ids}
         if labels:
             shared.apply_labels(labels, report, arm, records, rows[arm])
@@ -93,8 +108,9 @@ if __name__ == "__main__":
     parser.add_argument("--labels", type=Path, help="saved judge labels directory")
     parser.add_argument("--dr-only", action="store_true")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--window-version", help="opt in to supplementary versioned results")
     args = parser.parse_args()
-    result = score(args.split, args.arms, labels=args.labels, dr_only=args.dr_only)
+    result = score(args.split, args.arms, labels=args.labels, dr_only=args.dr_only, window_version=args.window_version)
     payload = json.dumps(result, indent=2, allow_nan=False) + "\n"
     if args.out:
         args.out.write_text(payload, encoding="utf-8")
