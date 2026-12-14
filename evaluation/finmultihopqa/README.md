@@ -53,13 +53,44 @@ from the benchmark ensemble.
 Select a snapshot with `JUDGE_ARGS="--model gpt-5.4-mini-2026-03-17"` for
 cache-only replay. The other supported snapshot is
 [`gpt-5.4-2026-03-05`](https://developers.openai.com/api/docs/models/gpt-5.4).
-New requests require OPENAI_API_KEY and both `--live` and `--cap-usd N` in
+New API requests require OPENAI_API_KEY and both `--live` and `--cap-usd N` in
 JUDGE_ARGS. The cap covers one invocation. Before each call the judge reserves
 the full standard input limit plus 256 output tokens ($0.301152 for mini),
 then charges actual usage at the configured rates. This can stop a run early.
-There are no automatic retries. Completed replies survive interruption.
+The API adapter does not retry. Completed replies survive interruption.
 Replay with the same settings to reuse them. Provider adapters supply a name,
 maximum request cost and a reply method returning text, token counts and cost.
+
+### Optional ChatGPT subscription judge
+
+With Codex CLI 0.164.0 on PATH, confirm `codex login status` says ChatGPT. The tested
+account rejected both `gpt-5.4-mini-2026-03-17` and `gpt-5.4-mini`. It accepted
+`gpt-5.6-luna`, an **alternate, unofficial judge**. The CLI JSON events did not
+report a separate backend snapshot. Labels record the explicit `-m` selection.
+There is no automatic fallback to another model or the OpenAI API.
+
+From the repository containing the five saved dev answer files and the benchmark parquet:
+
+```sh
+CROSSHOLD_JUDGE_TRANSPORT=codex make judge SPLIT=dev \
+  ARMS="vector vector_filtered selfgraph_stock hybrid hybrid_no_walk" \
+  JUDGE_ARGS="--model gpt-5.6-luna --live --cap-usd 0.01 --workers 2"
+```
+
+Each uncached verdict uses the signed-in ChatGPT subscription and records USD 0 in
+API charges. The positive cap remains required for live calls. It does not limit
+subscription quota. The child environment excludes API keys. Each ephemeral,
+read-only process receives the rubric and blind triple via a temporary instructions
+file, with stdin closed, a strict output schema, approval prompts disabled and tool
+events rejected. Temporary files are removed when the process finishes.
+
+Use 1–4 workers (default 2). A transient rate limit pauses new calls with shared
+backoff of 15, 30 and 60 seconds plus jitter. A quota error stops the run. Rerun
+the same command to resume. For cache-only replay omit `--live --cap-usd 0.01`.
+The same seed, prompt hash and triple keys apply. The subscription cache, labels
+and `manifest-dev.json` live under `.judge/codex/<model>/<prompt hash>/` to keep
+API and CLI provenance distinct. Pass the printed `--labels-dir` to the scorer.
+Set the same transport for `make eval` replay with the same judge model.
 
 ## Commands
 

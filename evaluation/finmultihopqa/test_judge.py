@@ -36,7 +36,7 @@ class Fake:
         return json.dumps(reply), 25, 15, Decimal("0.01")
 
 
-class JudgeTests(unittest.TestCase):
+class JudgeFixture(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -67,6 +67,8 @@ class JudgeTests(unittest.TestCase):
     def summarize(self):
         return score.score("test", self.args.arms, self.root, FROZEN, labels_dir=self.labels)
 
+
+class JudgeTests(JudgeFixture):
     def test_blind_dedup_seed_and_replay(self):
         self.evaluate()
         self.assertEqual(len(self.model.calls), 2)
@@ -147,3 +149,126 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(result["judge"]["model"], "offline")
         self.assertEqual(rows["hidden_two"][IDS[0]]["values"]["answer_score"], 0)
         self.assertEqual(rows["hidden_one"][IDS[0]]["values"]["answer_score"], 10)
+
+
+# A real subprocess with no network, using a temporary executable instead of a Codex installation.
+MOCK_CODEX = r"""
+import json, os, sys
+from pathlib import Path
+
+root = Path(__file__).parent
+args = sys.argv[1:]
+assert "OPENAI_API_KEY" not in os.environ and "CODEX_API_KEY" not in os.environ
+if args == ["login", "status"]:
+    print("Logged in using " + ("API key" if (root / "api").exists() else "ChatGPT"))
+    sys.exit(0)
+assert args[0] == "exec" and args[args.index("-m")+1] == "gpt-5.6-luna"
+assert args[args.index("--sandbox")+1] == "read-only"
+assert all(x in args for x in ["--ephemeral", "--ignore-user-config", "approval_policy=\"never\"",
+                               "shell_tool", "apps", "hooks", 'web_search="disabled"'])
+assert sys.stdin.read() == "" and not any("reference" in arg for arg in args)
+path = Path(json.loads(next(a.split("=", 1)[1] for a in args if a.startswith("model_instructions_file="))))
+assert path.parent.resolve() == Path.cwd()
+rubric, data = path.read_text().split("\n\n")
+item = json.loads(data)
+assert set(item) == {"question", "candidate", "reference"}
+assert "hidden_" not in data and "secret-id" not in data
+schema = json.loads(Path(args[args.index("--output-schema")+1]).read_text())
+assert set(schema["required"]) == {"label", "score", "reason"} and not schema["additionalProperties"]
+with (root / "calls").open("a") as f:
+    print(item["question"], file=f)
+if (root / "quota").exists():
+    print("usage_limit_reached", file=sys.stderr)
+    sys.exit(1)
+if (root / "limit").exists():
+    (root / "limit").unlink()
+    print("429 rate limit", file=sys.stderr)
+    sys.exit(1)
+if item["question"] == "Q2" and (root / "fail").exists():
+    print("model_not_found", file=sys.stderr)
+    sys.exit(1)
+if (root / "tool").exists():
+    print(json.dumps({"type":"item.started","item":{"type":"command_execution"}}))
+if (root / "wrong").exists():
+    print(json.dumps({"type":"turn.started","model":"another-model"}))
+print(json.dumps({"type":"turn.completed","usage":{"input_tokens":42,"output_tokens":7}}))
+Path(args[args.index("-o")+1]).write_text(json.dumps({"label":"Correct","score":10,"reason":"Fixture."}))
+"""
+
+
+class CodexTests(JudgeFixture):
+    def configure(self, workers=2):
+        import os
+
+        binary = self.root / "codex"
+        binary.write_text("#!" + sys.executable + "\n" + MOCK_CODEX)
+        binary.chmod(0o700)
+        with patch.dict(os.environ, {"PATH": str(self.root), "CROSSHOLD_JUDGE_TRANSPORT": "codex",
+                                     "OPENAI_API_KEY": "must-be-removed", "CODEX_API_KEY": "must-be-removed"}):
+            self.model = judge["select_provider"]("gpt-5.6-luna", workers)
+        # Use a separate root so the mocked executable cannot collide with the transport directory.
+        self.labels = self.root / "private-results" / "codex" / self.model.name / self.labels.name
+
+    def evaluate(self):
+        judge["run"](self.args, self.model, self.source, self.root / "private-results")
+
+    def test_resume_after_failed_window_and_cache_only_replay(self):
+        self.configure()
+        self.assertEqual(self.labels.name, "522dfc3008e3e8d543053e128c6d5deff83cb5693df433f96bc188282d0356a8")
+        (self.root / "fail").touch()
+        with self.assertRaisesRegex(RuntimeError, "No fallback"):
+            self.evaluate()
+        self.assertEqual(len(list((self.labels / "cache").glob("*.json"))), 1)
+        self.assertFalse((self.labels / "hidden_one/test.json").exists())
+        (self.root / "fail").unlink()
+        self.evaluate()
+        self.assertEqual(sorted((self.root / "calls").read_text().splitlines()), ["Q1", "Q2", "Q2"])
+        self.args.live, self.args.cap_usd = False, Decimal(0)
+        (self.root / "codex").unlink()
+        self.evaluate()
+        result, _ = self.summarize()
+        manifest = json.loads((self.labels / "manifest-test.json").read_text())
+        self.assertEqual(manifest["judge"], result["judge"])
+        for entry in [*json.loads((self.labels / "hidden_two/test.json").read_text())["labels"].values(),
+                      manifest["judge"]]:
+            self.assertEqual((entry["model"], entry["transport"], entry["billing"]),
+                             ("gpt-5.6-luna", "codex", "subscription"))
+        cached = json.loads(next((self.labels / "cache").glob("*.json")).read_text())
+        self.assertEqual((cached["cost_usd"], cached["input_tokens"], cached["output_tokens"]), ("0", 42, 7))
+
+    def test_live_and_login_guards(self):
+        self.configure()
+        self.args.live = False
+        with self.assertRaisesRegex(ValueError, "live"):
+            self.evaluate()
+        self.args.live, self.args.cap_usd = True, Decimal(0)
+        with self.assertRaisesRegex(ValueError, "cap"):
+            self.evaluate()
+        self.args.cap_usd = Decimal("0.01")
+        (self.root / "api").touch()
+        with self.assertRaisesRegex(RuntimeError, "ChatGPT login"):
+            self.evaluate()
+        self.assertFalse((self.root / "calls").exists())
+
+    def test_rate_limit_then_success(self):
+        self.configure(1)
+        (self.root / "limit").touch()
+        with patch("codex_judge.time.monotonic", side_effect=range(0, 1000, 10)), patch("codex_judge.time.sleep") as pause:
+            self.evaluate()
+        pause.assert_called()
+        self.assertEqual(len((self.root / "calls").read_text().splitlines()), 3)
+
+    def test_quota_exhaustion_stops_without_retry(self):
+        self.configure(1)
+        (self.root / "quota").touch()
+        with self.assertRaisesRegex(RuntimeError, "quota resets"):
+            self.evaluate()
+        self.assertEqual(len((self.root / "calls").read_text().splitlines()), 1)
+
+    def test_reject_tools_and_wrong_model(self):
+        self.configure(1)
+        for flag, message in [("wrong", "different model"), ("tool", "tool event")]:
+            (self.root / flag).touch()
+            with self.assertRaisesRegex(RuntimeError, message):
+                self.evaluate()
+            (self.root / flag).unlink()

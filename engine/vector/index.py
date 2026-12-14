@@ -2,10 +2,13 @@
 
 Chunks
     Each passage is cut with the shared splitting rule (engine/extraction/prepare.py, split_offsets) at
-    CHUNK_CHARS effective characters, about 400 tokens, so a chunk fits the embedding model's 512-token
-    window instead of being truncated. Every chunk is indexed as the shared header line, a newline and
-    an exact slice of the passage text: the same text every system indexes (contracts section 1).
-    Chunks are internal: search returns benchmark passage ids, each passage scored by its best chunk.
+    CHUNK_CHARS effective characters, then bounded by tokens: a chunk whose indexed text is longer than
+    MAX_CHUNK_TOKENS (the embedding model's 512-token window, counted with the model's own tokenizer,
+    special tokens included) is cut again at a smaller character budget until it fits, so no chunk is
+    truncated by the model. Number-heavy tables run well past 400 tokens per 1,600 characters. Every chunk
+    is indexed as the shared header line, a newline and an exact slice of the passage text: the same text
+    every system indexes (contracts section 1). Chunks are internal: search returns benchmark passage ids,
+    each passage scored by its best chunk.
 
 Dense
     EMBED_MODEL through fastembed (ONNX, local, no API call, no spend). Vectors are L2-normalised, so
@@ -17,8 +20,8 @@ Keyword
 
 Storage
     .cache/vector/<dataset>/<model slug>/: embeddings.npy, chunks.jsonl and meta.json. meta.json holds
-    the corpus checksum, the model, the chunk size and the build time; an index whose corpus checksum
-    differs from the current corpus is never used.
+    the corpus checksum, the model, the chunk size and token limit, the longest chunk in tokens and the
+    build time; an index whose corpus checksum differs from the current corpus is never used.
 """
 from __future__ import annotations
 
@@ -35,7 +38,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine.extraction.prepare import header, split_offsets
+from engine.extraction.prepare import effective_len, header, split_offsets
 from engine.graph.entry import content_tokens
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,7 +46,9 @@ EMBED_MODEL = os.environ.get("CROSSHOLD_EMBED_MODEL", "BAAI/bge-base-en-v1.5")
 # bge v1.5 retrieval instruction, added to queries only (the model card's recommendation)
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 CHUNK_CHARS = 1600
-INDEX_VERSION = 1
+MAX_CHUNK_TOKENS = 512  # the embedding model's window; longer input is truncated by the model
+MIN_CHUNK_CHARS = 64    # floor of the re-split: a piece this short is kept even if it is over the limit
+INDEX_VERSION = 2
 BATCH = 32
 
 
@@ -51,12 +56,12 @@ def data_root() -> Path:
     return Path(os.environ.get("CROSSHOLD_ROOT") or ROOT)
 
 
-def corpus_path(dataset: str) -> Path:
-    return data_root() / "data" / dataset / "corpus.jsonl"
+def corpus_path(dataset: str, root: Path | None = None) -> Path:
+    return (root or data_root()) / "data" / dataset / "corpus.jsonl"
 
 
-def index_dir(dataset: str, model: str = EMBED_MODEL) -> Path:
-    return data_root() / ".cache" / "vector" / dataset / model.replace("/", "__")
+def index_dir(dataset: str, model: str = EMBED_MODEL, root: Path | None = None) -> Path:
+    return (root or data_root()) / ".cache" / "vector" / dataset / model.replace("/", "__")
 
 
 def model_cache_dir() -> str:
@@ -85,17 +90,41 @@ class Chunk:
     text: str  # header line + newline + exact slice of the passage text
 
 
-def chunk_corpus(rows: list[dict], max_chars: int = CHUNK_CHARS) -> list[Chunk]:
+def _chunk_text(head: str, piece: str) -> str:
+    return f"{head}\n{piece.strip()}"
+
+
+def _bounded_offsets(text: str, head: str, max_chars: int, count_tokens, max_tokens: int) -> list[tuple[int, int]]:
+    """split_offsets, then every piece whose chunk text is over max_tokens cut again at a smaller budget."""
+    bounds = split_offsets(text, max_chars)
+    if count_tokens is None:
+        return bounds
+    out: list[tuple[int, int]] = []
+    for (start, end), tokens in zip(bounds, count_tokens([_chunk_text(head, text[s:e]) for s, e in bounds])):
+        length = effective_len(text[start:end])
+        if tokens <= max_tokens or length <= MIN_CHUNK_CHARS:
+            out.append((start, end))
+            continue
+        # a budget scaled to the piece's tokens per character, always below its length so it is cut
+        smaller = max(MIN_CHUNK_CHARS, min(length - 1, length * max_tokens * 9 // (tokens * 10)))
+        out += [(start + s, start + e) for s, e in _bounded_offsets(text[start:end], head, smaller, count_tokens, max_tokens)]
+    return out
+
+
+def chunk_corpus(rows: list[dict], max_chars: int = CHUNK_CHARS, count_tokens=None,
+                 max_tokens: int = MAX_CHUNK_TOKENS) -> list[Chunk]:
+    """Chunks of every passage, in passage-id order. count_tokens (list of chunk texts -> list of token counts, the
+    embedding model's own count of the full indexed text) bounds each chunk by max_tokens; without it, by characters only."""
     chunks: list[Chunk] = []
     for row in sorted(rows, key=lambda r: r["passage_id"]):
         head = header(row["company"], row.get("fiscal_year"), row.get("filing_type"))
         text = row["text"]
         n = 0
-        for start, end in split_offsets(text, max_chars):
+        for start, end in _bounded_offsets(text, head, max_chars, count_tokens, max_tokens):
             piece = text[start:end]
             if not piece.strip() and n > 0:
                 continue
-            chunks.append(Chunk(row["passage_id"], n, row["company"], row.get("fiscal_year"), f"{head}\n{piece.strip()}"))
+            chunks.append(Chunk(row["passage_id"], n, row["company"], row.get("fiscal_year"), _chunk_text(head, piece)))
             n += 1
     return chunks
 
@@ -137,6 +166,7 @@ class Embedder:
 
     _lock = threading.Lock()
     _models: dict[str, object] = {}
+    _counters: dict[str, object] = {}
 
     def __init__(self, model: str = EMBED_MODEL) -> None:
         self.model_name = model
@@ -155,6 +185,21 @@ class Embedder:
             vecs = np.asarray(list(model.embed(texts, batch_size=batch_size)), dtype=np.float32)
         norms = np.linalg.norm(vecs, axis=1, keepdims=True)
         return vecs / np.maximum(norms, 1e-12)
+
+    def count_tokens(self, texts: list[str]) -> list[int]:
+        """Tokens per text as the model reads it before truncation: special tokens included, no padding.
+        Counted with a copy of the model's own tokenizer (fastembed truncates and pads the one it embeds with)."""
+        model = self._model()
+        with self._lock:
+            if self.model_name not in self._counters:
+                from tokenizers import Tokenizer
+
+                tokenizer = Tokenizer.from_str(model.model.tokenizer.to_str())
+                tokenizer.no_truncation()
+                tokenizer.no_padding()
+                self._counters[self.model_name] = tokenizer
+            tokenizer = self._counters[self.model_name]
+        return [len(e.ids) for e in tokenizer.encode_batch(texts)]
 
     def query(self, text: str) -> np.ndarray:
         return self.embed([QUERY_PREFIX + text])[0]
@@ -183,16 +228,20 @@ class VectorIndex:
         return self.vectors @ self.embedder.query(query)
 
 
-def build(dataset: str, model: str = EMBED_MODEL, log=lambda m: print(m, file=sys.stderr)) -> dict:
-    """Embed every chunk of the corpus and write the index. Returns its meta (recorded by make ingest)."""
-    corpus = corpus_path(dataset)
+def build(dataset: str, model: str = EMBED_MODEL, log=lambda m: print(m, file=sys.stderr), *, root: Path | None = None) -> dict:
+    """Embed every chunk of the corpus and write the index. Returns its meta (recorded by make ingest).
+    root: where data/ and .cache/ are; default data_root() (CROSSHOLD_ROOT or the repository)."""
+    root = Path(root) if root is not None else None
+    corpus = corpus_path(dataset, root)
     if not corpus.is_file():
         raise FileNotFoundError(f"missing {corpus}: run `make freeze DATASET={dataset}` first")
     started = time.perf_counter()
-    chunks = chunk_corpus(read_corpus(corpus))
-    log(f"vector index {dataset}: embedding {len(chunks)} chunks with {model} (local, no API call)")
-    vectors = Embedder(model).embed([c.text for c in chunks])
-    out = index_dir(dataset, model)
+    embedder = Embedder(model)
+    chunks = chunk_corpus(read_corpus(corpus), count_tokens=embedder.count_tokens)
+    longest = max(embedder.count_tokens([c.text for c in chunks]), default=0)
+    log(f"vector index {dataset}: embedding {len(chunks)} chunks with {model} (local, no API call), longest {longest} tokens")
+    vectors = embedder.embed([c.text for c in chunks])
+    out = index_dir(dataset, model, root)
     out.mkdir(parents=True, exist_ok=True)
     np.save(out / "embeddings.npy", vectors)
     with open(out / "chunks.jsonl", "w") as f:
@@ -200,7 +249,8 @@ def build(dataset: str, model: str = EMBED_MODEL, log=lambda m: print(m, file=sy
             f.write(json.dumps({"passage_id": c.passage_id, "n": c.n, "company": c.company,
                                 "fiscal_year": c.fiscal_year, "text": c.text}) + "\n")
     meta = {"version": INDEX_VERSION, "dataset": dataset, "model": model, "dim": int(vectors.shape[1]),
-            "chunk_chars": CHUNK_CHARS, "chunks": len(chunks), "passages": len({c.passage_id for c in chunks}),
+            "chunk_chars": CHUNK_CHARS, "max_chunk_tokens": MAX_CHUNK_TOKENS, "longest_chunk_tokens": longest,
+            "chunks": len(chunks), "passages": len({c.passage_id for c in chunks}),
             "corpus_sha256": sha256(corpus), "query_prefix": QUERY_PREFIX,
             "build_seconds": round(time.perf_counter() - started, 1), "cost_usd": 0.0}
     (out / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
@@ -223,7 +273,7 @@ def load(dataset: str, model: str = EMBED_MODEL, *, auto_build: bool = True) -> 
         current = sha256(corpus_path(dataset)) if corpus_path(dataset).is_file() else None
         meta = json.loads(meta_file.read_text()) if meta_file.is_file() else None
         stale = (meta is None or meta.get("corpus_sha256") != current or meta.get("version") != INDEX_VERSION
-                 or meta.get("chunk_chars") != CHUNK_CHARS)
+                 or meta.get("chunk_chars") != CHUNK_CHARS or meta.get("max_chunk_tokens") != MAX_CHUNK_TOKENS)
         if stale:
             if not auto_build:
                 raise RuntimeError(f"no current vector index for {dataset}: run `make vector-index DATASET={dataset}`")

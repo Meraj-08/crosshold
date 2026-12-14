@@ -1,7 +1,9 @@
 """A transport for CachedAnthropic that runs each request through headless Claude Code (`claude -p`).
 
-Selected with CROSSHOLD_LLM_TRANSPORT=claude-code. It bills the signed-in Claude subscription instead of an API key,
-so no ANTHROPIC_API_KEY is needed. Everything above the transport is unchanged: the cache key (model, effort,
+Selected with CROSSHOLD_LLM_TRANSPORT=claude-code, for extraction only: engine/extraction/pilot.py passes it to
+CachedAnthropic, and answer generation refuses the variable. It bills the signed-in Claude subscription instead of an API key,
+so no ANTHROPIC_API_KEY is needed; ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN are removed from the child's environment
+so a key set in the shell is never billed. Everything above the transport is unchanged: the cache key (model, effort,
 system prompt, user text, output schema), the saved replies, the usage log, the budget cap and the reports. Costs
 in those reports are list-price equivalents of the tokens used, not charges.
 
@@ -28,6 +30,8 @@ from types import SimpleNamespace
 from pydantic import BaseModel, ValidationError
 
 TIMEOUT_S = float(os.environ.get("CROSSHOLD_CLAUDE_TIMEOUT", "600"))
+# With either of these set, claude -p bills the API key instead of the subscription: the child never sees them.
+API_CREDENTIALS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 
 class ClaudeCodeError(RuntimeError):
@@ -55,12 +59,14 @@ class _Messages:
             prompt = Path(cwd) / ".prompt"
             prompt.write_text(user)
             with prompt.open("rb") as stdin:
-                proc = await asyncio.create_subprocess_exec(*args, cwd=cwd, stdin=stdin,
+                env = {k: v for k, v in os.environ.items() if k not in API_CREDENTIALS}
+                proc = await asyncio.create_subprocess_exec(*args, cwd=cwd, stdin=stdin, env=env,
                                                             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
                 try:
                     out, err = await asyncio.wait_for(proc.communicate(), TIMEOUT_S)
                 except asyncio.TimeoutError:
                     proc.kill()
+                    await proc.wait()
                     raise ClaudeCodeError(f"claude -p timed out after {TIMEOUT_S:.0f} s")
         if proc.returncode != 0 and not out:
             raise ClaudeCodeError(f"claude -p exited {proc.returncode}: {err.decode()[-400:]}")
