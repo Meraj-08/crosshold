@@ -169,6 +169,36 @@ On the 200-question sample: `paper_rag_bm25` 31.0, `paper_rag` 16.5, `hybrid` 10
   be post hoc on these questions and must be labelled so.
 - Cost of this comparison at list price, on the subscription (not charged): answers $157.06, judge $115.13.
 
+## Cross-family check of the paper comparison (100 questions)
+
+We kept the five sets of Claude Sonnet 5.5 answers fixed and changed the judge to
+OpenAI `gpt-5.6-luna` through Codex. We used the same hash-pinned Fin-RATE paper
+prompt as in the preceding comparison. This is a single supplementary judge.
+The [summary](paper_comparison_retrieval_codex.json) records the 100 IDs sampled
+with seed 20261213 from the 200 BM25+R questions, per-task counts and intervals.
+
+| Arm | Correct / 100 | Accuracy (95% Wilson CI) | Arm minus hybrid, percentage points (95% paired bootstrap CI) | Untagged |
+| --- | ---: | ---: | ---: | ---: |
+| BM25+R (`paper_rag_bm25`) | 26 | 26% [18.40, 35.37] | **+16 [+7, +25]** | 0 |
+| VF+R (`paper_rag`) | 11 | 11% [6.25, 18.63] | +1 [−6, +8] | 0 |
+| `hybrid` | 10 | 10% [5.52, 17.44] | Reference | 0 |
+| `vector_filtered` | 9 | 9% [4.81, 16.23] | −1 [−6, +3] | 1 |
+| `vector` | 4 | 4% [1.57, 9.84] | **−6 [−11, −2]** | 0 |
+
+BM25+R led hybrid, and hybrid led plain vector. The intervals for VF+R and
+filtered vector both include zero. Bold intervals exclude zero across 2,000
+paired question resamples per comparison (base seed 20261213, no adjustment
+for multiple comparisons). The preceding Opus results cover 200 questions.
+Without Opus verdicts for these same 100 IDs, differences between the two
+samples cannot be attributed to judge choice.
+
+All 500 answers were nonblank. They produced 482 distinct prompts and 15
+identical re-asks after rubric checks. One filtered-vector answer received
+FAILURE twice with all four key points missing and no valid primary error
+tag. We retained FAILURE in the denominator and marked it UNTAGGED under the
+[bounded re-ask rule](../../evaluation/finrate/README.md#cross-family-check-of-the-paper-comparison).
+The private audit records the affected question, arm and both replies.
+
 ## Reading
 
 - Keyword fusion and reranking are what matter here: `vector_filtered` and both hybrids (whose vector list is the
