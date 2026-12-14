@@ -284,18 +284,7 @@
 /* ---- how it works: a five-step trace ---- */
 .l-how-head { margin-bottom: 48px; }
 .l-pipe { overflow: hidden; background: #fff; border: 1px solid var(--l-line); border-radius: 28px; box-shadow: 0 40px 80px -56px rgba(17, 26, 51, 0.35); }
-.l-pipe-tabs { display: flex; align-items: center; gap: 6px; padding: 14px 18px 0 14px; border-bottom: 1px solid var(--l-line); }
-.l-pipe-tabs > button[role='tab'] { position: relative; display: flex; flex: 1; align-items: baseline; gap: 10px; padding: 14px 14px 20px; font-size: 16px; font-weight: 600; color: var(--l-faint); text-align: left; transition: color 0.2s; }
-.l-pipe-tabs > button[role='tab']:hover, .l-pipe-tabs > button.on { color: var(--l-ink); }
-.l-pipe-n { font-family: var(--mono); font-size: 12px; font-weight: 600; }
-.l-pipe-tabs > button.on .l-pipe-n, .l-pipe-tabs > button.done .l-pipe-n { color: var(--l-brand); }
-.l-pipe-bar { position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; overflow: hidden; background: transparent; }
-.l-pipe-tabs > button.done .l-pipe-bar { background: var(--l-brand-wash); }
-.l-pipe-tabs > button.on .l-pipe-bar { background: var(--l-brand); }
-.l-pipe-bar.run { background: var(--l-line) !important; }
-.l-pipe-bar.run::after { content: ''; position: absolute; inset: 0; transform-origin: left; background: var(--l-brand); animation: l-fill var(--ms) linear forwards; }
 @keyframes l-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.l-pipe-tabs .l-icon { flex: none; margin: 0 0 8px 6px; }
 .l-pipe-body { display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr); min-height: 520px; }
 .l-pipe-text { padding: 44px 40px; animation: l-fade 0.45s ease both; }
 .l-pipe-text h3 { margin: 0; font-family: var(--l-serif); font-size: 34px; font-weight: 500; line-height: 1.1; letter-spacing: -0.015em; font-variation-settings: 'opsz' 48; }
@@ -374,8 +363,6 @@
   .l-pipe-art { border-left: 0; border-top: 1px solid var(--l-line); }
 }
 @media (max-width: 640px) {
-  .l-pipe-tabs { gap: 0; padding: 6px 6px 0; overflow-x: auto; }
-  .l-pipe-tabs > button[role='tab'] { flex: none; padding: 12px 10px 16px; font-size: 14px; }
   .l-pipe-text { padding: 28px 22px; }
   .l-pipe-text h3 { font-size: 27px; }
   .l-pipe-art { padding: 22px 14px; }
@@ -554,4 +541,35 @@
 .iso-row { max-width: 300px; margin: 6px auto 0; }
 @media (max-width: 640px) {
   .l-art-iso .iso-scene { width: calc(100% + 36px); margin: 0 -18px; }
+}
+
+/* ---- how it works: the stepper along the bottom ---- */
+.l-steps { display: flex; align-items: stretch; gap: 8px; padding: 14px 16px 16px; background: #fff; border-top: 1px solid var(--l-line); }
+.l-step { position: relative; display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 18px 12px 12px; text-align: left; border-radius: 14px; transition: background 0.2s; }
+.l-step:hover { background: var(--l-tile); }
+.l-step.on { background: var(--l-brand-wash); }
+.l-step-bar { position: absolute; top: 8px; left: 12px; right: 12px; height: 3px; overflow: hidden; background: var(--l-line); border-radius: 2px; }
+.l-step.done .l-step-bar, .l-step.on .l-step-bar { background: var(--l-brand); }
+.l-step.on .l-step-bar.run { background: #d6daff; }
+.l-step-bar.run::after { content: ''; position: absolute; inset: 0; transform-origin: left; background: var(--l-brand); border-radius: 2px; animation: l-fill var(--ms) linear forwards; }
+.l-step-n { display: grid; flex: none; place-items: center; width: 30px; height: 30px; font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--l-faint); background: #fff; border: 1px solid var(--l-line); border-radius: 9px; transition: all 0.2s; }
+.l-step.done .l-step-n { color: var(--l-brand); border-color: #c9cefd; }
+.l-step.on .l-step-n { color: #fff; background: var(--l-brand); border-color: var(--l-brand); box-shadow: 0 6px 14px -6px rgba(79, 91, 240, 0.7); }
+.l-step-label { display: grid; gap: 1px; min-width: 0; }
+.l-step-label b { font-size: 15px; font-weight: 650; color: var(--l-soft); }
+.l-step-label small { overflow: hidden; font-size: 12.5px; color: var(--l-faint); white-space: nowrap; text-overflow: ellipsis; }
+.l-step.on .l-step-label b { color: var(--l-ink); }
+.l-step.on .l-step-label small { color: var(--l-brand-ink); }
+.l-step:focus-visible { outline: 2px solid var(--l-brand); outline-offset: 2px; }
+.l-steps-play { flex: none; align-self: center; margin-left: 4px; }
+@media (max-width: 980px) {
+  .l-step-label small { display: none; }
+}
+@media (max-width: 640px) {
+  .l-steps { gap: 4px; padding: 10px 8px 12px; }
+  .l-step { flex-direction: column; gap: 6px; padding: 16px 2px 8px; text-align: center; }
+  .l-step-bar { left: 6px; right: 6px; }
+  .l-step-n { width: 26px; height: 26px; font-size: 12px; }
+  .l-step-label b { font-size: 12px; }
+  .l-steps-play { display: none; }
 }

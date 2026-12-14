@@ -352,6 +352,7 @@ const PIPE = [
   {
     id: 'read',
     label: 'Read',
+    hint: 'filings into facts',
     title: 'Read every filing once',
     text: 'A model reads every passage of every 10-K and notes the companies, assets and deals it names.',
     spec: [
@@ -363,6 +364,7 @@ const PIPE = [
   {
     id: 'link',
     label: 'Link',
+    hint: 'facts into a graph',
     title: 'Link the facts into a graph',
     text: 'The facts become one graph, and every edge keeps the passage it came from.',
     spec: [
@@ -373,6 +375,7 @@ const PIPE = [
   {
     id: 'scope',
     label: 'Scope',
+    hint: 'only what is asked',
     title: 'Narrow to what the question names',
     text: 'Search runs only inside the companies and years the question names.',
     spec: [
@@ -384,6 +387,7 @@ const PIPE = [
   {
     id: 'walk',
     label: 'Walk',
+    hint: 'follow the link',
     title: 'Walk the graph between them',
     text: 'From those companies, the walk follows relations to the bridge between them.',
     spec: [
@@ -395,6 +399,7 @@ const PIPE = [
   {
     id: 'answer',
     label: 'Answer',
+    hint: 'cite every claim',
     title: 'Answer only from what it found',
     text: 'Claude answers from the top passages, cites each claim, and says which part is missing when one is.',
     spec: [
@@ -647,27 +652,6 @@ function HowItWorks() {
         </Reveal>
         <Reveal delay={80}>
           <div className="l-pipe" ref={ref}>
-            <div className="l-pipe-tabs" role="tablist">
-              {PIPE.map((s, k) => (
-                <button
-                  key={s.id}
-                  role="tab"
-                  aria-selected={k === i}
-                  className={k === i ? 'on' : k < i ? 'done' : ''}
-                  onClick={() => {
-                    setI(k)
-                    setPlaying(false)
-                  }}
-                >
-                  <span className="l-pipe-n">0{k + 1}</span>
-                  {s.label}
-                  <span className={'l-pipe-bar' + (k === i && playing && seen ? ' run' : '')} style={{ ['--ms' as string]: STEP_MS + 'ms' }} />
-                </button>
-              ))}
-              <button className="l-icon" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
-                {playing ? <Pause size={15} /> : <Play size={15} />}
-              </button>
-            </div>
             <div className="l-pipe-body">
               <div className="l-pipe-text" key={'t' + step.id}>
                 <h3>{step.title}</h3>
@@ -684,6 +668,30 @@ function HowItWorks() {
               <div className="l-pipe-art" key={'a' + step.id}>
                 <Art />
               </div>
+            </div>
+            <div className="l-steps" role="tablist" aria-label="Steps">
+              {PIPE.map((s, k) => (
+                <button
+                  key={s.id}
+                  role="tab"
+                  aria-selected={k === i}
+                  className={'l-step' + (k === i ? ' on' : k < i ? ' done' : '')}
+                  onClick={() => {
+                    setI(k)
+                    setPlaying(false)
+                  }}
+                >
+                  <span className={'l-step-bar' + (k === i && playing && seen ? ' run' : '')} style={{ ['--ms' as string]: STEP_MS + 'ms' }} />
+                  <span className="l-step-n">{k + 1}</span>
+                  <span className="l-step-label">
+                    <b>{s.label}</b>
+                    <small>{s.hint}</small>
+                  </span>
+                </button>
+              ))}
+              <button className="l-icon l-steps-play" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
+                {playing ? <Pause size={15} /> : <Play size={15} />}
+              </button>
             </div>
           </div>
         </Reveal>
