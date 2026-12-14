@@ -89,7 +89,21 @@ FinMultiHopQA, official test split, frozen at tag [`freeze-fmqa-v2`](https://git
 - A strong filtered baseline (`vector_filtered`: company and year scoping, dense + keyword search, reranker) **ties** Crosshold on recall, complete chains and answers, and ranks the first relevant passage slightly higher (MRR 0.578 vs 0.550).
 - Most of the gain over plain RAG comes from **scoping by company and year**. The graph walk added no measurable retrieval benefit (`hybrid` vs `hybrid_no_walk`: tie).
 - The graph's value to the analyst is the inspectable path between companies and the dated disclosure history above. That is a product claim, not a benchmark result.
-- No return on investment is claimed. Time saved has not been measured; the pilot below is designed to measure it.
+- No return on investment is claimed. Time saved has not been measured; the pilot below is designed to measure it, starting with an informal ~10-minute baseline protocol in [docs/time-test.md](time-test.md).
+
+## Buyer evidence
+
+**Status:** Collecting — 0 responses as of 2026-12-15 02:05 IST.
+
+**How we asked:** Prospective analysts were sent the [live demo](https://crosshold.vercel.app/) along with two short questions. Quotes below will be used with permission and attributed by **role only** (for example, `credit analyst, mid-size bank`).
+
+**Outreach message sent:**
+
+> Quick favour, 2 min. This is Crosshold, an analyst tool that links companies' SEC filings and shows the evidence: https://crosshold.vercel.app/ — (1) Would this save you time in your work? On what task? (2) What would you pay or need before using it?
+
+| Role | The task they'd use it for | Quote | What they'd need first |
+| --- | --- | --- | --- |
+| | | | |
 
 ## Pricing hypothesis
 
