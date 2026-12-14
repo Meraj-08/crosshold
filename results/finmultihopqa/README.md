@@ -17,7 +17,7 @@ the end). Generated answers (`answers.jsonl`) are kept local and are not publish
 | Vector index | v2, `BAAI/bge-base-en-v1.5`, 5,053 chunks (max 512 tokens), corpus sha256 `aee88eb1…`, local, $0 |
 | Retrieval | top 10, 6,000-token context budget, every arm |
 | Answers | `claude-sonnet-5-5` via `claude -p` (Claude subscription, `--transport claude-code`), concurrency 5, same prompt for every arm; **$0 actual API spend** |
-| Completeness | Answers: 1,800 / 1,800 (5 arms × 360), 0 failures. Retrieval split: 1,948 / 1,948 for `vector`, `vector_filtered`, `hybrid`, `hybrid_no_walk`; `selfgraph_stock` **in progress** (added when complete) |
+| Completeness | Answers: 1,800 / 1,800 (5 arms × 360), 0 failures. Retrieval split: 1,948 / 1,948 for all 5 arms, 0 failures |
 
 Arm names: in the 1,948 files the arms appear as `standin_ret_<arm>`. Those runs used the runner's no-call stand-in
 model, which the runner requires to be named `standin_*`; the retrieve functions are the real arms
@@ -31,7 +31,7 @@ model, which the runner requires to be named `standin_*`; the retrieve functions
 | `hybrid` | 0.584 [0.568, 0.600] | 0.338 [0.318, 0.360] | 0.550 [0.532, 0.567] |
 | `hybrid_no_walk` | 0.584 [0.568, 0.600] | 0.336 [0.316, 0.358] | 0.552 [0.534, 0.570] |
 | `vector` | 0.430 [0.413, 0.447] | 0.221 [0.203, 0.240] | 0.405 [0.387, 0.423] |
-| `selfgraph_stock` | in progress | | |
+| `selfgraph_stock` | 0.353 [0.338, 0.369] | 0.134 [0.120, 0.150] | 0.445 [0.426, 0.465] |
 
 Paired differences, A − B, with the paired bootstrap 95% interval (2,000 resamples, seed 20261213) and the sign-flip /
 McNemar p:
@@ -43,9 +43,12 @@ McNemar p:
 | `hybrid_no_walk` − `vector_filtered` | −0.004 [−0.009, +0.001], p = 0.11 | **−0.008** [−0.015, −0.001], p = 0.039 | **−0.026** [−0.035, −0.018], p < 1e−8 |
 | `hybrid` − `hybrid_no_walk` | +0.001 [−0.003, +0.004], p = 0.69 | +0.002 [−0.003, +0.007], p = 0.39 | −0.003 [−0.008, +0.003], p = 0.37 |
 | `vector_filtered` − `vector` | +0.158 [+0.144, +0.172] | +0.123 [+0.105, +0.141] | +0.173 [+0.155, +0.191] |
+| `selfgraph_stock` − `vector` | −0.077 [−0.092, −0.060] | −0.087 [−0.105, −0.069] | +0.041 [+0.022, +0.060], p < 1e−4 |
+| `selfgraph_stock` − `vector_filtered` | −0.235 [−0.252, −0.217] | −0.209 [−0.229, −0.189] | −0.132 [−0.152, −0.112] |
 
 Reading: both hybrid arms beat plain `vector` clearly, tie with `vector_filtered` on recall and whole chain, and trail it
-on MRR. The graph walk (`hybrid` vs `hybrid_no_walk`) makes no measurable difference.
+on MRR. The graph walk (`hybrid` vs `hybrid_no_walk`) makes no measurable difference. `selfgraph_stock` (graph only)
+is below plain `vector` on recall and whole chain but ranks its first hit higher (MRR).
 
 ## Test split, 360 questions (balanced subset; answers generated)
 
@@ -110,19 +113,23 @@ cache. Judge reasons and per-question labels are kept private (they can quote re
 
 ### (a) Retrieval latency: fair pass
 
-Each arm alone, one after another, on the same fixed sample of 150 `retrieval`-split questions (seed 20261213),
+Each arm alone, one after another, on a fixed seeded sample of `retrieval`-split questions (seed 20261213; `random.sample`
+of the sorted ids; **150** questions for `vector` and `vector_filtered`, **50** for `selfgraph_stock`, **100** for `hybrid` and
+`hybrid_no_walk`, chosen to fit the quiet windows available),
 3 untimed warm-up questions outside the sample, no retrieval cache, the unchanged retrieve functions, the same 4-thread
 cap for every arm (Kuzu and onnxruntime threads, spin-waiting off). Each arm started only when the 1-minute load was
 under 4, and the load was recorded with every question; an arm whose load passed 8 was flagged and measured again.
-The Codex judge (Stage 3) was running alongside, using little CPU.
+The Codex judge (Stage 3) was running alongside `vector` and `vector_filtered`, using little CPU; `selfgraph_stock`
+ran after the judge finished, and our own scoring overlapped its first minute (mostly the untimed warm-up; its first
+10 timed questions have a median of 9.38 s against 9.14 s for the rest).
 
 | Arm | p50 | p90 | p95 | Load during the arm (min / median / max) |
 | --- | --- | --- | --- | --- |
 | `vector` | 29 ms | 36 ms | 38 ms | 3.8 / 4.1 / 4.1 |
 | `vector_filtered` | 1.86 s | 2.26 s | 2.45 s | 4.3 / 6.5 / 7.1 |
-| `selfgraph_stock` | pending | | | earlier attempts flagged (load spikes from other jobs) |
-| `hybrid` | pending | | | |
-| `hybrid_no_walk` | pending | | | |
+| `selfgraph_stock` (n = 50) | 9.18 s | 10.98 s | 11.32 s | 3.5 / 4.5 / 6.4 |
+| `hybrid` (n = 100) | pending: scheduled in a quiet window at 00:00 IST | | | two 150-question attempts flagged (load to 25 and 45) |
+| `hybrid_no_walk` (n = 100) | pending: scheduled in a quiet window at 00:00 IST | | | |
 
 An earlier pass with the graph arms running in parallel and under heavy machine load is not used.
 
@@ -157,14 +164,16 @@ Caveats, all of which make (b) a poor measure of the systems' speed:
 - Stage 1 (`standin_ret_<arm>`) and Stage 2 (`<arm>`) share the runner's retrieval cache key but not its directory, so
   entries were copied between the two directories of the same arm. Entries for the same key were checked identical
   except `retrieval_ms` (360/360 for `vector`, 82/82 for `vector_filtered`).
-- `selfgraph_stock` Stage 1 was paused to free CPU, resumes from its saved records, and part of its remaining
-  retrievals are precomputed on Colab with the same code and tag, checked identical on overlapping questions.
+- `selfgraph_stock` Stage 1 was paused to free CPU after 388 questions. The other 1,560 retrievals were computed on
+  Google Colab with the runner's own cached retrieve function at the same tag on a clean clone, merged into the
+  runner's cache (atomic, never overwriting) and read back by the resumed runner. Each merged block carried its own
+  check: 5 already-cached questions plus 3 more recomputed, all identical except `retrieval_ms`.
 
 ## Files
 
 | File | What |
 | --- | --- |
-| `scores_v2_retrieval.json`, `report_v2_retrieval.txt` | Scorer output, `retrieval` split (1,948), retrieval only, 4 arms, all breakdowns and paired tests |
+| `scores_v2_retrieval.json`, `report_v2_retrieval.txt` | Scorer output, `retrieval` split (1,948), retrieval only, 5 arms, all breakdowns and paired tests |
 | `scores_v2_test.json`, `report_v2_test.txt` | Scorer output, `test` split (360), retrieval + citations + cost + latency, 5 arms |
 | `latency_v2.json` | Latency summary: (a) retrieval latency pass with per-arm load, (b) answer latency, tokens and list price |
 | `manifests_v2.json` | The runner's manifests: the 5 answer runs (`test`) and the 5 retrieval runs (`retrieval`) |
