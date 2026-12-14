@@ -1,0 +1,13 @@
+flowchart TB
+    F["24 SEC 10-K filings<br/>8 companies · 2,143 passages"]
+    F --> X["SelfGraph extraction<br/>claude-sonnet-5-5<br/>1,385 calls · 14.50 USD"]
+    X --> G[("HydraDB graph<br/>4,328 nodes · 12,299 edges")]
+    F --> V[("Vector index<br/>bge-base-en-v1.5 + BM25<br/>5,053 chunks")]
+    V --> VF["vector_filtered<br/>company + year filter, reranker"]
+    VF --> H["hybrid<br/>graph re-rank + one bridge passage"]
+    G --> H
+    VF --> HN["hybrid_no_walk<br/>no-graph control"]
+    H --> L["Answers<br/>claude-sonnet-5-5 · top 10 · 6,000 tokens"]
+    HN --> L
+    VF --> L
+    L --> J["Judge<br/>gpt-5.6-luna (unofficial)"]
