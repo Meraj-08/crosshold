@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="1000" height="640" fill="#ffffff"/>
+<text x="70" y="44" font-size="30" font-weight="600" fill="#1f2328">FinMultiHopQA official test · 1,948 questions</text>
+<text x="70" y="76" font-size="22" fill="#59636e">Hybrid beats vector by +36% recall; the filtered baseline ties it.</text>
+<line x1="70" x2="980" y1="520.0" y2="520.0" stroke="#d1d9e0" stroke-width="1"/>
+<text x="58" y="526.0" font-size="19" fill="#59636e" text-anchor="end">0.0</text>
+<line x1="70" x2="980" y1="462.9" y2="462.9" stroke="#d1d9e0" stroke-width="1"/>
+<text x="58" y="468.9" font-size="19" fill="#59636e" text-anchor="end">0.1</text>
+<line x1="70" x2="980" y1="405.7" y2="405.7" stroke="#d1d9e0" stroke-width="1"/>
+<text x="58" y="411.7" font-size="19" fill="#59636e" text-anchor="end">0.2</text>
+<line x1="70" x2="980" y1="348.6" y2="348.6" stroke="#d1d9e0" stroke-width="1"/>
+<text x="58" y="354.6" font-size="19" fill="#59636e" text-anchor="end">0.3</text>
+<line x1="70" x2="980" y1="291.4" y2="291.4" stroke="#d1d9e0" stroke-width="1"/>
+<text x="58" y="297.4" font-size="19" fill="#59636e" text-anchor="end">0.4</text>
+<line x1="70" x2="980" y1="234.3" y2="234.3" stroke="#d1d9e0" stroke-width="1"/>
+<text x="58" y="240.3" font-size="19" fill="#59636e" text-anchor="end">0.5</text>
+<line x1="70" x2="980" y1="177.1" y2="177.1" stroke="#d1d9e0" stroke-width="1"/>
+<text x="58" y="183.1" font-size="19" fill="#59636e" text-anchor="end">0.6</text>
+<line x1="70" x2="980" y1="120.0" y2="120.0" stroke="#d1d9e0" stroke-width="1"/>
+<text x="58" y="126.0" font-size="19" fill="#59636e" text-anchor="end">0.7</text>
+<rect x="91.8" y="274.3" width="65.5" height="245.7" fill="#1f6feb" rx="3"/>
+<text x="124.6" y="266.3" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.430</text>
+<rect x="164.6" y="393.7" width="65.5" height="126.3" fill="#8bb9fe" rx="3"/>
+<text x="197.4" y="385.7" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.221</text>
+<text x="161.0" y="554.0" font-size="21" font-weight="400" fill="#1f2328" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" textLength="76" lengthAdjust="spacingAndGlyphs">vector</text>
+<rect x="273.8" y="318.3" width="65.5" height="201.7" fill="#1f6feb" rx="3"/>
+<text x="306.6" y="310.3" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.353</text>
+<rect x="346.6" y="443.4" width="65.5" height="76.6" fill="#8bb9fe" rx="3"/>
+<text x="379.4" y="435.4" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.134</text>
+<text x="343.0" y="554.0" font-size="21" font-weight="400" fill="#1f2328" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" textLength="172" lengthAdjust="spacingAndGlyphs">selfgraph_stock</text>
+<rect x="455.8" y="186.3" width="65.5" height="333.7" fill="#1f6feb" rx="3"/>
+<text x="488.6" y="178.3" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.584</text>
+<rect x="528.6" y="326.9" width="65.5" height="193.1" fill="#8bb9fe" rx="3"/>
+<text x="561.4" y="318.9" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.338</text>
+<text x="525.0" y="554.0" font-size="21" font-weight="700" fill="#1f2328" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" textLength="76" lengthAdjust="spacingAndGlyphs">hybrid</text>
+<rect x="637.8" y="186.3" width="65.5" height="333.7" fill="#1f6feb" rx="3"/>
+<text x="670.6" y="178.3" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.584</text>
+<rect x="710.6" y="328.0" width="65.5" height="192.0" fill="#8bb9fe" rx="3"/>
+<text x="743.4" y="320.0" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.336</text>
+<text x="707.0" y="554.0" font-size="21" font-weight="400" fill="#1f2328" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" textLength="172" lengthAdjust="spacingAndGlyphs">hybrid_no_walk</text>
+<rect x="819.8" y="184.0" width="65.5" height="336.0" fill="#1f6feb" rx="3"/>
+<text x="852.6" y="176.0" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.588</text>
+<rect x="892.6" y="323.4" width="65.5" height="196.6" fill="#8bb9fe" rx="3"/>
+<text x="925.4" y="315.4" font-size="22" font-weight="700" fill="#1f2328" text-anchor="middle">0.344</text>
+<text x="889.0" y="554.0" font-size="21" font-weight="400" fill="#1f2328" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" textLength="172" lengthAdjust="spacingAndGlyphs">vector_filtered</text>
+<line x1="70" x2="980" y1="520.0" y2="520.0" stroke="#59636e" stroke-width="1.5"/>
+<rect x="70" y="590" width="22" height="22" fill="#1f6feb" rx="3"/><text x="102" y="608" font-size="22" fill="#1f2328">Recall@10</text>
+<rect x="260" y="590" width="22" height="22" fill="#8bb9fe" rx="3"/><text x="292" y="608" font-size="22" fill="#1f2328">Complete chain@10 (all evidence in top 10)</text>
+</svg>
