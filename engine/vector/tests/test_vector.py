@@ -31,6 +31,11 @@ def fake_embed(self, texts, batch_size=32):
     return out / np.maximum(norms, 1e-12)
 
 
+def fake_count(self, texts):
+    """Whitespace tokens plus the two special tokens: a stand-in for the model's tokenizer, which needs a download."""
+    return [len(t.split()) + 2 for t in texts]
+
+
 def fake_rerank(query, texts, model=None):
     q = set(content_tokens(query))
     return [float(len(q & set(content_tokens(t)))) for t in texts]
@@ -60,6 +65,7 @@ class VectorCase(unittest.TestCase):
         self.corpus.write_text("".join(json.dumps(r) + "\n" for r in ROWS))
         for patcher in (mock.patch.dict(os.environ, {"CROSSHOLD_ROOT": str(self.tmp)}),
                         mock.patch.object(X.Embedder, "embed", fake_embed),
+                        mock.patch.object(X.Embedder, "count_tokens", fake_count),
                         mock.patch.object(V, "rerank", fake_rerank)):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -82,6 +88,37 @@ class Chunks(VectorCase):
     def test_meta_records_corpus_and_model(self):
         self.assertEqual(self.meta["corpus_sha256"], X.sha256(self.corpus))
         self.assertEqual((self.meta["passages"], self.meta["cost_usd"]), (len(ROWS), 0.0))
+        self.assertEqual((self.meta["version"], self.meta["max_chunk_tokens"]), (2, X.MAX_CHUNK_TOKENS))
+        self.assertEqual(self.meta["longest_chunk_tokens"], max(fake_count(None, [c.text for c in X.load(DS).chunks])))
+
+    def test_number_heavy_chunks_are_cut_to_the_token_limit(self):
+        table = "\n".join("| " + " | ".join(f"{(r * 7 + c) % 97}.{c}" for c in range(12)) + " |" for r in range(300))
+        rows = [row("TBL_2023_a", "XOM", 2023, "Segment results follow.\n\n" + table + "\n\nAll figures in millions.")]
+        count = lambda texts: fake_count(None, texts)  # noqa: E731
+        self.assertGreater(max(count([c.text for c in X.chunk_corpus(rows)])), 200)   # by characters alone: too long
+        chunks = X.chunk_corpus(rows, count_tokens=count, max_tokens=200)
+        self.assertLessEqual(max(count([c.text for c in chunks])), 200)
+        self.assertEqual([c.n for c in chunks], list(range(len(chunks))))
+        text, at = rows[0]["text"], 0
+        for c in chunks:                                     # exact slices, in order, covering the passage
+            body = c.text.split("\n", 1)[1]
+            found = text.index(body, at)
+            self.assertFalse(text[at:found].strip())
+            at = found + len(body)
+        self.assertFalse(text[at:].strip())
+
+    def test_build_bounds_chunks_by_the_models_window(self):
+        other = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other)
+        (other / "data" / DS).mkdir(parents=True)
+        table = "\n".join(" ".join(str((r + c) % 10) for c in range(40)) for r in range(60))   # about 800 tokens per 1,600 characters
+        rows = [row("TBL_2023_a", "XOM", 2023, table)]
+        (other / "data" / DS / "corpus.jsonl").write_text(json.dumps(rows[0]) + "\n")
+        self.assertGreater(max(fake_count(None, [c.text for c in X.chunk_corpus(rows)])), 512)
+        meta = X.build(DS, log=lambda m: None, root=other)
+        self.assertEqual(meta["max_chunk_tokens"], 512)
+        self.assertLessEqual(meta["longest_chunk_tokens"], 512)
+        self.assertGreater(meta["longest_chunk_tokens"], 256)
 
 
 class Search(VectorCase):

@@ -13,7 +13,7 @@ The arms themselves are `engine.hybrid.vector_arms:vector` and `:vector_filtered
 
 | | |
 | --- | --- |
-| Text | The shared header line plus the original passage text, cut by the shared splitting rule (`engine/extraction/prepare.py`) at 1,600 effective characters, about 400 tokens, so every chunk fits a 512-token embedding window. 4,498 chunks for the 2,143 FinMultiHopQA passages. |
+| Text | The shared header line plus an exact slice of the original passage text. Passages are cut by the shared splitting rule (`engine/extraction/prepare.py`) at 1,600 effective characters, then any chunk over the embedding model's 512-token window (counted with the model's own tokenizer, header and special tokens included) is cut again at a smaller budget until it fits, so no chunk is truncated. Number-heavy tables need this: at 1,600 characters alone, 465 of 4,498 chunks ran past 512 tokens (up to 1,621). 5,053 chunks for the 2,143 FinMultiHopQA passages, the longest 512 tokens. `meta.json` records the limit and the longest chunk. |
 | Dense | `BAAI/bge-base-en-v1.5` (768 dimensions) through fastembed: ONNX, on CPU, no API call, no spend. Queries get the model's retrieval instruction. Cosine similarity. |
 | Keyword | BM25 (k1 1.2, b 0.75) over the same chunks, with the engine's shared tokenizer. |
 | Passage score | The best chunk's. Results are benchmark passage ids. |
@@ -35,7 +35,7 @@ Dense search over every chunk. No filter, no keyword signal, no reranker.
 2. **Filter** to chunks of those companies and labels. With no company named, every company; with no year, every year. This is a hard
    filter on purpose: the arm measures whether metadata filtering alone solves the task.
 3. **Fuse** dense top 100 and BM25 top 100 inside the filter by reciprocal rank fusion (k = 60), per passage.
-4. **Rerank** the top 30 with the `BAAI/bge-reranker-base` cross-encoder, on each passage's best chunk. Then the rest of the fused list.
+4. **Rerank** the top 15 with the `BAAI/bge-reranker-base` cross-encoder, on each passage's best chunk. Then the rest of the fused list.
 5. **Fill** from unfiltered dense search if the filter leaves fewer than k passages.
 
 Scores returned are `1 / (1 + rank)`; only the order means anything.
