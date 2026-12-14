@@ -568,13 +568,13 @@ function AnswerArt() {
 }
 
 /** One unbroken ring for the whole walk-through: it fills through each step while it plays. */
-function StepRing({ at, running }: { at: number; running: boolean }) {
+function StepRing({ at, running, label }: { at: number; running: boolean; label: string }) {
   const r = 26
   const c = 2 * Math.PI * r
   const from = (c * at) / PIPE.length
   const to = (c * (at + 1)) / PIPE.length
   return (
-    <svg className="l-ring" viewBox="0 0 64 64" aria-hidden>
+    <svg className="l-ring" viewBox="0 0 64 64" role="img" aria-live="polite" aria-label={`Step ${at + 1} of ${PIPE.length}: ${label}`}>
       <g transform="rotate(-90 32 32)">
         <circle cx="32" cy="32" r={r} className="l-ring-track" />
         <circle
@@ -638,13 +638,7 @@ function HowItWorks() {
               </div>
             </div>
             <div className="l-ring-row">
-              <StepRing at={i} running={playing && seen} />
-              <div className="l-ring-status" aria-live="polite">
-                <b>{step.label}</b>
-                <span>
-                  Step {i + 1} of {PIPE.length}
-                </span>
-              </div>
+              <StepRing at={i} running={playing && seen} label={step.label} />
               <div className="l-ring-ctl">
                 <button className="l-icon" onClick={() => go(-1)} aria-label="Previous step">
                   <ChevronLeft size={16} />
