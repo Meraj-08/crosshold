@@ -107,6 +107,39 @@ The benchmark scores retrieval. The product case is the path between companies a
 
 The benchmark's own file names get this wrong: `DIS_10k_2023.pdf` and `DIS_10k_2024.pdf` are both the fiscal 2024 10-K. Crosshold shows the filing date next to every passage.
 
+## How a question is answered
+
+<p align="center"><img src="docs/img/answer-flow.svg" width="640" alt="How a question is answered: filing passages go through SelfGraph extraction into a HydraDB graph, and into a vector and keyword index. A question produces a vector list scoped to its companies and years (dense + BM25, reranked) and a graph walk from the companies and entities it names. The graph re-ranks the list: a passage rises at most 5 places, plus at most 1 bridge passage. The top passages within 6,000 tokens go to the answer model, which returns the answer, the graph path and the cited passages with their source filings."></p>
+
+Crosshold reads every filing passage twice: SelfGraph turns it into entities and relations in HydraDB, and a vector and keyword index keeps the text searchable.
+
+For a question, Crosshold first finds passages from the companies and years it names, then walks the graph from the companies and entities it mentions. The graph can move a passage it reached up the list, at most five places, and add one bridge passage the list missed. The answer comes back with the graph path and the cited passages, each with its source filing.
+
+A control, `hybrid_no_walk`, switches the walk off and keeps everything else, so the walk's contribution is measured on its own ([results](#results)).
+
+<details>
+<summary>Diagram source and PNG</summary>
+
+Rendered with mermaid-cli from [`docs/img/answer-flow.mmd`](docs/img/answer-flow.mmd) and [`docs/img/mermaid-config-answer-flow.json`](docs/img/mermaid-config-answer-flow.json) (PNG: [`answer-flow.png`](docs/img/answer-flow.png)). The frozen configuration is in [`engine/hybrid/README.md`](engine/hybrid/README.md#frozen-configuration-freeze-fmqa-v2).
+
+```text
+flowchart TB
+    A["Filing passages"] --> B["SelfGraph extraction"]
+    B --> C[("HydraDB graph")]
+    A --> D[("Vector and<br/>keyword index")]
+    Q["Question"] --> V["Vector list<br/>scoped to its companies<br/>and years, reranked"]
+    Q --> E["Graph walk<br/>from the entities<br/>the question names"]
+    D --> V
+    C --> E
+    V --> G["Graph re-ranks the list<br/>a passage rises at most 5 places,<br/>plus at most 1 bridge passage"]
+    E --> G
+    G --> K["Context<br/>top passages within 6,000 tokens"]
+    K --> H["Answer model"]
+    H --> I["Answer, graph path and cited passages<br/>with their source filings"]
+```
+
+</details>
+
 ## How it works
 
 <p align="center"><img src="docs/img/architecture.svg" width="640" alt="Architecture: 24 SEC 10-K filings (8 companies, 2,143 passages) feed SelfGraph extraction (claude-sonnet-5-5, 1,385 calls, 14.50 USD) into a HydraDB graph (4,328 nodes, 12,299 edges) and a vector index (bge-base-en-v1.5 + BM25, 5,053 chunks). vector_filtered feeds hybrid (graph re-rank + one bridge passage) and hybrid_no_walk (no-graph control); answers by claude-sonnet-5-5 (top 10, 6,000 tokens), judged by gpt-5.6-luna (unofficial)."></p>
