@@ -52,7 +52,9 @@ def load(path, arm, wanted, window_version=None):
                 if len(by_parent) != len(record["passage_ids"]) or any(
                     not re.fullmatch(re.escape(pid) + r"@[0-9]+:[0-9]+", wid)
                     for pid, wid in by_parent.items()
-                ) or record["citation_window_ids"] != [by_parent.get(pid) for pid in record["citations"]]:
+                ) or any(pid not in by_parent for pid in record["citations"]) or (
+                    record["citation_window_ids"] != [by_parent[pid] for pid in record["citations"]]
+                ):
                     raise ValueError("invalid window audit mapping")
             for key in shared.COST_FIELDS:
                 n = record[key]

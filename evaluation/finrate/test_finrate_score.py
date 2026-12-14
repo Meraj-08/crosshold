@@ -66,6 +66,10 @@ class ScoringTests(unittest.TestCase):
         self.write("one", dict(item, citation_window_ids=["x@1:2"]))
         with self.assertRaises(ValueError):
             s.load(path, "one", {"a"}, VERSION)
+        # A citation of an unretrieved parent has no window; a null window must not pass.
+        self.write("one", dict(item, citations=["y"], citation_window_ids=[None]))
+        with self.assertRaises(ValueError):
+            s.load(path, "one", {"a"}, VERSION)
 
     def test_dr_partition(self):
         dev, tasks, gold = s.population("dev", True)

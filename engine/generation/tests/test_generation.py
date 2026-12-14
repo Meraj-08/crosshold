@@ -33,6 +33,11 @@ class Context(Offline):
     def test_header_is_the_contract_line(self):
         self.assertEqual(C.header(PASSAGES[1]), "[Company: DIS | Fiscal year: FY2023 | Form 10-K]")
 
+    def test_header_omits_unknown_fiscal_year(self):
+        unknown = dict(PASSAGES[1], fiscal_year=None)
+        self.assertEqual(C.header(unknown), "[Company: DIS | Form 10-K]")
+        self.assertNotIn("FYNone", C.passage_text(unknown))
+
     def test_passages_in_ranked_order_then_the_question(self):
         text, shown = C.build_context("  What changed?  ", [PASSAGES[3], PASSAGES[0]], 10_000)
         self.assertEqual(shown, {"P1": IDS[3], "P2": IDS[0]})
