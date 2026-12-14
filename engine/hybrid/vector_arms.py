@@ -29,8 +29,7 @@ import os
 import time
 from collections.abc import Callable
 
-from engine.hybrid.arms import HYBRID, _result
-from engine.hybrid.budget import apply_budget
+from engine.hybrid.arms import HYBRID, _result, ranked_context
 from engine.hybrid.runtime import runtime
 from engine.hybrid.vector import VectorSearch, is_stand_in, ranked_passages
 
@@ -66,6 +65,7 @@ def make_vector_retriever(
     corpus_file: str | None = None,
     allow_stand_in: bool = False,
     fetch_k: int = FETCH_K,
+    window_version: str | None = None,
 ) -> Callable[[str, str, int, int], dict]:
     """A retrieve(question, dataset, top_k, token_budget) function for one vector arm."""
     if arm not in VECTOR_ARMS:
@@ -80,16 +80,17 @@ def make_vector_retriever(
         corpus = runtime().corpus(dataset, corpus_file)
         started = time.perf_counter()
         ranked = [p for p in ranked_passages(chosen[0], question, dataset, max(fetch_k, top_k)) if p in corpus.texts]
-        order, tokens = apply_budget(ranked, corpus.texts, top_k, token_budget)
-        return _result(order, corpus, [], started, tokens)
+        context = ranked_context(question, dataset, ranked, corpus, top_k, token_budget, window_version)
+        return _result(context, [], started)
 
     retrieve.__name__ = arm
+    retrieve.window_version = window_version
     retrieve.stand_in = search is not None and is_stand_in(search)
     retrieve.settings = {"search": "bound in code" if search is not None else search_spec(arm), "fetch_k": fetch_k}
     return retrieve
 
 
-def offline_vector_retrievers(dataset: str, corpus_file: str | None = None) -> dict:
+def offline_vector_retrievers(dataset: str, corpus_file: str | None = None, *, window_version=None) -> dict:
     """Both arms over the LEXICAL STAND-IN, as standin_vector and standin_vector_filtered: a check that the
     arms reach the runner and the scorer, not a result. Both use the same stand-in, so they differ in name only."""
     from engine.hybrid.offline import stand_in_vector
@@ -97,7 +98,7 @@ def offline_vector_retrievers(dataset: str, corpus_file: str | None = None) -> d
     retrievers = {}
     for arm in VECTOR_ARMS:
         retrieve = make_vector_retriever(arm, search=stand_in_vector(dataset, corpus_file), corpus_file=corpus_file,
-                                         allow_stand_in=True)
+                                         allow_stand_in=True, window_version=window_version)
         retrieve.stand_in = True
         retrieve.arm = "standin_" + arm
         retrieve.dataset = dataset

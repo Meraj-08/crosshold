@@ -53,6 +53,24 @@ class ScoringTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_score()
 
+    def test_window_audit(self):
+        from engine.hybrid.finrate_windows import VERSION
+
+        item = dict(self.record, passage_ids=["x"], window_ids=["x@0:100"],
+                    citation_window_ids=["x@0:100"], window_version=VERSION)
+        self.write("one", item)
+        path = self.results / "one/answers.jsonl"
+        self.assertEqual(s.load(path, "one", {"a"}, VERSION)["a"], item)
+        with self.assertRaises(ValueError):
+            s.load(path, "one", {"a"})
+        self.write("one", dict(item, citation_window_ids=["x@1:2"]))
+        with self.assertRaises(ValueError):
+            s.load(path, "one", {"a"}, VERSION)
+        # A citation of an unretrieved parent has no window; a null window must not pass.
+        self.write("one", dict(item, citations=["y"], citation_window_ids=[None]))
+        with self.assertRaises(ValueError):
+            s.load(path, "one", {"a"}, VERSION)
+
     def test_dr_partition(self):
         dev, tasks, gold = s.population("dev", True)
         test, _, _ = s.population("test")
