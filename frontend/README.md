@@ -20,7 +20,7 @@ The API serves placeholder answers until an engine is connected. To answer with 
 CROSSHOLD_ENGINE=generation CROSSHOLD_RETRIEVE=engine.hybrid.vector_arms:vector_filtered make serve
 ```
 
-For the full demo, where each system chip on the Watchlist runs its own retriever over the extracted graph and a real model
+For the full demo, where each search system in Research runs its own retriever over the extracted graph and a real model
 writes the answer through the Anthropic API (credentials from `ant auth login` or `ANTHROPIC_API_KEY`):
 
 ```bash
@@ -34,18 +34,22 @@ make serve
 `CROSSHOLD_LLM_TRANSPORT=claude-code` is for extraction only; the answer model refuses it. To answer through `claude -p`
 on the subscription instead of the API, set `CROSSHOLD_ANSWER_TRANSPORT=claude-code`; every arm then answers that way,
 and `/health` shows the transport. `CROSSHOLD_ARMS=contract` loads all five contract arms; without it every request uses `CROSSHOLD_RETRIEVE` and the page
-says so under the question box. Answers are cached, so asking the same question again is instant and free.
+shows the default search system in settings. Answers are cached, so asking the same question again is instant and free.
 
 ## Views
 
 | View | Route | What it shows | API |
 | --- | --- | --- | --- |
-| Watchlist | `#/ask` | Pick companies and a system, ask across them, optionally side by side with a second system. The answer with numbered source chips, the relationship paths it followed (hover an edge to light up its passages, click to read) and evidence cards, cited first. Companies the paths touch light up in the watchlist. Starts from demo questions and benchmark questions that name a watchlist company; every answer has a shareable link. `/` focuses the box, ⌘↵ asks. | `/companies`, `/questions`, `/ask` |
-| History | `#/history` | One company's disclosures on a topic by fiscal period, and which filings were public on a chosen date. | `/history` |
+| Research | `#/ask` | Draft a question, compare systems and open the supporting passages from the citations or graph. Browse questions searches the full dataset and offers shortcuts for watched companies. | `/companies`, `/questions`, `/ask` |
+| Filing history | `#/history` | Compare a company’s disclosures by period. Fin-RATE also marks which filings were public on a chosen date. | `/history` |
 | Benchmarks | `#/benchmarks` | Every saved scorer result: headline metrics with 95% intervals, retrieval errors by cause, paired head-to-head with per-question wins, ties and losses, breakdowns by question type, hop count, topology, sector and label status; then any one question with every system's answer, evidence and paths side by side. | `/benchmarks`, `/questions`, `/compare` |
 
-Every passage id opens the source drawer: the original passage, unchanged, its filing reference, with the question's words marked.
-Responses the API marks `placeholder` carry a visible notice. The engine badge in the top bar says which engine the API is running.
+Each dataset has a separate watchlist. **Add to question** inserts the selected names into the editable text.
+The API uses that text for retrieval. The watchlist itself does not restrict the corpus.
+Press `/` to focus the question and Cmd/Ctrl + Enter to submit. Suggestions fill the draft without calling the model.
+Shared links include the question, dataset, systems, passage limit and token budget. Opening one runs the query again.
+Select a citation to read the original passage with its filing reference and matching words highlighted.
+Responses the API marks `placeholder` carry a visible notice. The engine badge in the top bar shows the connection status. Hover over it for engine details.
 
 ## Checks
 

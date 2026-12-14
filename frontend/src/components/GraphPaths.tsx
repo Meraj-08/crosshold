@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { COMPANY_NAMES, shortPassage, type GraphPath } from '../api'
+import { useId, useMemo, useState } from 'react'
+import { companyOf, COMPANY_NAMES, shortPassage, type GraphPath } from '../api'
 
 interface Props {
   paths: GraphPath[]
@@ -26,20 +26,10 @@ interface Edge {
   passages: string[]
 }
 
-const NODE_W = 176
+const NODE_W = 184
 const NODE_H = 36
+const LABEL_H = 18
 const PAD = 22
-
-const TICKER_BY_NAME: Record<string, string> = Object.fromEntries(
-  Object.entries(COMPANY_NAMES).map(([ticker, name]) => [name.toLowerCase(), ticker]),
-)
-
-/** The ticker if a graph node is one of our companies (by ticker or by name), else null. */
-export function companyOf(node: string): string | null {
-  if (node in COMPANY_NAMES) return node
-  const low = node.toLowerCase()
-  return TICKER_BY_NAME[low] ?? Object.entries(TICKER_BY_NAME).find(([name]) => low.startsWith(name))?.[1] ?? null
-}
 
 /** Every hop of every path in one diagram: nodes deduplicated, columns by distance from the path starts. */
 function layout(paths: GraphPath[], col: number, rowGap: number) {
@@ -99,20 +89,34 @@ function layout(paths: GraphPath[], col: number, rowGap: number) {
   return { nodes: [...nodes.values()], edges: [...edges.values()], width, height, byId: nodes }
 }
 
-function relationLabel(relation: string) {
+function relationLabel(relation: string, count: number) {
   const text = relation.replace(/_/g, ' ').toLowerCase()
-  return text.length > 22 ? text.slice(0, 21) + '…' : text
+  const cut = text.length > 20 ? text.slice(0, 19) + '…' : text
+  return count > 1 ? `${cut} ×${count}` : cut
+}
+
+/** A passage id used as a graph node (the extractor's source link), not an entity named in a filing. */
+function isDocument(id: string) {
+  return /\.(pdf|htm|html|txt)\|page_/i.test(id)
 }
 
 function nodeLabel(id: string) {
+  if (isDocument(id)) return shortPassage(id.replace(/\|chunk_\d+$/, '') + '|chunk_0')
   const text = id in COMPANY_NAMES ? `${COMPANY_NAMES[id]} (${id})` : id
-  return text.length > 24 ? text.slice(0, 23) + '…' : text
+  return text.length > 25 ? text.slice(0, 24) + '…' : text
+}
+
+/** Point at t on a cubic Bézier. */
+function cubic(t: number, p0: number, p1: number, p2: number, p3: number) {
+  const u = 1 - t
+  return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
 }
 
 export function GraphPaths({ paths, onOpenPassage, cited, highlight, onHoverPassages, compact }: Props) {
+  const marker = useId()
   const nonEmpty = useMemo(() => paths.filter((p) => p.length > 0), [paths])
-  const col = compact ? 250 : 300
-  const rowGap = compact ? 54 : 62
+  const col = compact ? 280 : 340
+  const rowGap = compact ? 58 : 66
   const { nodes, edges, width, height, byId } = useMemo(() => layout(nonEmpty, col, rowGap), [nonEmpty, col, rowGap])
   const [hover, setHover] = useState<string | null>(null)
   const [showList, setShowList] = useState(false)
@@ -123,7 +127,7 @@ export function GraphPaths({ paths, onOpenPassage, cited, highlight, onHoverPass
         <span className="graph-empty-icon" aria-hidden>
           ⌁
         </span>
-        No relationship path. This system ranks passages by their text alone, without walking the graph.
+        No relationship paths returned.
       </div>
     )
   }
@@ -132,33 +136,74 @@ export function GraphPaths({ paths, onOpenPassage, cited, highlight, onHoverPass
   const lit = (edge: Edge) => hover === edge.key || (!!highlight && edge.passages.includes(highlight))
   const anyLit = edges.some(lit)
 
+  // Edge geometry, with each label nudged down until it clears the labels already placed.
+  const geometry = edges.map((edge) => {
+    const a = pos(byId.get(edge.from)!)
+    const b = pos(byId.get(edge.to)!)
+    const forward = b.x > a.x
+    const x1 = forward ? a.x + NODE_W : a.x + NODE_W / 2
+    const y1 = forward ? a.y + NODE_H / 2 : a.y + NODE_H
+    const x2 = forward ? b.x : b.x + NODE_W / 2
+    const y2 = forward ? b.y + NODE_H / 2 : b.y
+    const mx = (x1 + x2) / 2
+    const d = forward
+      ? `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`
+      : `M${x1},${y1} Q${x1 + 60},${(y1 + y2) / 2} ${x2},${y2}`
+    const text = relationLabel(edge.relation, edge.passages.length)
+    const width = text.length * 6.1 + 16
+    const lx = forward ? cubic(0.5, x1, mx, mx, x2) : x1 + 30
+    const ly = forward ? cubic(0.5, y1, y1, y2, y2) : (y1 + y2) / 2
+    return { edge, d, text, width, lx, ly }
+  })
+  const placed: typeof geometry = []
+  for (const g of [...geometry].sort((p, q) => p.ly - q.ly || p.lx - q.lx)) {
+    let moved = true
+    while (moved) {
+      moved = false
+      for (const other of placed) {
+        if (Math.abs(other.lx - g.lx) < (other.width + g.width) / 2 + 4 && Math.abs(other.ly - g.ly) < LABEL_H + 3) {
+          g.ly = other.ly + LABEL_H + 3
+          moved = true
+        }
+      }
+    }
+    placed.push(g)
+  }
+
   return (
     <div className={'graph' + (compact ? ' compact' : '')}>
       <div className="graph-canvas">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           style={{ width: '100%', maxWidth: width, minWidth: Math.min(width, Math.max(360, width * 0.7)), height: 'auto' }}
-          role="img"
+          role="group"
           aria-label="Relationship paths used for this answer"
         >
           <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <marker
+              id={marker}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
               <path d="M0 0 L10 5 L0 10 z" className="graph-arrow" />
             </marker>
-            <marker id="arrow-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <marker
+              id={marker + '-lit'}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
               <path d="M0 0 L10 5 L0 10 z" className="graph-arrow lit" />
             </marker>
           </defs>
-          {edges.map((edge) => {
-            const a = pos(byId.get(edge.from)!)
-            const b = pos(byId.get(edge.to)!)
-            const forward = b.x > a.x
-            const x1 = forward ? a.x + NODE_W : a.x + NODE_W / 2
-            const y1 = forward ? a.y + NODE_H / 2 : a.y + NODE_H
-            const x2 = forward ? b.x : b.x + NODE_W / 2
-            const y2 = forward ? b.y + NODE_H / 2 : b.y
-            const mx = (x1 + x2) / 2
-            const d = forward ? `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` : `M${x1},${y1} Q${x1 + 60},${(y1 + y2) / 2} ${x2},${y2}`
+          {geometry.map(({ edge, d }) => {
             const on = lit(edge)
             const isCited = edge.passages.some((p) => cited?.has(p))
             return (
@@ -176,15 +221,42 @@ export function GraphPaths({ paths, onOpenPassage, cited, highlight, onHoverPass
                 onClick={() => onOpenPassage(edge.passages[0])}
               >
                 <title>{`${edge.from} ${edge.relation.replace(/_/g, ' ').toLowerCase()} ${edge.to}\n${edge.passages.length} supporting passage${edge.passages.length === 1 ? '' : 's'}: click to read`}</title>
-                <path d={d} markerEnd={on ? 'url(#arrow-lit)' : 'url(#arrow)'} />
+                <path d={d} markerEnd={'url(#' + marker + (on ? '-lit' : '') + ')'} />
                 <path d={d} className="graph-hit" />
-                <g transform={`translate(${mx}, ${(y1 + y2) / 2 - 9})`} className="edge-label">
-                  <text textAnchor="middle">{relationLabel(edge.relation)}</text>
-                  {edge.passages.length > 1 && (
-                    <text className="edge-count" textAnchor="middle" y={21}>
-                      {edge.passages.length} filings
-                    </text>
-                  )}
+              </g>
+            )
+          })}
+          {geometry.map(({ edge, text, width, lx, ly }) => {
+            const on = lit(edge)
+            const isCited = edge.passages.some((p) => cited?.has(p))
+            return (
+              <g
+                key={'label' + edge.key}
+                role="button"
+                tabIndex={0}
+                aria-label={edge.from + ' ' + text + ' ' + edge.to + '. Open passage'}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onOpenPassage(edge.passages[0])
+                  }
+                }}
+                className={'graph-edge' + (on ? ' active' : anyLit ? ' dim' : '') + (isCited ? ' cited' : '')}
+                onMouseEnter={() => {
+                  setHover(edge.key)
+                  onHoverPassages?.(edge.passages)
+                }}
+                onMouseLeave={() => {
+                  setHover(null)
+                  onHoverPassages?.(null)
+                }}
+                onClick={() => onOpenPassage(edge.passages[0])}
+              >
+                <g transform={`translate(${lx}, ${ly})`} className="edge-label">
+                  <rect x={-width / 2} y={-LABEL_H / 2} width={width} height={LABEL_H} rx={LABEL_H / 2} />
+                  <text textAnchor="middle" y={3.5}>
+                    {text}
+                  </text>
                 </g>
               </g>
             )
@@ -193,7 +265,14 @@ export function GraphPaths({ paths, onOpenPassage, cited, highlight, onHoverPass
             const { x, y } = pos(node)
             const touched = edges.some((e) => lit(e) && (e.from === node.id || e.to === node.id))
             return (
-              <g key={node.id} className={'graph-node' + (node.company ? ' company' : '') + (touched ? ' active' : anyLit ? ' dim' : '')}>
+              <g
+                key={node.id}
+                className={
+                  'graph-node' +
+                  (node.company ? ' company' : isDocument(node.id) ? ' doc' : '') +
+                  (touched ? ' active' : anyLit ? ' dim' : '')
+                }
+              >
                 <title>{node.id}</title>
                 <rect x={x} y={y} width={NODE_W} height={NODE_H} rx={NODE_H / 2} />
                 <text x={x + NODE_W / 2} y={y + NODE_H / 2 + 4} textAnchor="middle">
@@ -206,9 +285,20 @@ export function GraphPaths({ paths, onOpenPassage, cited, highlight, onHoverPass
       </div>
       <div className="graph-foot">
         <span className="legend">
-          <span className="legend-node company" /> filer
-          <span className="legend-node" /> entity
-          <span className="legend-edge" /> relationship stated in a filing
+          <span>
+            <span className="legend-node company" /> filer
+          </span>
+          <span>
+            <span className="legend-node" /> entity
+          </span>
+          <span>
+            <span className="legend-edge" /> relationship stated in a filing
+          </span>
+          {cited && cited.size > 0 && (
+            <span>
+              <span className="legend-edge cited" /> backs a cited passage
+            </span>
+          )}
         </span>
         <button className="text-btn" onClick={() => setShowList((v) => !v)}>
           {showList ? 'Hide' : 'Show'} {nonEmpty.length} path{nonEmpty.length === 1 ? '' : 's'} as text

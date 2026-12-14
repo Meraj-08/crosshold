@@ -1,7 +1,7 @@
 import { staticDemo } from './staticDemo'
 // Typed client for the Crosshold API (backend/README.md). Every response carries `dataset` and `placeholder`.
 
-const BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/+$/, '')
+let apiBase = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/+$/, '')
 
 export type Dataset = 'finmultihopqa' | 'finrate'
 export const DATASETS: { id: Dataset; label: string }[] = [
@@ -49,6 +49,22 @@ export const COMPANY_NAMES: Record<string, string> = {
   NEE: 'NextEra Energy',
   SO: 'Southern Company',
   XOM: 'ExxonMobil',
+  FIGS: 'FIGS',
+  PSX: 'Phillips 66',
+  RL: 'Ralph Lauren',
+  VFC: 'VF Corporation',
+  VLO: 'Valero Energy',
+}
+
+const TICKER_BY_NAME: Record<string, string> = Object.fromEntries(
+  Object.entries(COMPANY_NAMES).map(([ticker, name]) => [name.toLowerCase(), ticker]),
+)
+
+/** The ticker if a graph node is one of our companies (by ticker or by name), else null. */
+export function companyOf(node: string): string | null {
+  if (node in COMPANY_NAMES) return node
+  const low = node.toLowerCase()
+  return TICKER_BY_NAME[low] ?? Object.entries(TICKER_BY_NAME).find(([name]) => low.startsWith(name))?.[1] ?? null
 }
 
 export interface Envelope {
@@ -91,14 +107,14 @@ export interface Retrieval {
 }
 
 export interface Filing {
-  fiscal_year: number
+  fiscal_year: number | null
   filing_type: string | null
   filing_date: string | null
   passages: number
 }
 export interface Company {
   company: string
-  fiscal_years: number[]
+  fiscal_years: (number | null)[]
   passages: number | null
   filings: Filing[]
 }
@@ -127,7 +143,7 @@ export interface FilingReference {
 }
 
 export interface Period {
-  fiscal_year: number
+  fiscal_year: number | null
   filing_type: string | null
   filing_date: string | null
   public_as_of: boolean | null
@@ -199,8 +215,19 @@ export interface BenchmarkResult {
 
 export interface Health {
   status: string
-  engine: { name: string; placeholder: boolean; model?: string; retrieve?: string; mode?: string; arms?: string[]; placeholder_routes?: string[] }
-  datasets: Record<string, { corpus_passages: number | null; questions: number | null; benchmarks: number; arms_with_answers: string[] }>
+  engine: {
+    name: string
+    placeholder: boolean
+    model?: string
+    retrieve?: string
+    mode?: string
+    arms?: string[]
+    placeholder_routes?: string[]
+  }
+  datasets: Record<
+    string,
+    { corpus_passages: number | null; questions: number | null; benchmarks: number; arms_with_answers: string[] }
+  >
 }
 
 export interface QuestionRow {
@@ -222,7 +249,19 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(BASE + path, init)
+    response = await fetch(apiBase + path, init)
+    // A Vite server started without the project's proxy serves index.html for unknown GETs.
+    // Only use the local development API for that case. Never replay a POST.
+    if (
+      import.meta.env.DEV &&
+      !import.meta.env.VITE_API_BASE &&
+      !init?.method &&
+      ['localhost', '127.0.0.1'].includes(location.hostname) &&
+      response.headers.get('content-type')?.includes('text/html')
+    ) {
+      apiBase = 'http://127.0.0.1:8000'
+      response = await fetch(apiBase + path)
+    }
   } catch {
     throw new ApiError(0, 'unreachable', 'The API is not reachable. Start it with `make serve` from the repository root.')
   }
@@ -231,6 +270,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const err = body?.error
     throw new ApiError(response.status, err?.code ?? 'http_error', err?.message ?? `HTTP ${response.status}`)
   }
+  if (!body) throw new ApiError(502, 'invalid_response', 'Invalid API response. Check the connection and try again.')
   return body as T
 }
 
@@ -257,7 +297,9 @@ const backendApi = {
       body: JSON.stringify(body),
     }),
   graph: (dataset: Dataset, question: string, top_k: number, token_budget: number) =>
-    request<Envelope & { question: string; retrieval: Retrieval }>(`/graph?${query({ dataset, question, top_k, token_budget })}`),
+    request<Envelope & { question: string; retrieval: Retrieval }>(
+      `/graph?${query({ dataset, question, top_k, token_budget })}`,
+    ),
   history: (dataset: Dataset, company: string, topic?: string, as_of?: string) =>
     request<Envelope & { company: string; topic: string | null; as_of: string | null; periods: Period[] }>(
       `/history?${query({ dataset, company, topic, as_of })}`,

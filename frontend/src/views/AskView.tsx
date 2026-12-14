@@ -1,6 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bookmark,
+  Building2,
+  ChevronDown,
+  CirclePlus,
+  Copy,
+  FileText,
+  Globe2,
+  Handshake,
+  Layers,
+  Network,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  TrendingUp,
+  X,
+} from 'lucide-react'
 import {
   api,
+  companyOf,
   ARM_HINTS,
   ARM_LABELS,
   ARMS,
@@ -11,15 +31,18 @@ import {
   type Company,
   type Dataset,
   type Health,
-  type QuestionRow,
+  type Passage,
 } from '../api'
-import { companyOf, GraphPaths } from '../components/GraphPaths'
-import { ErrorBox, Notice } from '../components/common'
+import { GraphPaths } from '../components/GraphPaths'
+import { ErrorBox, Notice, Spinner } from '../components/common'
+import { CompanyMark } from '../components/CompanyMark'
+import { QuestionLibrary } from '../components/QuestionLibrary'
 import { preview, usePassages } from '../passages'
 
 interface Props {
   dataset: Dataset
   health: Health | null
+  attempt: number
   openPassage: (id: string, highlight?: string) => void
 }
 
@@ -32,392 +55,576 @@ interface Result {
   ms: number
 }
 
-const WATCHLIST_KEY = 'crosshold.watchlist'
 const GRAPH_ARMS = new Set(['hybrid', 'hybrid_no_walk', 'selfgraph_stock'])
+const defaults = {
+  finmultihopqa: ['COP', 'CVX', 'XOM', 'DUK', 'NEE'],
+  finrate: ['PSX', 'VLO', 'FIGS', 'RL', 'VFC'],
+}
+const examples = {
+  finmultihopqa: [
+    {
+      title: 'Joint ventures',
+      icon: Handshake,
+      tickers: ['COP'],
+      question: 'Which partners hold stakes in APLNG alongside ConocoPhillips, and what are their percentages?',
+    },
+    {
+      title: 'Ownership',
+      icon: Building2,
+      tickers: ['DUK', 'NEE'],
+      question: 'How much of Sabal Trail Transmission do Duke Energy and NextEra Energy own together?',
+    },
+    {
+      title: 'Shared exposure',
+      icon: Globe2,
+      tickers: ['CVX', 'XOM'],
+      question: "How does Chevron's equity investment in Angola LNG compare with ExxonMobil's operations in Angola?",
+    },
+    {
+      title: 'Year over year',
+      icon: TrendingUp,
+      tickers: ['DIS'],
+      question: 'How did Disney’s reporting segments change between its 2022 and 2024 annual filings?',
+    },
+  ],
+  finrate: [
+    {
+      title: 'Acquisitions',
+      icon: Handshake,
+      tickers: ['PSX'],
+      question: 'How did Phillips 66 plan to fund its merger with DCP Midstream in 2023?',
+    },
+    {
+      title: 'Share repurchases',
+      icon: Building2,
+      tickers: ['VLO'],
+      question: 'How much did Valero Energy spend on share repurchases in the fourth quarter of 2024?',
+    },
+    {
+      title: 'Risk factors',
+      icon: Globe2,
+      tickers: ['RL'],
+      question: 'Which operational risks did Ralph Lauren report during the pandemic in 2021?',
+    },
+    {
+      title: 'Year over year',
+      icon: TrendingUp,
+      tickers: ['FIGS', 'VFC'],
+      question: 'How did FIGS and VF Corporation describe changes in inventory in their annual filings?',
+    },
+  ],
+}
 
-const DEMOS = [
-  {
-    tag: 'Joint venture',
-    question: 'Which partners hold stakes in APLNG alongside ConocoPhillips, and what are their percentages?',
-    why: 'One stake edge in the graph, confirmed by three years of filings.',
-  },
-  {
-    tag: 'Cross-company',
-    question:
-      "What is the total ownership percentage in Sabal Trail Transmission when combining Duke Energy's direct stake and the stake held by a subsidiary of NextEra Energy Resources?",
-    why: 'Two filers, one pipeline: the answer needs a passage from each.',
-  },
-  {
-    tag: 'Shared exposure',
-    question: "How does Chevron's equity investment in Angola LNG compare with ExxonMobil's operations in Angola?",
-    why: 'Same country, different structures, two companies’ 10-Ks.',
-  },
-]
-
-function loadWatchlist(): string[] {
+function loadWatchlist(dataset: Dataset, key: string) {
   try {
-    const saved = JSON.parse(localStorage.getItem(WATCHLIST_KEY) ?? 'null')
-    return Array.isArray(saved) ? saved : ['COP', 'CVX', 'XOM', 'DUK', 'NEE']
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (Array.isArray(saved)) return saved.filter((t) => typeof t === 'string') as string[]
   } catch {
-    return ['COP', 'CVX', 'XOM', 'DUK', 'NEE']
+    /* Use the default list if storage is unavailable. */
+  }
+  return defaults[dataset]
+}
+
+function linkSettings() {
+  const params = new URLSearchParams(location.hash.startsWith('#/ask?') ? location.hash.split('?')[1] : '')
+  const arm = ARMS.find((a) => a === params.get('arm')) ?? 'hybrid'
+  const vs = ARMS.find((a) => a === params.get('vs') && a !== arm)
+  const top = Number(params.get('k'))
+  const tokens = Number(params.get('tokens'))
+  return {
+    arm,
+    vs,
+    question: params.get('q') ?? '',
+    topK: Number.isInteger(top) && top >= 1 && top <= 50 ? top : 10,
+    budget: Number.isSafeInteger(tokens) && tokens >= 1 ? tokens : 6000,
   }
 }
 
-function stepsFor(arm: string) {
-  return GRAPH_ARMS.has(arm)
-    ? ['Finding companies and entities in the question', 'Walking the relationship graph', 'Ranking filing passages', 'Writing a cited answer']
-    : ['Embedding the question', 'Searching every filing passage', 'Reranking the best matches', 'Writing a cited answer']
-}
-
-export function AskView({ dataset, health, openPassage }: Props) {
+export function AskView({ dataset, health, openPassage, attempt }: Props) {
+  const watchKey = dataset === 'finrate' ? 'crosshold.watchlist.finrate' : 'crosshold.watchlist'
+  const [initial] = useState(linkSettings)
   const [companies, setCompanies] = useState<Company[]>([])
-  const [companiesError, setCompaniesError] = useState<string | null>(null)
-  const [watchlist, setWatchlist] = useState<string[]>(loadWatchlist)
-  const [suggestions, setSuggestions] = useState<QuestionRow[]>([])
-  const [question, setQuestion] = useState('')
-  const [arm, setArm] = useState<string>('hybrid')
-  const [compare, setCompare] = useState(false)
-  const [baseline, setBaseline] = useState<string>('vector_filtered')
-  const [topK, setTopK] = useState(10)
-  const [budget, setBudget] = useState(6000)
-  const [busy, setBusy] = useState<string[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [companiesError, setCompaniesError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [watchlist, setWatchlist] = useState<string[]>(() => loadWatchlist(dataset, watchKey))
+  const [expanded, setExpanded] = useState(false)
+  const [library, setLibrary] = useState(false)
+  const [question, setQuestion] = useState(initial.question)
+  const [arm, setArm] = useState<string>(initial.arm)
+  const [compare, setCompare] = useState(!!initial.vs)
+  const [baseline, setBaseline] = useState<string>(initial.vs ?? (arm === 'vector_filtered' ? 'hybrid' : 'vector_filtered'))
+  const [topK, setTopK] = useState(String(initial.topK))
+  const [budget, setBudget] = useState(String(initial.budget))
+  const [settings, setSettings] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const [results, setResults] = useState<Result[]>([])
-  const [copied, setCopied] = useState(false)
+  const [share, setShare] = useState('')
+  const [copyStatus, setCopyStatus] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
-
-  const demo = health?.engine.name === 'demo'
-  const liveArms = health?.engine?.arms ?? []
-  const routed = liveArms.length > 0
+  const running = useRef(false)
+  const engine = health?.engine
+  const demo = engine?.name === 'demo'
+  const [saved, setSaved] = useState<string[]>([])
+  useEffect(() => {
+    if (demo)
+      api
+        .questions(dataset, { limit: 4 })
+        .then((body) => setSaved(body.questions.flatMap((row) => (row.question ? [row.question] : []))))
+        .catch((err) => setError(err.message))
+  }, [demo, dataset])
+  const single = engine && !engine.arms?.length
+  const watched = companies.filter((c) => watchlist.includes(c.company))
+  const all = companies.length === watched.length
+  const selected = watched.map((c) => COMPANY_NAMES[c.company] ?? c.company)
+  const missingNames = selected.filter((name) => !question.toLowerCase().includes(name.toLowerCase()))
+  const years = companies.flatMap((c) => c.fiscal_years).filter((year) => year != null)
+  const filings = companies.reduce((sum, c) => sum + c.filings.length, 0)
 
   useEffect(() => {
-    setCompaniesError(null)
+    let active = true
     api
       .companies(dataset)
-      .then((body) => setCompanies(body.companies))
-      .catch((err: Error) => {
-        setCompanies([])
-        setCompaniesError(err.message)
+      .then((body) => {
+        if (active) {
+          setCompaniesError('')
+          setCompanies(body.companies)
+        }
       })
-  }, [dataset])
-
-  useEffect(() => {
-    localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlist))
-  }, [watchlist])
-
-  // Benchmark questions that name a watchlist company, as starting points.
-  useEffect(() => {
-    let live = true
-    const names = demo ? [''] : watchlist.map((t) => COMPANY_NAMES[t] ?? t).slice(0, 4)
-    Promise.all(names.map((name) => api.questions(dataset, { q: name, limit: demo ? 4 : 3 }).catch(() => null))).then((bodies) => {
-      if (!live) return
-      const seen = new Set<string>()
-      const rows: QuestionRow[] = []
-      for (const body of bodies)
-        for (const row of body?.questions ?? [])
-          if (row.question && !seen.has(row.question_id)) {
-            seen.add(row.question_id)
-            rows.push(row)
-          }
-      setSuggestions(rows.slice(0, 5))
-    })
+      .catch((err) => {
+        if (active) setCompaniesError(err.message)
+      })
     return () => {
-      live = false
+      active = false
     }
-  }, [dataset, watchlist, demo])
+  }, [dataset, attempt, retry])
 
-  // "/" focuses the question box.
+  useEffect(() => {
+    localStorage.setItem(watchKey, JSON.stringify(watchlist))
+  }, [watchKey, watchlist])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
-      if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+      if (
+        e.key === '/' &&
+        box.current?.offsetWidth &&
+        !document.querySelector('dialog[open]') &&
+        !['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName)
+      ) {
         e.preventDefault()
-        box.current?.focus()
+        box.current.focus()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // A link such as #/ask?q=...&arm=hybrid&vs=vector_filtered asks on load.
+  const openSharedQuestion = useEffectEvent(() => {
+    if (initial.question) ask()
+  })
   useEffect(() => {
-    const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
-    const q = params.get('q')
-    const a = params.get('arm') ?? undefined
-    const vs = params.get('vs') ?? undefined
-    if (a) setArm(a)
-    if (vs) {
-      setCompare(true)
-      setBaseline(vs)
-    }
-    if (q) ask(q, a, vs ?? null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    openSharedQuestion()
   }, [])
 
-  const toggle = (ticker: string) =>
-    setWatchlist((list) => (list.includes(ticker) ? list.filter((t) => t !== ticker) : [...list, ticker]))
-
-  async function ask(text = question, armOverride?: string, vsOverride?: string | null) {
+  async function ask(text = question) {
     const q = text.trim()
-    if (!q) return
-    const main = armOverride ?? arm
-    const other = vsOverride !== undefined ? vsOverride : compare ? baseline : null
-    const arms = other && other !== main ? [main, other] : [main]
+    if (!q || running.current) return
     setQuestion(q)
-    setBusy(arms)
-    setError(null)
+    const arms = demo ? ['curated'] : compare && !single ? [arm, baseline] : [arm]
+    running.current = true
+    setBusy(true)
+    setError('')
     setResults([])
-    try {
-      const out = await Promise.all(
-        arms.map(async (a) => {
-          const started = performance.now()
-          const body = await api.ask({ dataset, question: q, arm: a, top_k: topK, token_budget: budget })
-          return { answer: body.answer, placeholder: body.placeholder, notice: body.notice, asked: q, arm: a, ms: performance.now() - started }
-        }),
-      )
-      setResults(out)
-      const params = new URLSearchParams({ q, arm: main, ...(arms[1] ? { vs: arms[1] } : {}) })
-      window.history.replaceState(null, '', `#/ask?${params}`)
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(null)
-    }
+    setCopyStatus('')
+    setSettings(false)
+    const params = new URLSearchParams({ dataset, q, arm, k: topK, tokens: budget, ...(arms[1] ? { vs: baseline } : {}) })
+    const url = new URL(location.href)
+    url.hash = '/ask?' + params
+    setShare(url.href)
+    window.history.replaceState(null, '', url)
+    const replies = await Promise.allSettled(
+      arms.map(async (system) => {
+        const started = performance.now()
+        const body = await api.ask({ dataset, question: q, arm: system, top_k: Number(topK), token_budget: Number(budget) })
+        return { ...body, asked: q, arm: system, ms: performance.now() - started }
+      }),
+    )
+    setResults(replies.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
+    setError(
+      replies.flatMap((r, i) => (r.status === 'rejected' ? [ARM_LABELS[arms[i]] + ' — ' + r.reason.message] : [])).join(' '),
+    )
+    setBusy(false)
+    running.current = false
   }
 
-  function copyLink() {
-    navigator.clipboard?.writeText(window.location.href).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1600)
+  function draft(text: string) {
+    setQuestion(text)
+    setResults([])
+    setError('')
+    window.history.replaceState(null, '', '#/ask')
+    requestAnimationFrame(() => {
+      box.current?.focus()
+      box.current?.scrollIntoView({ block: 'nearest' })
     })
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(share)
+      setCopyStatus('Link copied')
+    } catch {
+      setCopyStatus('Select link')
+    }
+    setTimeout(() => setCopyStatus(''), 4000)
   }
 
   const linked = useMemo(() => {
     const touched = new Set<string>()
     for (const r of results)
-      for (const path of r.answer.graph_paths)
-        for (const hop of path)
-          for (const node of [hop.from, hop.to]) {
-            const ticker = companyOf(node)
-            if (ticker) touched.add(ticker)
-          }
+      for (const hop of r.answer.graph_paths.flat())
+        for (const node of [hop.from, hop.to]) {
+          const ticker = companyOf(node)
+          if (ticker) touched.add(ticker)
+        }
     return touched
   }, [results])
 
-  const watched = companies.filter((c) => watchlist.includes(c.company))
-
   return (
-    <div className="ask-layout">
-      <aside className="panel watchlist">
-        <div className="panel-head">
-          <h2>Watchlist</h2>
-          <span className="muted small">
-            {watchlist.length} of {companies.length}
-          </span>
-        </div>
-        <ErrorBox error={companiesError} />
-        <ul className="company-list">
-          {companies.map((c) => {
-            const on = watchlist.includes(c.company)
-            return (
-              <li key={c.company}>
-                <label
-                  className={'company' + (on ? ' on' : '') + (linked.has(c.company) ? ' linked' : '')}
-                  title={linked.has(c.company) ? 'On the relationship path of this answer' : undefined}
-                >
-                  <input type="checkbox" checked={on} onChange={() => toggle(c.company)} />
-                  <span className="ticker">{c.company}</span>
-                  <span className="name">{COMPANY_NAMES[c.company] ?? ''}</span>
-                  <span className="meta" title={c.passages != null ? `${c.passages} passages` : undefined}>
-                    {c.fiscal_years.length ? `FY${c.fiscal_years[0] % 100}–${c.fiscal_years[c.fiscal_years.length - 1] % 100}` : ''}
-                  </span>
-                </label>
-              </li>
-            )
-          })}
-        </ul>
-        {!demo && suggestions.length > 0 && (
-          <>
-            <h3 className="subhead">From the benchmark</h3>
-            <ul className="suggestions">
-              {suggestions.map((s) => (
-                <li key={s.question_id}>
-                  <button onClick={() => ask(s.question!)} disabled={!!busy} title={s.question!}>
-                    <span className="clamp">{s.question}</span>
-                  </button>
-                </li>
-              ))}
+    <div className={demo ? 'saved-demo' : 'ask-layout'}>
+      {!demo && (
+        <aside className={'watchlist panel' + (expanded ? ' expanded' : '')}>
+          <div className="watch-head">
+            <Bookmark size={18} />
+            <h2>Watchlist</h2>
+            <span className="count">{watched.length}</span>
+            <button
+              className="text-btn bulk"
+              disabled={!companies.length}
+              onClick={() => setWatchlist(all ? [] : companies.map((c) => c.company))}
+            >
+              {all ? 'Clear all' : 'Select all'}
+            </button>
+            <button className="text-btn expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? 'Done' : 'Edit'} <ChevronDown size={15} />
+            </button>
+          </div>
+          <div className="watch-body">
+            <div className="watch-caption">Select companies to add to your question.</div>
+            {companiesError ? (
+              <div className="watch-error">
+                Couldn’t load companies.{' '}
+                <button className="text-btn" onClick={() => setRetry((n) => n + 1)}>
+                  Retry
+                </button>
+              </div>
+            ) : !companies.length ? (
+              <Spinner label="Loading companies" />
+            ) : null}
+            <ul className="company-list">
+              {companies.map((c) => {
+                const ticker = c.company
+                const on = watchlist.includes(ticker)
+                return (
+                  <li key={ticker}>
+                    <label className={'company-row' + (linked.has(ticker) ? ' linked' : '')}>
+                      <CompanyMark ticker={ticker} />
+                      <span className="name">
+                        {COMPANY_NAMES[ticker] ?? ticker}
+                        <span className="ticker">
+                          {ticker}
+                          {linked.has(ticker) && ' · On path'}
+                        </span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => setWatchlist((list) => (on ? list.filter((t) => t !== ticker) : [...list, ticker]))}
+                      />
+                    </label>
+                  </li>
+                )
+              })}
             </ul>
-          </>
-        )}
-      </aside>
+            <button
+              className="insert-btn"
+              disabled={!missingNames.length || busy}
+              onClick={() => {
+                const names = new Intl.ListFormat('en').format(missingNames)
+                draft(question.trim() ? question.trim() + ' (' + names + ')' : 'For ' + names + ', ')
+                setExpanded(false)
+              }}
+            >
+              <CirclePlus size={16} />
+              Add to question
+            </button>
+          </div>
+          {!!filings && (
+            <div className="coverage">
+              <FileText size={15} />
+              {filings.toLocaleString()} filings{' '}
+              {years.length > 0 && (
+                <>
+                  {' '}
+                  · {Math.min(...years)}–{Math.max(...years)}
+                </>
+              )}
+            </div>
+          )}
+        </aside>
+      )}
 
       <section className="ask-main">
         {demo ? (
-          <section className="panel ask-box">
-            <h2>Explore four filing connections</h2>
-            <p>Choose a saved question. Answers and paths are curated from 10-K filings. No model runs here.</p>
-            {suggestions.map((row) => (
-              <button key={row.question_id} className="demo-card" disabled={!!busy}
-                onClick={() => ask(row.question!, 'curated', null)}>{row.question}</button>
-            ))}
-          </section>
-        ) : <form
-          className="panel ask-box"
-          onSubmit={(e) => {
-            e.preventDefault()
-            ask()
-          }}
-        >
-          <div className="ask-head">
-            <label htmlFor="q" className="eyebrow">
-              Ask across {watched.length ? watched.map((c) => c.company).join(' · ') : 'every filing'}
-            </label>
-            <span className="kbd-hint">
-              <kbd>/</kbd> focus · <kbd>⌘</kbd>
-              <kbd>↵</kbd> ask
-            </span>
-          </div>
-          <textarea
-            id="q"
-            ref={box}
-            rows={2}
-            value={question}
-            placeholder="Which of these companies hold a stake in the same joint venture?"
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) ask()
-            }}
-          />
-          <div className="ask-controls">
-            <div className="arm-picker" role="radiogroup" aria-label="System">
-              {ARMS.map((a) => (
-                <button
-                  type="button"
-                  key={a}
-                  role="radio"
-                  aria-checked={arm === a}
-                  className={'arm-chip' + (arm === a ? ' on' : '') + (GRAPH_ARMS.has(a) ? ' graph' : '')}
-                  onClick={() => setArm(a)}
-                  title={ARM_HINTS[a]}
-                >
-                  {ARM_LABELS[a]}
+          <>
+            <header className="intro">
+              <h1>Explore filing connections</h1>
+              <p>Choose a saved question to see the curated answer and its 10-K sources.</p>
+            </header>
+            <div className="demo-cards">
+              {saved.map((q) => (
+                <button key={q} className="demo-card" aria-pressed={q === question} disabled={busy} onClick={() => ask(q)}>
+                  <span className="demo-tag">
+                    {q}
+                    <ArrowUpRight size={17} />
+                  </span>
                 </button>
               ))}
             </div>
-            <button type="submit" className="primary ask-btn" disabled={!!busy || !question.trim()}>
-              {busy ? 'Tracing…' : compare ? 'Ask both' : 'Ask'}
-            </button>
-          </div>
-          <div className="ask-options">
-            <label className="switch">
-              <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
-              <span className="switch-track" />
-              Compare with
-            </label>
-            <select value={baseline} onChange={(e) => setBaseline(e.target.value)} disabled={!compare} aria-label="Baseline system">
-              {ARMS.filter((a) => a !== arm).map((a) => (
-                <option key={a} value={a}>
-                  {ARM_LABELS[a]}
-                </option>
-              ))}
-            </select>
-            <details className="advanced">
-              <summary>Context settings</summary>
-              <label>
-                Passages
-                <input type="number" min={1} max={50} value={topK} onChange={(e) => setTopK(Number(e.target.value) || 10)} />
-              </label>
-              <label>
-                Token budget
-                <input type="number" min={500} step={500} value={budget} onChange={(e) => setBudget(Number(e.target.value) || 6000)} />
-              </label>
-            </details>
-            {!routed && health && (
-              <span className="muted small">This server answers every request with {health.engine.retrieve ?? 'one retriever'}.</span>
-            )}
-          </div>
-        </form>}
-
-        <ErrorBox error={error} />
-
-        {busy && !demo && <Progress arms={busy} />}
-
-        {!demo && !busy && results.length === 0 && !error && <Hero onAsk={(q) => ask(q)} />}
-
-        {!busy && results.length > 0 && (
+          </>
+        ) : (
           <>
-            <div className="result-bar">
-              <span className="muted small">{results.map((r) => `${ARM_LABELS[r.arm] ?? r.arm} in ${formatMs(r.ms)}`).join(' · ')}</span>
-              <button className="text-btn" onClick={copyLink}>
-                {copied ? 'Link copied ✓' : 'Copy link to this answer'}
+            <header className="intro">
+              <h1>Ask Crosshold</h1>
+              <p>Explore connections across companies with citations from SEC filings.</p>
+            </header>
+            <form
+              className="ask-box"
+              onSubmit={(e) => {
+                e.preventDefault()
+                ask()
+              }}
+            >
+              <div className="entry">
+                <textarea
+                  id="q"
+                  ref={box}
+                  rows={3}
+                  aria-label="Research question"
+                  value={question}
+                  readOnly={busy}
+                  placeholder="Ask a question about companies, filings, or shared exposures…"
+                  onChange={(e) => setQuestion(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                      e.preventDefault()
+                      e.currentTarget.form?.requestSubmit()
+                    }
+                  }}
+                />
+                {!question ? (
+                  <kbd title="Press / to focus">/</kbd>
+                ) : (
+                  !busy && (
+                    <button className="icon-btn" type="button" aria-label="Clear question" onClick={() => draft('')}>
+                      <X size={17} />
+                    </button>
+                  )
+                )}
+              </div>
+              <div className="ask-controls">
+                <label className="system-select" title={single ? engine?.retrieve : ARM_HINTS[arm]}>
+                  <Network size={16} />
+                  {single ? (
+                    <span>{engine?.placeholder ? 'Demo engine' : 'Default search'}</span>
+                  ) : (
+                    <select
+                      aria-label="Search system"
+                      value={arm}
+                      disabled={busy}
+                      onChange={(e) => {
+                        if (e.target.value === baseline) setBaseline(arm)
+                        setArm(e.target.value)
+                      }}
+                    >
+                      {ARMS.map((a) => (
+                        <option key={a} value={a}>
+                          {ARM_LABELS[a]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </label>
+                {!single && (
+                  <label className="switch">
+                    <input type="checkbox" checked={compare} disabled={busy} onChange={(e) => setCompare(e.target.checked)} />
+                    <span className="switch-track" />
+                    Compare
+                  </label>
+                )}
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Search settings"
+                  title="Search settings"
+                  aria-expanded={settings}
+                  onClick={(e) => {
+                    if (!settings || e.currentTarget.form?.reportValidity()) setSettings(!settings)
+                  }}
+                >
+                  <SlidersHorizontal size={17} />
+                </button>
+                <button
+                  type="submit"
+                  className="primary ask-btn"
+                  title="Ask (⌘ or Ctrl + Enter)"
+                  disabled={busy || !question.trim()}
+                >
+                  {busy ? 'Searching…' : compare && !single ? 'Ask both' : 'Ask'}
+                  <ArrowRight size={17} />
+                </button>
+              </div>
+              {((compare && !single) || settings) && (
+                <div className="ask-options">
+                  {compare && !single && (
+                    <label>
+                      Compare with
+                      <select value={baseline} onChange={(e) => setBaseline(e.target.value)} disabled={busy}>
+                        {ARMS.filter((a) => a !== arm).map((a) => (
+                          <option key={a} value={a}>
+                            {ARM_LABELS[a]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <div hidden={!settings} className="limits">
+                    <label>
+                      Passages
+                      <input
+                        type="number"
+                        min="1"
+                        max="50"
+                        required
+                        disabled={busy}
+                        value={topK}
+                        onChange={(e) => setTopK(e.target.value)}
+                        onInvalid={() => setSettings(true)}
+                      />
+                    </label>
+                    <label>
+                      Token budget
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        disabled={busy}
+                        value={budget}
+                        onChange={(e) => setBudget(e.target.value)}
+                        onInvalid={() => setSettings(true)}
+                      />
+                    </label>
+                    <button
+                      className="text-btn"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setTopK('10')
+                        setBudget('6000')
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  {settings && (
+                    <span className="muted small">{single ? (engine.retrieve ?? 'Sample answers only') : ARM_HINTS[arm]}</span>
+                  )}
+                </div>
+              )}
+            </form>
+          </>
+        )}
+        <ErrorBox error={error} />
+        {busy && !demo && (
+          <div className="panel progress" role="status">
+            <Spinner label="Searching filings and preparing citations" />
+            <div className="skeleton">
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
+        )}
+        {!demo && !busy && results.length === 0 && (
+          <>
+            <div className="suggest-head">
+              <h2>Suggested questions</h2>
+              <button className="text-btn" onClick={() => setLibrary(true)}>
+                <Search size={15} />
+                Browse questions
               </button>
             </div>
+            <div className="demo-cards">
+              {examples[dataset].map(({ title, icon: Icon, tickers, question: sample }) => (
+                <button key={title} className="demo-card" onClick={() => draft(sample)}>
+                  <span className="demo-tag">
+                    <span>
+                      <Icon size={18} />
+                    </span>
+                    {title}
+                    <ArrowUpRight size={17} />
+                  </span>
+                  <span className="demo-q">{sample}</span>
+                  <span className="tickers">
+                    {tickers.map((t) => (
+                      <span key={t}>{t}</span>
+                    ))}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {library && (
+              <QuestionLibrary
+                dataset={dataset}
+                tickers={watched.map((c) => c.company)}
+                close={() => setLibrary(false)}
+                onPick={draft}
+              />
+            )}
+          </>
+        )}
+        {!!results.length && (
+          <>
+            <div className="result-bar" role="status">
+              <h2>
+                <Layers size={17} /> {results.length === 2 ? 'Comparison' : 'Answer'}
+              </h2>
+              <button className="text-btn" onClick={copyLink}>
+                <Copy size={15} />
+                {copyStatus || 'Copy link'}
+              </button>
+              <button className="text-btn" onClick={() => draft('')}>
+                <Plus size={16} />
+                New question
+              </button>
+            </div>
+            {copyStatus === 'Select link' && (
+              <input aria-label="Answer link" readOnly value={share} onFocus={(e) => e.target.select()} autoFocus />
+            )}
+            {(demo || question.trim() !== results[0].asked) && <p className="asked">{results[0].asked}</p>}
             <div className={results.length > 1 ? 'compare-grid' : ''}>
               {results.map((r) => (
-                <AnswerPanel key={r.arm} dataset={dataset} result={r} compact={results.length > 1} openPassage={(id) => openPassage(id, r.asked)} />
+                <AnswerPanel
+                  key={r.arm}
+                  dataset={dataset}
+                  result={r}
+                  compact={results.length > 1}
+                  openPassage={(id) => openPassage(id, r.asked)}
+                />
               ))}
             </div>
           </>
         )}
       </section>
-    </div>
-  )
-}
-
-function Hero({ onAsk }: { onAsk: (q: string) => void }) {
-  return (
-    <div className="hero">
-      <div className="hero-copy">
-        <h1>Trace what connects the companies you follow.</h1>
-        <p>
-          Crosshold reads every passage of their 10-K filings into a graph of stakes, segments, instruments and exposures. Ask a question
-          and see the path it took and the exact passages it relied on.
-        </p>
-      </div>
-      <div className="demo-cards">
-        {DEMOS.map((d) => (
-          <button key={d.question} className="demo-card" onClick={() => onAsk(d.question)}>
-            <span className="demo-tag">{d.tag}</span>
-            <span className="demo-q">{d.question}</span>
-            <span className="demo-why">{d.why}</span>
-            <span className="demo-go">Ask →</span>
-          </button>
-        ))}
-        <a className="demo-card alt" href="#/history">
-          <span className="demo-tag">Over time</span>
-          <span className="demo-q">How did Disney describe its segments in each year’s 10-K?</span>
-          <span className="demo-why">Disclosures side by side, filing by filing.</span>
-          <span className="demo-go">Open history →</span>
-        </a>
-      </div>
-    </div>
-  )
-}
-
-function Progress({ arms }: { arms: string[] }) {
-  const steps = stepsFor(arms[0])
-  const [step, setStep] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), 1100)
-    return () => clearInterval(timer)
-  }, [steps.length])
-  return (
-    <div className="panel progress" role="status" aria-live="polite">
-      <div className="eyebrow">{arms.map((a) => ARM_LABELS[a] ?? a).join(' vs ')}</div>
-      <ol>
-        {steps.map((s, i) => (
-          <li key={s} className={i < step ? 'done' : i === step ? 'now' : ''}>
-            <span className="step-dot" />
-            {s}
-          </li>
-        ))}
-      </ol>
-      <div className="skeleton">
-        <span style={{ width: '92%' }} />
-        <span style={{ width: '78%' }} />
-        <span style={{ width: '64%' }} />
-      </div>
     </div>
   )
 }
@@ -438,20 +645,27 @@ function AnswerPanel({
   const onPath = useMemo(() => new Set(answer.graph_paths.flat().map((h) => h.passage_id)), [answer])
   // Cited passages first, in citation order, then the rest as retrieved.
   const order = useMemo(() => [...answer.citations, ...answer.passage_ids.filter((id) => !cited.has(id))], [answer, cited])
-  const shown = order.slice(0, compact ? 6 : 10)
+  const [expanded, setExpanded] = useState(false)
+  const limit = Math.max(cited.size, compact ? 3 : 4)
+  const shown = expanded ? order : order.slice(0, limit)
   const passages = usePassages(dataset, shown)
   const [hovered, setHovered] = useState<string[] | null>(null)
   const [hoverRow, setHoverRow] = useState<string | null>(null)
-  const page = (id: string) => id.match(/page_(\d+)/)?.[1] ?? '?'
+  function reference(id: string, passage: Passage) {
+    const page = id.match(/page_(\d+)/)?.[1]
+    return [passage.filing_type, passage.fiscal_year ?? passage.filing_date, page && 'p.' + page].filter(Boolean).join(' · ')
+  }
 
   return (
     <div className="answer-stack">
       <Notice placeholder={result.placeholder} notice={result.notice} />
       <article className="panel answer">
         <div className="answer-head">
-          <span className={'system-badge' + (GRAPH_ARMS.has(answer.arm) ? ' graph' : '')}>{ARM_LABELS[answer.arm] ?? answer.arm}</span>
+          <span className={'system-badge' + (GRAPH_ARMS.has(answer.arm) ? ' graph' : '')}>
+            {ARM_LABELS[answer.arm] ?? answer.arm}
+          </span>
           <span className="muted small">
-            {formatMs(answer.latency_ms)} · {formatUsd(answer.cost_usd)} list price · {answer.input_tokens.toLocaleString()} tokens read
+            {formatMs(result.ms)} · {formatUsd(answer.cost_usd)} list price · {answer.input_tokens.toLocaleString()} tokens read
           </span>
         </div>
         <p className="answer-text">{answer.answer || <span className="muted">No answer.</span>}</p>
@@ -470,7 +684,7 @@ function AnswerPanel({
                   title={id}
                 >
                   <b>{i + 1}</b>
-                  {p && id.includes('page_') ? `${p.company} FY${p.fiscal_year} · p.${page(id)}` : id.split('|')[0]}
+                  {p ? p.company + ' ' + reference(id, p) : id.split('|')[0]}
                 </button>
               )
             })}
@@ -484,20 +698,22 @@ function AnswerPanel({
         )}
       </article>
 
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Relationship path</h2>
-          {answer.graph_paths.length > 0 && <span className="muted small">hover an edge to light up its passages</span>}
-        </div>
-        <GraphPaths
-          paths={answer.graph_paths}
-          onOpenPassage={openPassage}
-          cited={cited}
-          highlight={hoverRow}
-          onHoverPassages={setHovered}
-          compact={compact}
-        />
-      </section>
+      {answer.graph_paths.some((path) => path.length) && (
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Relationship path</h2>
+            <span className="muted small">Select a relationship to read its source</span>
+          </div>
+          <GraphPaths
+            paths={answer.graph_paths}
+            onOpenPassage={openPassage}
+            cited={cited}
+            highlight={hoverRow}
+            onHoverPassages={setHovered}
+            compact={compact}
+          />
+        </section>
+      )}
 
       <section className="panel">
         <div className="panel-head">
@@ -512,14 +728,17 @@ function AnswerPanel({
             const n = answer.citations.indexOf(id) + 1
             const lit = hovered?.includes(id) || hoverRow === id
             return (
-              <li key={id} className={(n ? 'cited' : '') + (lit ? ' lit' : '')} onMouseEnter={() => setHoverRow(id)} onMouseLeave={() => setHoverRow(null)}>
+              <li
+                key={id}
+                className={(n ? 'cited' : '') + (lit ? ' lit' : '')}
+                onMouseEnter={() => setHoverRow(id)}
+                onMouseLeave={() => setHoverRow(null)}
+              >
                 <button className="evidence-card" onClick={() => openPassage(id)}>
                   <span className="evidence-meta">
                     {n ? <span className="cite-num">{n}</span> : <span className="cite-num ghost">·</span>}
                     <span className="co">{p ? (COMPANY_NAMES[p.company] ?? p.company) : id.split('_')[0]}</span>
-                    <span className="muted small">
-                      {p ? `${p.filing_type ?? ''} FY${p.fiscal_year} · ` : ''}page {page(id)}
-                    </span>
+                    <span className="muted small">{p && reference(id, p)}</span>
                     {onPath.has(id) && <span className="badge path">on graph path</span>}
                     {!answer.passage_ids.includes(id) && <span className="badge warn">cited, not retrieved</span>}
                   </span>
@@ -531,6 +750,11 @@ function AnswerPanel({
             )
           })}
         </ol>
+        {order.length > limit && (
+          <button className="text-btn evidence-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Show fewer passages' : 'Show all ' + order.length + ' passages'}
+          </button>
+        )}
       </section>
     </div>
   )

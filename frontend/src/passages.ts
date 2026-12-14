@@ -37,9 +37,22 @@ export function usePassages(dataset: Dataset, ids: string[]): Record<string, Pas
   return found
 }
 
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' }
+
+/** Filing text sometimes carries HTML entities (&amp;, &#8217;): show the characters they stand for. */
+export function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+    if (name[0] === '#') {
+      const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10)
+      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole
+    }
+    return ENTITIES[name.toLowerCase()] ?? whole
+  })
+}
+
 /** A short preview of a passage: prose only, tables summarised, whitespace collapsed. */
 export function preview(text: string, length = 220): string {
-  const lines = text.split('\n')
+  const lines = decodeEntities(text).split('\n')
   const prose = lines
     .filter((l) => !l.trimStart().startsWith('|'))
     .map((l) => l.replace(/^\s*#+\s*/, ''))
