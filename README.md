@@ -48,7 +48,7 @@ Complete chain = every required passage in the top 10.
 
 ```mermaid
 xychart-beta
-    title "FinMultiHopQA, 1,948 questions: Recall@10 (bars) and complete chain@10 (line)"
+    title "Recall@10 (bars), complete chain (line)"
     x-axis ["vector", "selfgraph_stock", "hybrid", "hybrid_no_walk", "vector_filtered"]
     y-axis "Score" 0 --> 0.7
     bar [0.430, 0.353, 0.584, 0.584, 0.588]
