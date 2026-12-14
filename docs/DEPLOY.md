@@ -21,8 +21,9 @@ VITE_DEMO_STATIC=1 npm run build
 
 Commit both backend/demo.json and frontend/src/demo.json after checking
 the README retrieval tables (1,948 and 360 questions) and supplementary
-Fin-RATE aggregates (747). Unfinished arms are omitted. Answer accuracy
-is pending. The build scans dist for true placeholder flags, including
+Fin-RATE aggregates (747). Unfinished arms are omitted. The 360-question subset includes accuracy from the unofficial
+gpt-5.6-luna judge and recorded answer latency. Retrieval timings come
+from latency_v2.json. The build scans dist for true placeholder flags, including
 minified JavaScript. The four curated examples are separate from scoring.
 
 Open the production URL signed out. Confirm Saved demo, watchlist examples,

@@ -25,7 +25,15 @@ test('saved demo works offline', async t => {
     assert.deepEqual(benchmarks.map(b => b.questions), counts)
     for (const { name } of benchmarks) {
       const { result } = await api.benchmark(id, name)
-      assert.doesNotMatch(JSON.stringify(result), /answer_correct|answer_score/)
+      if (result.questions === 360) {
+        assert.equal(result.judge.model, 'gpt-5.6-luna')
+        assert.equal(result.arms.hybrid.overall.metrics.answer_correct.mean, 0.144444)
+        assert.equal(result.arms.hybrid.overall.metrics.answer_score.mean, 4.436111)
+        assert.equal(result.arms.hybrid.overall.cost.latency_ms.p95, 48177.25)
+      } else {
+        assert.doesNotMatch(JSON.stringify(result), /answer_correct|answer_score/)
+        if (result.questions === 1948) assert.equal(result.arms.vector.overall.cost.latency_ms.median, 28.7)
+      }
     }
   }
   assert.equal(fetch.mock.callCount(), 0)

@@ -73,7 +73,10 @@ def supplementary():
                              questions=raw["questions"], k=raw["k"], retrieval_only=True, arms=arms, paired=[])}
 
 
-def export(score_path=None):
+JUDGED = ROOT / "results/finmultihopqa/scores_v2_test_judged.json"
+
+
+def export(score_path=JUDGED):
     questions, passages, answers, scores = {}, {}, {}, {}
     for qid, question, answer, path, sources in CASES:
         questions[qid] = question
@@ -108,13 +111,31 @@ def export(score_path=None):
             if arm not in {"vector", "vector_filtered", "selfgraph_stock", "hybrid", "hybrid_no_walk"} or not row["complete"]:
                 raise ValueError("Refusing stand-in or incomplete run")
             result["arms"][arm] = {k: row[k] for k in ("records", "missing", "complete", "overall")}
-        scores[score_path.stem] = result
+        if score_path.resolve() == JUDGED:
+            scores = official_scores()
+            judged = scores["n=360"]
+            judged.update(split="Answer accuracy", retrieval_only=False, judge=result["judge"])
+            for arm, row in judged["arms"].items():
+                source = result["arms"][arm]["overall"]
+                if source["n"] != judged["questions"]:
+                    raise ValueError("Unexpected judging population")
+                for key in ("answer_correct", "answer_score"):
+                    row["overall"]["metrics"][key] = source["metrics"][key]
+                row["overall"]["cost"] = {"latency_ms": source["cost"]["latency_ms"]}
+            latency = json.loads((JUDGED.parent / "latency_v2.json").read_text())["retrieval"]
+            for arm, row in scores["n=1948"]["arms"].items():
+                timing = latency[arm]
+                if timing["status"] == "measured":
+                    row["overall"]["cost"] = {"latency_ms": dict(
+                        mean=timing["mean_ms"], median=timing["p50_ms"], p95=timing["p95_ms"])}
+        else:
+            scores[score_path.stem] = result
     return dict(questions=questions, passages=passages, answers={"curated": answers}, scores=scores or official_scores(),
                 finrate=supplementary())
 
 
 if __name__ == "__main__":
-    data = export(Path(sys.argv[1]) if len(sys.argv) > 1 else None)
+    data = export(Path(sys.argv[1]) if len(sys.argv) > 1 else JUDGED)
     check_public(data)
     BUNDLE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
