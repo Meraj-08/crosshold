@@ -77,6 +77,9 @@ class Candidate:
     path: list[Hop] = field(default_factory=list)
     path_weight: float = -1.0
     total: float = 0.0
+    # Entry entities whose credit reached this passage. Two or more make it a bridge passage. Recorded
+    # for fusion (engine/hybrid/fusion.py); it does not enter the score.
+    roots: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -85,6 +88,7 @@ class _Job:
     weight: float
     chain: tuple  # relations walked before this one, entry first
     level: int  # 0 = between entry nodes, else walk hop
+    roots: frozenset = frozenset()  # entry entities this relation was reached from
 
 
 def _overlap(name: str, q_tokens: set[str], catalog: EntityCatalog) -> float:
@@ -111,11 +115,12 @@ async def graph_candidates(
             m *= params.other_year
         return m
 
-    def credit(pid: str, weight: float, path: list[Hop]) -> None:
+    def credit(pid: str, weight: float, path: list[Hop], roots=()) -> None:
         if pid not in meta:
             return
         w = weight * prefer(pid)
         c = cands.setdefault(pid, Candidate(pid))
+        c.roots.update(roots)
         c.total += w
         # Keep the strongest single support as the passage's path; ties go to the shorter path.
         if w > c.path_weight or (w == c.path_weight and len(path) < len(c.path)):
@@ -134,7 +139,7 @@ async def graph_candidates(
         pids = await mentions(c)
         w = entries.concepts[c] / math.log2(2 + len(pids))
         for pid in pids:
-            credit(pid, w, [Hop(pid, "MENTIONS", names.get(c, c), pid)])
+            credit(pid, w, [Hop(pid, "MENTIONS", names.get(c, c), pid)], (c,))
 
     # Incident concept relations of every entry node; shared by b and c.
     incident: dict[str, list] = {}
@@ -146,17 +151,20 @@ async def graph_candidates(
 
     jobs: dict[str, _Job] = {}
 
-    def add_job(rel, weight: float, chain: tuple, level: int) -> None:
+    def add_job(rel, weight: float, chain: tuple, level: int, roots=()) -> None:
         old = jobs.get(rel.id)
+        merged = frozenset(roots) | (old.roots if old else frozenset())
         if old is None or weight > old.weight:
-            jobs[rel.id] = _Job(rel, weight, chain, level)
+            jobs[rel.id] = _Job(rel, weight, chain, level, merged)
+        else:
+            old.roots = merged
 
     # b. facts between two entry nodes
     for e in sorted(incident):
         for r in incident[e]:
             other = r.to_entity if r.from_entity == e else r.from_entity
             if other in entry_ids:
-                add_job(r, 2.0 * (entries.weight(e) + entries.weight(other)) / 2, (), 0)
+                add_job(r, 2.0 * (entries.weight(e) + entries.weight(other)) / 2, (), 0, (e, other))
 
     # c + d. the walk
     reached_weight: dict[str, float] = {}
@@ -188,7 +196,7 @@ async def graph_candidates(
                 scored.sort(key=lambda s: (s[0], s[1]))
                 for _, _, r, other, intent, lex in scored[: params.per_node]:
                     w = params.gamma**hop * w_node * (params.base + intent / 2 + lex)
-                    add_job(r, w, chain, hop)
+                    add_job(r, w, chain, hop, (root,))
                     roots.setdefault(other, set()).add(root)
                     if other not in nxt or w > nxt[other][0]:
                         nxt[other] = (w, other, (*chain, r), root)
@@ -204,7 +212,7 @@ async def graph_candidates(
             for pid in pids:
                 if entries.anchor_tickers and meta.get(pid, (None,))[0] not in entries.anchor_tickers:
                     continue
-                credit(pid, w, [Hop(pid, "MENTIONS", names.get(node, node), pid)])
+                credit(pid, w, [Hop(pid, "MENTIONS", names.get(node, node), pid)], roots.get(node, ()))
 
     # Evidence passages of the best relations.
     evidence: dict[str, list[str]] = {}
@@ -227,7 +235,7 @@ async def graph_candidates(
         share = j.weight / math.log2(1 + len(pids))
         prefix = [hop_of(r, rep(r)) for r in j.chain]
         for pid in pids:
-            credit(pid, share, [*prefix, hop_of(j.relation, pid)])
+            credit(pid, share, [*prefix, hop_of(j.relation, pid)], j.roots)
 
     for c in cands.values():
         c.score = round(c.path_weight + params.others * (c.total - c.path_weight), 9)

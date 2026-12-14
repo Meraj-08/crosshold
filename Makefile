@@ -102,6 +102,11 @@ graph-standin: ## build a stand-in graph of the whole corpus (stand-in model, no
 retrieve-offline: ## all three arms on the 90 tuning questions over STANDIN_GRAPH (pipeline check, not results)
 	uv run python -m engine.hybrid.offline --dataset $(DATASET) --store kuzu:$(STANDIN_GRAPH)
 
+GRID_STORE ?= kuzu:$(STANDIN_GRAPH)
+.PHONY: hybrid-grid
+hybrid-grid:   ## dev-only grid of hybrid's fusion modes vs the vector list alone: make hybrid-grid GRID_STORE=kuzu:.cache/graph/finmultihopqa-sub.kuzu
+	$(PY) -m engine.hybrid.grid --dataset $(DATASET) --store $(GRID_STORE) $(GRID_ARGS)
+
 test-retrieval: ## tests for engine/graph and engine/hybrid (offline)
 	uv run --with pytest python -m pytest engine/graph engine/hybrid -q
 

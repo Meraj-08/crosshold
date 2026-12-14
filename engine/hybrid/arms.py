@@ -20,8 +20,11 @@ hybrid: entry nodes from the question (engine/graph/entry.py), graph candidates 
 hybrid_no_walk: hybrid with WalkParams.walk = False. Nothing else differs (HYBRID_NO_WALK is
 HYBRID with that one field replaced; tests check it).
 
-Fusion: RRF over the graph list (top graph_k by graph score) and the vector list (top vector_k):
-score(p) = sum over lists of 1 / (rrf_k + rank), ranks from 1; ties by passage_id.
+Fusion: HybridConfig.fusion picks the mode (engine/hybrid/fusion.py). The default, "rrf", is RRF
+over the graph list (top graph_k by graph score) and the vector list (top vector_k):
+score(p) = sum over lists of 1 / (rrf_k + rank), ranks from 1; ties by passage_id. "rescore" lets
+the graph only reorder the vector list by a bounded lift; "bridge-insert" also inserts a few bridge
+passages. Both are dev-grid options (engine/hybrid/grid.py), not yet the arm's default.
 
 graph_paths: for each returned passage with graph support, its strongest supporting path, cut to
 the longest tail whose every hop cites a returned passage (so each hop is backed by text the
@@ -38,6 +41,8 @@ from engine.extraction.prepare import passage_of
 from engine.graph.entry import find_entry_nodes
 from engine.graph.walk import Candidate, Hop, WalkParams, graph_candidates
 from engine.hybrid.budget import apply_budget
+from engine.hybrid.fusion import FUSION_MODES, SUPPORT, GraphSupport
+from engine.hybrid.fusion import fuse as fuse_lists
 from engine.hybrid.runtime import Corpus, runtime
 from engine.hybrid.vector import VectorSearch, default_vector, is_stand_in, ranked_passages
 
@@ -51,6 +56,16 @@ class HybridConfig:
     vector_k: int = 50
     graph_k: int = 50
     rrf_k: int = 60
+    fusion: str = "rrf"        # rrf | rescore | bridge-insert (engine/hybrid/fusion.py)
+    lift: float = 5.0          # rescore, bridge-insert: most positions a graph-supported passage can rise
+    support: str = "any"       # rescore, bridge-insert: "any" graph-reached passage, or "bridge" passages only
+    insert_slots: int = 2      # bridge-insert: most bridge passages inserted
+
+    def __post_init__(self) -> None:
+        if self.fusion not in FUSION_MODES:
+            raise ValueError(f"fusion must be one of {', '.join(FUSION_MODES)}")
+        if self.support not in SUPPORT:
+            raise ValueError(f"support must be one of {', '.join(SUPPORT)}")
 
 
 HYBRID = HybridConfig()
@@ -58,11 +73,17 @@ HYBRID_NO_WALK = replace(HYBRID, walk=HYBRID.walk.without_walk())
 
 
 def fuse(lists: list[list[str]], k: int) -> list[str]:
-    score: dict[str, float] = {}
-    for ranked in lists:
-        for rank, pid in enumerate(ranked, start=1):
-            score[pid] = score.get(pid, 0.0) + 1.0 / (k + rank)
-    return sorted(score, key=lambda p: (-score[p], p))
+    from engine.hybrid.fusion import rrf
+    return rrf(lists, k)
+
+
+def graph_support(cands: list[Candidate]) -> list[GraphSupport]:
+    return [GraphSupport(c.passage_id, c.score, len(c.roots)) for c in cands]
+
+
+def fused_order(vector_list: list[str], cands: list[Candidate], config: "HybridConfig", top_k: int) -> list[str]:
+    return fuse_lists(config.fusion, vector_list, graph_support(cands), graph_k=config.graph_k, rrf_k=config.rrf_k,
+                      lift=config.lift, support=config.support, top_k=top_k, insert_slots=config.insert_slots)
 
 
 def supported_paths(order: list[str], cands: dict[str, Candidate]) -> list[list[dict]]:
@@ -96,9 +117,8 @@ async def hybrid_retrieve(question, dataset, top_k, token_budget, *, graph, cata
     started = time.perf_counter()
     entries = find_entry_nodes(question, catalog)
     cands = await graph_candidates(graph, question, entries, catalog, corpus.meta, config.walk)
-    graph_list = [c.passage_id for c in cands[: config.graph_k]]
     vector_list = [p for p in ranked_passages(vector, question, dataset, config.vector_k) if p in corpus.texts]
-    ranked = fuse([graph_list, vector_list], config.rrf_k)
+    ranked = fused_order(vector_list, cands, config, top_k)
     order, tokens = apply_budget(ranked, corpus.texts, top_k, token_budget)
     paths = supported_paths(order, {c.passage_id: c for c in cands})
     return _result(order, corpus, paths, started, tokens)
