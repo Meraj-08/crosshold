@@ -21,6 +21,16 @@ Crosshold shows what connects the companies on a watchlist. Follow the path thro
 [![Go-to-market](https://img.shields.io/badge/go--to--market-docs%2FGTM.md-8250df)](docs/GTM.md)
 [![License](https://img.shields.io/badge/license-MIT-6e7781)](LICENSE)
 
+## Submission checklist
+
+1. [Try Crosshold](https://crosshold.vercel.app/) and follow a citation to a filing.
+2. [Benchmark harness](benchmark/) · Reproduce the FinMultiHopQA scores with `make eval`.
+3. Technical walkthrough with screen and camera · link TBA
+4. Social launch video · link TBA
+5. [Open-source repository](https://github.com/Meraj-08/crosshold) · [MIT licence](LICENSE)
+
+## At a glance
+
 <!-- TODO(Kamran): add a screenshot or short GIF of the live demo here (Research view following a cross-company path, then Filing history). -->
 
 | | |
@@ -30,7 +40,7 @@ Crosshold shows what connects the companies on a watchlist. Follow the path thro
 | **Headline** | Complete evidence chains 0.221 → 0.338 (+53%) and fully correct answers 1.7× plain vector RAG |
 | **The catch** | The filtered baseline ties us, and the graph walk adds no measurable retrieval value. See [Where we lose](#where-we-lose-and-limits). |
 | **Evidence** | [`results/finmultihopqa/`](results/finmultihopqa/README.md): every score with intervals and paired tests, frozen at tag [`freeze-fmqa-v2`](https://github.com/Meraj-08/crosshold/tree/freeze-fmqa-v2) (`6193ce5`) |
-| **Rerun** | `git clone … && make eval` replays every reported number from a fresh clone, with no keys, and ends with `ALL METRICS MATCH THE PUBLISHED SCORES` ([Reproduce](#reproduce)) |
+| **Rerun** | `git clone … && make eval` replays the FinMultiHopQA scores from a fresh clone, with no keys, and ends with `ALL METRICS MATCH THE PUBLISHED SCORES` ([Reproduce](#reproduce)) |
 
 ## Judge it in 90 seconds
 
@@ -237,7 +247,7 @@ Retrieval is tied with the paper's best retriever. Its accuracy lead comes from 
 
 ## Reproduce
 
-**Every reported number, from a fresh clone, with no keys:**
+**FinMultiHopQA scores from a fresh clone, with no keys**
 
 ```bash
 git clone https://github.com/Meraj-08/crosshold.git && cd crosshold && make eval
