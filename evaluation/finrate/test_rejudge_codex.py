@@ -34,7 +34,9 @@ if mode in ("429", "usage_limit"):
     print(mode, file=sys.stderr)
     sys.exit(1)
 matched = int(mode == "ok" or (mode == "retry" and n > 1))
-text = f"KEY POINTS SUMMARY: matched={matched}; partial=0; missing={1-matched}; incorrect=0\nPRIMARY_GROUP: NONE\nVERDICT: CORRECT"
+text = f"KEY POINTS SUMMARY: matched={matched}; partial=0; missing={1-matched}; incorrect=0\nPRIMARY_GROUP: NONE\nPRIMARY_SUBTYPE: NONE\nVERDICT: CORRECT"
+if mode in ("untagged", "badlabel"):
+    text = text.replace("VERDICT: CORRECT", "VERDICT: FAILURE" if mode == "untagged" else "VERDICT: ERROR")
 Path(args[args.index("-o")+1]).write_text(json.dumps({"response": text}))
 print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 5, "output_tokens": 3}}))
 '''
@@ -97,11 +99,11 @@ class RejudgeTests(unittest.TestCase):
         self.cache.mkdir()
         jobs = {key: ((self.root / "expected").read_text(), 1) for key in ("a", "b", "c")}
         with self.assertRaises(r.codex_judge.RateLimited):
-            r.grade(jobs, self.cache, provider, True)
+            r.grade(jobs, self.cache, provider, True, {})[0]
         self.assertEqual(self.calls.read_text(), "2")
         self.assertTrue((self.cache / "a.1.json").exists())
         self.mode.write_text("ok")
-        self.assertEqual(r.grade(jobs, self.cache, provider, True), dict.fromkeys(jobs, "CORRECT"))
+        self.assertEqual(r.grade(jobs, self.cache, provider, True, {})[0], dict.fromkeys(jobs, "CORRECT"))
         self.assertEqual(self.calls.read_text(), "4")
 
     def test_reask_is_bounded_across_restarts(self):
@@ -110,6 +112,31 @@ class RejudgeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Two inconsistent"):
                 r.run(self.root, self.cache, live=True)
         self.assertEqual(self.calls.read_text(), "2")
+
+    def test_untagged_limit_and_private_audit(self):
+        self.mode.write_text("untagged")
+        provider = r.codex_judge.Codex(r.MODEL, workers=1)
+        self.cache.mkdir()
+        jobs = {"a": ((self.root / "expected").read_text(), 1)}
+        owners = {"a": [(arm, "q") for arm in r.paper.JUDGED]}
+        results, counts = r.grade(jobs, self.cache, provider, True, owners)
+        self.assertEqual(results, {"a": "FAILURE"})
+        self.assertEqual(counts, dict.fromkeys(r.paper.JUDGED, 1))
+        report = json.loads((self.cache / "untagged.json").read_text())
+        self.assertEqual(len(report), 5)
+        self.assertEqual(report[0]["question_id"], "q")
+        self.assertEqual(report[0]["tag"], "UNTAGGED")
+        self.assertEqual(len(report[0]["raw_replies"]), 2)
+        owners["a"].append(("hybrid", "q2"))
+        with self.assertRaisesRegex(ValueError, "More than five"):
+            r.grade(jobs, self.cache, provider, False, owners)
+        self.assertEqual(self.calls.read_text(), "2")
+
+    def test_invalid_label_stops_before_reask(self):
+        self.mode.write_text("badlabel")
+        with self.assertRaisesRegex(ValueError, "Invalid verdict label"):
+            r.run(self.root, self.cache, live=True)
+        self.assertEqual(self.calls.read_text(), "1")
 
     def test_guards_before_calls(self):
         with self.assertRaises(ValueError):

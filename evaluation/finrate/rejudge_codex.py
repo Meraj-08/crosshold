@@ -44,32 +44,31 @@ def load(root, arm, wanted):
 
 
 def validate(raw, count):
-    """Reject inconsistent paper verdicts without importing FinMultiHopQA's 0–10 rubric."""
+    """Return (label, tagged). Retry inconsistent summaries, stop on invalid labels."""
     try:
         text = json.loads(raw)["response"]
     except (ValueError, KeyError, TypeError):
-        return None
-    if not isinstance(text, str):
-        return None
-    labels = re.findall(r"(?im)^\s*VERDICT:\s*(\w+)\s*$", text)
-    if len(labels) != 1 or labels[0].upper() != paper.verdict(text):
-        return None
-    label = labels[0].upper()
-    if label not in ("CORRECT", "PARTIAL", "INCORRECT", "FAILURE"):
-        return None
+        raise ValueError("Invalid verdict label: unreadable reply") from None
+    labels = re.findall(r"(?im)^[ \t]*VERDICT:([^\n]*)$", text) if isinstance(text, str) else []
+    label = labels[0].strip().upper() if len(labels) == 1 else None
+    if label not in ("CORRECT", "PARTIAL", "INCORRECT", "FAILURE") or label != paper.verdict(text):
+        raise ValueError("Invalid verdict label. Inspect private cache.")
     summary = re.search(r"(?i)KEY POINTS SUMMARY:\s*matched=(\d+);\s*partial=(\d+);\s*missing=(\d+);\s*incorrect=(\d+)", text)
-    group = re.search(r"(?im)^PRIMARY_GROUP:\s*(\w+)\s*$", text)
-    if not summary or not group or sum(map(int, summary.groups())) != count:
-        return None
-    if group[1].upper() not in ("NONE", "GENERATION_RELATED", "FINANCE_NUMERIC_SEMANTIC", "QUERY_CONTEXT"):
-        return None
-    if (label == "CORRECT") != (group[1].upper() == "NONE"):
-        return None
+    if not summary or sum(map(int, summary.groups())) != count:
+        return None, False
     if label == "CORRECT" and int(summary[1]) != count:
-        return None
+        return None, False
     if label == "PARTIAL" and (int(summary[4]) or (count and int(summary[1]) == count)):
-        return None
-    return label
+        return None, False
+
+    groups = re.findall(r"(?im)^PRIMARY_GROUP:[ \t]*(\S+)[ \t]*$", text.upper())
+    subtypes = re.findall(r"(?im)^PRIMARY_SUBTYPE:[ \t]*(\S+)[ \t]*$", text.upper())
+    if label == "CORRECT":
+        return label, groups == subtypes == ["NONE"]
+    allowed = {"GENERATION_RELATED": {"B1", "B2", "B3", "B4"},
+               "FINANCE_NUMERIC_SEMANTIC": {"C1", "C2", "C3", "C4"},
+               "QUERY_CONTEXT": {"D1", "D2"}}
+    return label, len(groups) == len(subtypes) == 1 and subtypes[0] in allowed.get(groups[0], set())
 
 
 def save(path, obj):
@@ -78,7 +77,7 @@ def save(path, obj):
     tmp.replace(path)
 
 
-def grade(jobs, cache, provider, live):
+def grade(jobs, cache, provider, live, owners):
     def one(key):
         prompt, count = jobs[key]
         path = cache / f"{key}.{attempt}.json"
@@ -87,23 +86,43 @@ def grade(jobs, cache, provider, live):
                 raise ValueError("Cache miss. Live requests require --live")
             raw, inputs, outputs, _ = provider.prompt_once(prompt, paper.JUDGE_SYSTEM, SCHEMA)
             save(path, dict(reply=raw, input_tokens=inputs, output_tokens=outputs))
-        return key, validate(json.loads(path.read_text())["reply"], count)
+        raw = json.loads(path.read_text())["reply"]
+        try:
+            label, tagged = validate(raw, count)
+        except ValueError as exc:
+            raise ValueError(f"{exc} Item {key}, attempt {attempt}") from None
+        return key, label, tagged
 
     # Finish the current batch on a transport error, without starting another batch.
     keys = sorted(jobs)
-    results = {}
+    results, untagged = {}, []
+    report = cache / "untagged.json"
+    save(report, untagged)
     with ThreadPoolExecutor(max_workers=provider.workers) as pool:
         for i in range(0, len(keys), provider.workers):
             pending = keys[i:i + provider.workers]
             for attempt in (1, 2):
                 if not pending:
                     break
-                for key, label in pool.map(one, pending):
+                retry = []
+                for key, label, tagged in pool.map(one, pending):
+                    if not tagged and attempt == 1:
+                        retry.append(key)
+                        continue
+                    if not label:
+                        raise ValueError(f"Two inconsistent replies for {key}. Inspect private cache.")
+                    if not tagged:
+                        replies = [json.loads((cache / f"{key}.{i}.json").read_text())["reply"] for i in (1, 2)]
+                        for arm, q in owners[key]:
+                            untagged.append(dict(question_id=q, arm=arm, tag="UNTAGGED", label=label,
+                                                 raw_replies=replies))
+                        save(report, untagged)
+                        if len(untagged) > 5:
+                            raise ValueError("More than five UNTAGGED items. Inspect private untagged.json.")
                     results[key] = label
-                pending = [key for key in pending if not results[key]]
-            if pending:
-                raise ValueError(f"Two inconsistent replies for {pending[0]}. Inspect private cache.")
-    return results
+                pending = retry
+    counts = {arm: sum(item["arm"] == arm for item in untagged) for arm in paper.JUDGED}
+    return results, counts
 
 
 def run(root, cache, workers=1, live=False):
@@ -118,7 +137,7 @@ def run(root, cache, workers=1, live=False):
     records = {arm: load(root, arm, set(parent if arm == "paper_rag_bm25" else selected))
                for arm in paper.JUDGED}
     items = paper.paper_items(set(selected))
-    jobs, keys = {}, {}
+    jobs, keys, owners = {}, {}, {}
     for arm, rows in records.items():
         for q in selected:
             question, gold, points = items[q]
@@ -127,12 +146,13 @@ def run(root, cache, workers=1, live=False):
                 key = paper.digest([MODEL, provider.transport, paper.JUDGE_SYSTEM, SCHEMA, prompt])
                 jobs[key] = prompt, len(points)
                 keys[arm, q] = key
+                owners.setdefault(key, []).append((arm, q))
 
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (cache / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         save(cache / "sample.json", sample)
-        grades = grade(jobs, cache, provider, live)
+        grades, counts = grade(jobs, cache, provider, live, owners)
     verdicts = {arm: {q: grades[keys[arm, q]] if (arm, q) in keys else "FAILURE"
                       for q in selected} for arm in paper.JUDGED}
     groups = {"all": selected, **{t: [q for q in selected if tasks[q] == t]
@@ -145,7 +165,7 @@ def run(root, cache, workers=1, live=False):
             "judge": {"model": MODEL, "transport": provider.transport, "billing": provider.billing,
                       "prompt_source": paper.SOURCE, "prompt_sha256": paper.JUDGE_PROMPT_SHA256,
                       "note": "Single cross-family judge, outside the paper ensemble"},
-            "sample": sample, "accuracy": {"sample": table},
+            "sample": sample, "untagged_by_arm": counts, "accuracy": {"sample": table},
             "bootstrap": {"reps": score.BOOTSTRAP_REPS, "seed": score.BOOTSTRAP_SEED}}
 
 

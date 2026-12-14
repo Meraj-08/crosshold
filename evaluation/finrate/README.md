@@ -102,9 +102,13 @@ Keep the cache under `.cache/finrate-paper/rejudge/` private as replies may quot
 The script draws 100 IDs with Python's Random(20261213) from the original 200 in
 paper sample hash order and saves the IDs before any calls. Identical rendered
 prompts share a verdict. As in PR #19, blanks count as FAILURE. Missing sampled
-records abort before judging. An invalid verdict, inconsistent key-point summary
-or conflict with the primary error group gets one identical re-ask. Both replies
-stay cached. A second invalid reply stops the run for inspection.
+records abort before judging. An invalid verdict label stops the run immediately.
+An inconsistent key-point summary or invalid primary error group or subtype gets
+one identical re-ask. A second inconsistent summary stops the run. If only the
+error tag remains invalid, use the second valid label for accuracy and mark it
+UNTAGGED. Count each affected question and arm separately, stopping above five
+in total. The private cache report `untagged.json` records each affected ID, arm,
+label and both raw replies. Only per-arm counts enter the public summary.
 
 Only complete runs produce `results/finrate/paper_comparison_retrieval_codex.json`.
 Compare `accuracy.sample` overall and by task. Accuracy and Wilson intervals are
