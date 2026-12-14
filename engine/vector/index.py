@@ -258,6 +258,26 @@ def build(dataset: str, model: str = EMBED_MODEL, log=lambda m: print(m, file=sy
     return meta
 
 
+def _stale(meta: dict | None, corpus_sha256: str | None) -> bool:
+    """True when an index's meta does not describe the current corpus and the current chunking rule."""
+    return (meta is None or meta.get("corpus_sha256") != corpus_sha256 or meta.get("version") != INDEX_VERSION
+            or meta.get("chunk_chars") != CHUNK_CHARS or meta.get("max_chunk_tokens") != MAX_CHUNK_TOKENS)
+
+
+def existing(dataset: str, model: str = EMBED_MODEL, *, root: Path | None = None) -> dict:
+    """The meta of the index already built for the current corpus, with checksums of its files. Never embeds.
+    For make ingest after make vector-index: CROSSHOLD_VECTOR_BUILD=engine.vector:existing records the index the
+    run used instead of building it again. Raises when the index is missing or was built from another corpus."""
+    folder = index_dir(dataset, model, root)
+    corpus = corpus_path(dataset, root)
+    meta_file = folder / "meta.json"
+    meta = json.loads(meta_file.read_text()) if meta_file.is_file() else None
+    if _stale(meta, sha256(corpus) if corpus.is_file() else None):
+        raise RuntimeError(f"no current vector index for {dataset}: run `make vector-index DATASET={dataset}` first")
+    files = {name: sha256(folder / name) for name in ("embeddings.npy", "chunks.jsonl", "meta.json")}
+    return {**meta, "reused": True, "files_sha256": files}
+
+
 _loaded: dict[tuple[str, str], VectorIndex] = {}
 _load_lock = threading.Lock()
 
@@ -272,9 +292,7 @@ def load(dataset: str, model: str = EMBED_MODEL, *, auto_build: bool = True) -> 
         meta_file = folder / "meta.json"
         current = sha256(corpus_path(dataset)) if corpus_path(dataset).is_file() else None
         meta = json.loads(meta_file.read_text()) if meta_file.is_file() else None
-        stale = (meta is None or meta.get("corpus_sha256") != current or meta.get("version") != INDEX_VERSION
-                 or meta.get("chunk_chars") != CHUNK_CHARS or meta.get("max_chunk_tokens") != MAX_CHUNK_TOKENS)
-        if stale:
+        if _stale(meta, current):
             if not auto_build:
                 raise RuntimeError(f"no current vector index for {dataset}: run `make vector-index DATASET={dataset}`")
             meta = build(dataset, model)

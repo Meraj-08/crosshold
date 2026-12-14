@@ -173,6 +173,32 @@ class IndexLifecycle(VectorCase):
         self.assertTrue((X.index_dir(DS, root=other) / "meta.json").is_file())
         self.assertEqual(json.loads((X.index_dir(DS) / "meta.json").read_text())["passages"], len(ROWS))  # CROSSHOLD_ROOT's untouched
 
+    def test_existing_records_the_built_index_without_embedding(self):
+        with mock.patch.object(X.Embedder, "embed", side_effect=AssertionError("existing() must not embed")):
+            meta = X.existing(DS)
+        self.assertEqual({k: meta[k] for k in self.meta}, self.meta)
+        self.assertTrue(meta["reused"])
+        folder = X.index_dir(DS)
+        self.assertEqual(meta["files_sha256"]["embeddings.npy"], X.sha256(folder / "embeddings.npy"))
+        self.assertEqual(set(meta["files_sha256"]), {"embeddings.npy", "chunks.jsonl", "meta.json"})
+
+    def test_existing_refuses_a_missing_or_stale_index(self):
+        with open(self.corpus, "a") as f:
+            f.write(json.dumps(row("GM_2024_a", "GM", 2024, "General Motors Cruise autonomous vehicles.")) + "\n")
+        with self.assertRaises(RuntimeError):
+            X.existing(DS)
+        (X.index_dir(DS) / "meta.json").unlink()
+        with self.assertRaises(RuntimeError):
+            X.existing(DS)
+
+    def test_ingest_records_the_existing_index_by_entry_point(self):
+        from engine import ingest
+        with mock.patch.dict(os.environ, {"CROSSHOLD_VECTOR_BUILD": "engine.vector:existing"}):
+            record = ingest.build_vector_index(DS, self.tmp)
+        self.assertEqual((record["status"], record["entry_point"]), ("built", "engine.vector:existing"))
+        self.assertTrue(record["result"]["reused"])
+        self.assertEqual(record["result"]["corpus_sha256"], X.sha256(self.corpus))
+
     def test_no_auto_build_raises(self):
         (X.index_dir(DS) / "meta.json").unlink()
         X._loaded.clear()
