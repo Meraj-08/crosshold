@@ -15,7 +15,7 @@ export function HistoryView({ dataset, openPassage }: Props) {
   const [asOf, setAsOf] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [data, setData] = useState<{ periods: Period[]; placeholder: boolean; notice?: string } | null>(null)
+  const [data, setData] = useState<{ periods: Period[]; placeholder: boolean; notice?: string; topic: string } | null>(null)
 
   useEffect(() => {
     api
@@ -28,12 +28,20 @@ export function HistoryView({ dataset, openPassage }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataset])
 
+  // With a topic, filings that never mention it carry no disclosures: list them in one line, not as empty cards.
+  const periods = data?.periods ?? []
+  const loadedTopic = data?.topic ?? ''
+  const shown = loadedTopic ? periods.filter((p) => p.disclosures.length > 0) : periods
+  const quiet = loadedTopic ? periods.filter((p) => p.disclosures.length === 0) : []
+  const quietDates = quiet.map((p) => p.filing_date ?? (p.fiscal_year != null ? `FY${p.fiscal_year}` : null)).filter(Boolean)
+  const quietRange = quietDates.length ? `${quietDates[0]} – ${quietDates[quietDates.length - 1]}` : ''
+
   async function load() {
     setBusy(true)
     setError(null)
     try {
       const body = await api.history(dataset, company, topic || undefined, asOf || undefined)
-      setData({ periods: body.periods, placeholder: body.placeholder, notice: body.notice })
+      setData({ periods: body.periods, placeholder: body.placeholder, notice: body.notice, topic })
     } catch (err) {
       setError((err as Error).message)
       setData(null)
@@ -82,16 +90,24 @@ export function HistoryView({ dataset, openPassage }: Props) {
       <ErrorBox error={error} />
       {data && <Notice placeholder={data.placeholder} notice={data.notice} />}
 
-      {data && data.periods.length === 0 && <Empty>No disclosures for this company and topic.</Empty>}
+      {data && shown.length === 0 && <Empty>No disclosures for this company and topic.</Empty>}
 
-      {data && data.periods.length > 0 && (
+      {data && quiet.length > 0 && (
+        <p className="muted small">
+          {quiet.length} of {data.periods.length} filings never mention “{loadedTopic}” and are hidden
+          {quietRange && ` (${quietRange})`}.
+        </p>
+      )}
+
+      {data && shown.length > 0 && (
         <div className="timeline">
-          {data.periods.map((p) => (
-            <section key={`${p.fiscal_year}-${p.filing_type}`} className={'period' + (p.public_as_of === false ? ' future' : '')}>
+          {shown.map((p) => (
+            <section key={`${p.fiscal_year}-${p.filing_date}-${p.filing_type}`} className={'period' + (p.public_as_of === false ? ' future' : '')}>
               <header>
-                <div className="period-year">FY{p.fiscal_year}</div>
+                <div className="period-year">{p.fiscal_year != null ? `FY${p.fiscal_year}` : p.filing_date ?? 'Undated'}</div>
                 <div className="muted small">
-                  {p.filing_type ?? 'filing'} · filed {p.filing_date ?? 'date unknown'}
+                  {p.filing_type ?? 'filing'}
+                  {p.fiscal_year != null && ` · filed ${p.filing_date ?? 'date unknown'}`}
                 </div>
                 {p.public_as_of === true && <span className="badge ok">public on {asOf}</span>}
                 {p.public_as_of === false && <span className="badge warn">not yet public on {asOf}</span>}
@@ -114,8 +130,9 @@ export function HistoryView({ dataset, openPassage }: Props) {
       )}
       <p className="muted small footnote">
         Each line is the passage's sentence that best matches the topic, quoted verbatim; open it for the full passage.
-        FinMultiHopQA labels each filing by the year in its file name, which is not the fiscal period for every filing,
-        and gives no filing dates, so "public as of" needs a dataset that has them.
+        {dataset === 'finrate'
+          ? ' Fin-RATE filings carry their SEC filing date, so "public as of" marks which were public on the chosen date.'
+          : ' FinMultiHopQA labels each filing by the year in its file name, which is not the fiscal period for every filing, and gives no filing dates, so "public as of" needs a dataset that has them.'}
       </p>
     </div>
   )

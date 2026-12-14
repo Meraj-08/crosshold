@@ -254,6 +254,18 @@ class History(VectorCase):
         self.assertEqual(periods[0]["disclosures"][0]["summary"], ROWS[0]["text"])  # verbatim sentence
         self.assertIsNone(periods[0]["public_as_of"])                                 # no filing date in this dataset
 
+    def test_a_filing_that_never_mentions_the_topic_has_no_disclosures(self):
+        from engine.vector.history import history, mentions
+        rows = {**self.rows(), "XOM_2023_b": row("XOM_2023_b", "XOM", 2023, "ExxonMobil paid dividends. Refining margins fell sharply.")}
+        self.corpus_file_rows(rows)
+        periods = history(DS, "XOM", "refining margins", None, rows)
+        by_year = {p["fiscal_year"]: [d["passage_id"] for d in p["disclosures"]] for p in periods}
+        self.assertEqual(by_year[2023], ["XOM_2023_b"])
+        self.assertEqual(by_year[2024], [])
+        self.assertTrue(mentions("Share repurchases rose.", {"share", "repurchase"}))
+        self.assertFalse(mentions("Common stock, par value.", {"share", "repurchase"}))
+        self.assertTrue(mentions("LNG capacity grew.", {"qatar", "lng", "capacity"}))
+
     def test_extract_is_a_verbatim_sentence_and_skips_tables(self):
         from engine.vector.history import extract
         text = "| a | b |\n| 1 | 2 |\nRevenue grew in the Parks and Experiences group. Disney reorganized its segments in 2023 into three groups."
