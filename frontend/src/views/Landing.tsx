@@ -568,13 +568,13 @@ function AnswerArt() {
 }
 
 /** One unbroken ring for the whole walk-through: it fills through each step while it plays. */
-function StepRing({ at, running, label }: { at: number; running: boolean; label: string }) {
+function StepRing({ at, running }: { at: number; running: boolean }) {
   const r = 26
   const c = 2 * Math.PI * r
   const from = (c * at) / PIPE.length
   const to = (c * (at + 1)) / PIPE.length
   return (
-    <svg className="l-ring" viewBox="0 0 64 64" role="img" aria-live="polite" aria-label={`Step ${at + 1} of ${PIPE.length}: ${label}`}>
+    <svg className="l-ring" viewBox="0 0 64 64" aria-hidden>
       <g transform="rotate(-90 32 32)">
         <circle cx="32" cy="32" r={r} className="l-ring-track" />
         <circle
@@ -628,6 +628,12 @@ function HowItWorks() {
           <div className="l-pipe" ref={ref}>
             <div className="l-pipe-body">
               <div className="l-pipe-side">
+                <button className="l-ring-btn" onClick={() => setPlaying((p) => !p)} aria-label={(playing ? 'Pause' : 'Play') + `, step ${i + 1} of ${PIPE.length}: ${step.label}`}>
+                  <StepRing at={i} running={playing && seen} />
+                  <span className="l-ring-icon" aria-hidden>
+                    {playing ? <Pause size={16} /> : <Play size={16} />}
+                  </span>
+                </button>
                 <div className="l-pipe-text" key={'t' + step.id}>
                   <h3>{step.title}</h3>
                   <p>{step.text}</p>
@@ -636,20 +642,12 @@ function HowItWorks() {
               <div className="l-pipe-art" key={'a' + step.id}>
                 <Art />
               </div>
-            </div>
-            <div className="l-ring-row">
-              <StepRing at={i} running={playing && seen} label={step.label} />
-              <div className="l-ring-ctl">
-                <button className="l-icon" onClick={() => go(-1)} aria-label="Previous step">
-                  <ChevronLeft size={16} />
-                </button>
-                <button className="l-icon" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
-                  {playing ? <Pause size={15} /> : <Play size={15} />}
-                </button>
-                <button className="l-icon" onClick={() => go(1)} aria-label="Next step">
-                  <ChevronRight size={16} />
-                </button>
-              </div>
+              <button className="l-art-nav prev" onClick={() => go(-1)} aria-label="Previous step">
+                <ChevronLeft size={20} />
+              </button>
+              <button className="l-art-nav next" onClick={() => go(1)} aria-label="Next step">
+                <ChevronRight size={20} />
+              </button>
             </div>
           </div>
         </Reveal>
