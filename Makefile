@@ -82,9 +82,15 @@ REAL := $(if $(filter 1,$(REAL_API)),--real-api,) $(if $(MAX_USD),--max-usd $(MA
 ingest:        ## build the graph (and the vector index when it exists) for DATASET, with a manifest. Stand-in model unless REAL_API=1 MAX_USD=N
 	$(PY) -m engine.ingest --dataset $(DATASET) $(REAL) $(INGEST_ARGS)
 
-eval:          ## recompute scores from saved responses only, no API call: make eval [SPLIT=test] [ARMS="a b"] [JUDGE_MODEL=...]
-	$(PY) -m evaluation.$(DATASET).evaluate $(if $(SPLIT),--split $(SPLIT),) $(if $(ARMS),--arms $(ARMS),) \
-		$(if $(JUDGE_MODEL),--judge-model $(JUDGE_MODEL),) $(EVAL_ARGS)
+REPLAY_PY ?= python3
+eval:          ## recompute scores, no API call: from saved responses, or (no saved runs, or ROWS=1) replay the committed per-question rows
+	@if [ "$(DATASET)" = finmultihopqa ] && { [ -n "$(ROWS)" ] || ! ls results/$(DATASET)/*/answers.jsonl >/dev/null 2>&1; }; then \
+		echo "Replaying the committed rows in results/$(DATASET)/rows_v2 (standard library only: no data/, keys, network or model)"; \
+		$(REPLAY_PY) evaluation/$(DATASET)/replay_rows.py --check $(REPLAY_ARGS); \
+	else \
+		$(PY) -m evaluation.$(DATASET).evaluate $(if $(SPLIT),--split $(SPLIT),) $(if $(ARMS),--arms $(ARMS),) \
+			$(if $(JUDGE_MODEL),--judge-model $(JUDGE_MODEL),) $(EVAL_ARGS); \
+	fi
 
 eval-fresh:    ## make every response again with an empty cache. Real models need REAL_API=1 MAX_USD=N and SPEND MONEY
 	$(PY) -m evaluation.$(DATASET).evaluate --fresh $(REAL) $(if $(SPLIT),--split $(SPLIT),) $(if $(ARMS),--arms $(ARMS),) \
