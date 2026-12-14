@@ -88,6 +88,11 @@ def replay_client(model, cache_dir, **options):
 
 def api_client(model, cache_dir, **options):
     """The real client. It can spend money, and constructing it reads credentials from the environment."""
+    from engine.extraction import claude_code
+
+    if claude_code.selected():
+        raise ValueError("CROSSHOLD_LLM_TRANSPORT=claude-code applies to extraction only: the answer model goes through the "
+                         "API for every arm. Unset it for generation")
     if model not in PRICES:
         raise ValueError(f"no list price for {model!r} in engine/extraction/llm.py, so a spending cap cannot be enforced")
     return CachedAnthropic(model, cache_dir, **options)

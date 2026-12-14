@@ -263,6 +263,33 @@ class Compare(Api):
         self.assertError(self.get("/compare", 404, dataset=FM, question_id="q1"), "unknown_question")
 
 
+class Questions(Api):
+    def test_text_and_answering_arms(self):
+        body = self.get("/questions", dataset=FM)
+        self.assertEqual((body["dataset"], body["questions_file"], body["total"], body["arms"]), (FM, True, 3, ["hybrid", "vector"]))
+        self.assertEqual(body["questions"], [
+            {"question_id": "q1", "question": QUESTION, "arms": ["hybrid", "vector"]},
+            {"question_id": "q5", "question": "A question no arm has answered.", "arms": []},
+            {"question_id": "q2", "question": None, "arms": ["vector"]}])
+
+    def test_search_answered_and_paging(self):
+        self.assertEqual([r["question_id"] for r in self.get("/questions", dataset=FM, q="disney")["questions"]], ["q1"])
+        self.assertEqual([r["question_id"] for r in self.get("/questions", dataset=FM, answered="true")["questions"]], ["q1", "q2"])
+        body = self.get("/questions", dataset=FM, limit=1, offset=1)
+        self.assertEqual((body["total"], body["offset"], [r["question_id"] for r in body["questions"]]), (3, 1, ["q5"]))
+
+    def test_without_a_questions_file(self):
+        body = self.get("/questions", dataset=FR)
+        self.assertEqual((body["questions_file"], body["questions"]), (False, [{"question_id": "q1", "question": None, "arms": ["vector"]}]))
+
+    def test_only_id_and_text_are_served(self):
+        self.assertNotIn(SECRET, json.dumps(self.get("/questions", dataset=FM)))
+
+    def test_errors(self):
+        self.assertError(self.get("/questions", 404, dataset="nasdaq"), "unknown_dataset")
+        self.assertError(self.get("/questions", 422, dataset=FM, limit=0), "invalid_request")
+
+
 class Ask(Api):
     def test_placeholder_answer_record(self):
         body = self.ask(dataset=FM, question="What links DIS and GM?", top_k=3)

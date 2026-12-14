@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'react'
+import { api, COMPANY_NAMES, shortPassage, type Company, type Dataset, type Period } from '../api'
+import { Empty, ErrorBox, Highlight, Notice, Spinner } from '../components/common'
+
+interface Props {
+  dataset: Dataset
+  openPassage: (id: string, highlight?: string) => void
+}
+
+/** One company's disclosures by fiscal period, and what was public on a chosen date. */
+export function HistoryView({ dataset, openPassage }: Props) {
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [company, setCompany] = useState('DIS')
+  const [topic, setTopic] = useState('segments')
+  const [asOf, setAsOf] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [data, setData] = useState<{ periods: Period[]; placeholder: boolean; notice?: string } | null>(null)
+
+  useEffect(() => {
+    api
+      .companies(dataset)
+      .then((body) => {
+        setCompanies(body.companies)
+        if (!body.companies.some((c) => c.company === company) && body.companies[0]) setCompany(body.companies[0].company)
+      })
+      .catch((err: Error) => setError(err.message))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataset])
+
+  async function load() {
+    setBusy(true)
+    setError(null)
+    try {
+      const body = await api.history(dataset, company, topic || undefined, asOf || undefined)
+      setData({ periods: body.periods, placeholder: body.placeholder, notice: body.notice })
+    } catch (err) {
+      setError((err as Error).message)
+      setData(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    if (companies.length) load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companies, company])
+
+  return (
+    <div className="history">
+      <form
+        className="panel history-controls"
+        onSubmit={(e) => {
+          e.preventDefault()
+          load()
+        }}
+      >
+        <label>
+          Company
+          <select value={company} onChange={(e) => setCompany(e.target.value)}>
+            {companies.map((c) => (
+              <option key={c.company} value={c.company}>
+                {COMPANY_NAMES[c.company] ?? c.company} ({c.company})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Topic
+          <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="segments, debt, joint ventures…" />
+        </label>
+        <label>
+          Public as of
+          <input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+        </label>
+        <button className="primary" type="submit" disabled={busy}>
+          {busy ? <Spinner /> : 'Compare periods'}
+        </button>
+      </form>
+
+      <ErrorBox error={error} />
+      {data && <Notice placeholder={data.placeholder} notice={data.notice} />}
+
+      {data && data.periods.length === 0 && <Empty>No disclosures for this company and topic.</Empty>}
+
+      {data && data.periods.length > 0 && (
+        <div className="timeline">
+          {data.periods.map((p) => (
+            <section key={`${p.fiscal_year}-${p.filing_type}`} className={'period' + (p.public_as_of === false ? ' future' : '')}>
+              <header>
+                <div className="period-year">FY{p.fiscal_year}</div>
+                <div className="muted small">
+                  {p.filing_type ?? 'filing'} · filed {p.filing_date ?? 'date unknown'}
+                </div>
+                {p.public_as_of === true && <span className="badge ok">public on {asOf}</span>}
+                {p.public_as_of === false && <span className="badge warn">not yet public on {asOf}</span>}
+              </header>
+              <ul>
+                {p.disclosures.map((d) => (
+                  <li key={d.passage_id}>
+                    <button className="disclosure" onClick={() => openPassage(d.passage_id, topic)}>
+                      <span className="small muted">{shortPassage(d.passage_id)}</span>
+                      <span>
+                        <Highlight text={d.summary} terms={topic} />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+      <p className="muted small footnote">
+        Each line is the passage's sentence that best matches the topic, quoted verbatim; open it for the full passage.
+        FinMultiHopQA labels each filing by the year in its file name, which is not the fiscal period for every filing,
+        and gives no filing dates, so "public as of" needs a dataset that has them.
+      </p>
+    </div>
+  )
+}

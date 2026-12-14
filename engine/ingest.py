@@ -5,9 +5,9 @@ Usage: uv run python -m engine.ingest --dataset finmultihopqa                   
 
 Two things are built:
   the graph         by engine.extraction.pilot over every passage of the corpus (this module starts it and adds nothing to it)
-  the vector index  by Kamran's code in engine/vector/. Until that exists the step is recorded as not built.
-                    When it does, name its entry point in CROSSHOLD_VECTOR_BUILD=module:function (called with the
-                    dataset name); that name is an assumption until the two owners fix one.
+  the vector index  by engine.vector:build (local embedding model, no spend), from the corpus under --root. Another
+                    entry point can be named in CROSSHOLD_VECTOR_BUILD=module:function (called with the dataset name);
+                    "none" skips it. A failed index build is recorded in the manifest, which is written regardless.
 
 Default: the STAND-IN model writing to a local Kuzu graph under .cache/graph/. It makes no model call and its
 graph is not the benchmark's graph; the manifest says "stand_in": true. A real ingest needs both --real-api and
@@ -40,14 +40,24 @@ def extraction_prompt():
     return M.prompt_record({"version": extractor.PROMPT_VERSION, "system": extractor.SYSTEM_PROMPT})
 
 
-def build_vector_index(dataset):
-    """Kamran's index build, if its entry point has been named. Returns what the manifest records."""
-    spec = os.environ.get("CROSSHOLD_VECTOR_BUILD")
-    if not spec:
-        return {"status": "not built", "why": "engine/vector/ is not written yet; set CROSSHOLD_VECTOR_BUILD=module:function when it is"}
+DEFAULT_VECTOR_BUILD = "engine.vector:build"
+
+
+def build_vector_index(dataset, root=ROOT):
+    """Kamran's index build, if its entry point has been named. Returns what the manifest records, also when it fails:
+    the graph has been built (and maybe paid for) by now, so a failed index must not lose the manifest."""
+    spec = os.environ.get("CROSSHOLD_VECTOR_BUILD", DEFAULT_VECTOR_BUILD)
+    if spec in ("", "none"):
+        return {"status": "not built", "why": "CROSSHOLD_VECTOR_BUILD is set to skip it"}
     module, _, name = spec.partition(":")
     started = time.perf_counter()
-    result = getattr(importlib.import_module(module), name)(dataset)
+    try:
+        build = getattr(importlib.import_module(module), name)
+        # the default reads the corpus under ingest's root; a named entry point keeps the one-argument call
+        result = build(dataset, root=Path(root)) if spec == DEFAULT_VECTOR_BUILD else build(dataset)
+    except Exception as error:
+        why = f"{type(error).__name__}: {error}".replace(f"{Path(root)}/", "")   # manifests name no absolute path
+        return {"status": "failed", "entry_point": spec, "why": why}
     return {"status": "built", "entry_point": spec, "seconds": round(time.perf_counter() - started, 3),
             "result": result if isinstance(result, (dict, list, str, int, float, bool, type(None))) else None}
 
@@ -93,7 +103,7 @@ def ingest(dataset="finmultihopqa", *, root=ROOT, real_api=False, max_usd=None, 
         raise Refused(f"the extraction pilot left no report (exit {done.returncode}); nothing was recorded")
     usage, completion = report["usage"], report["completion"]
 
-    vector = build_vector_index(dataset)
+    vector = build_vector_index(dataset, root)
     manifest = M.write(out / "manifest.json", {
         "kind": "ingest", "dataset": dataset, "mode": report["mode"], "stand_in": not real_api, "created_at": M.now(),
         "complete": bool(completion["extraction_complete"]) and done.returncode == 0,

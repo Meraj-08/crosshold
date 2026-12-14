@@ -225,6 +225,7 @@ def test_pilot_end_to_end(tmp_path, capsys):
     assert pilot.main(argv) == pilot.EXIT_INCOMPLETE  # one refusal: reports written, run incomplete
     rep = json.loads((tmp_path / "out" / "report.json").read_text())
     assert rep["passages"]["requested"] == 6 and rep["passages"]["attempted"] == 6
+    assert (rep["mode"], rep["transport"]) == ("stand-in", "stand-in")
     c = rep["completion"]
     assert c["extraction_complete"] is False and c["pieces_refused"] == 1 and c["pieces_no_prose"] == 1
     assert c["passages_incomplete"] == ["DIS_10k_2023.pdf|page_6|chunk_1"] and c["passages_complete"] == 5

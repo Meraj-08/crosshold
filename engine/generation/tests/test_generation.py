@@ -207,6 +207,11 @@ class Clients(Offline):
         with self.assertRaisesRegex(AssertionError, "real API client"):   # and this suite cannot build it
             api_client(PRICED_MODEL, self.tmp)
 
+    def test_the_real_client_refuses_the_claude_code_transport(self):
+        with mock.patch.dict("os.environ", {"CROSSHOLD_LLM_TRANSPORT": "claude-code"}):
+            with self.assertRaisesRegex(ValueError, "extraction only"):
+                api_client(PRICED_MODEL, self.tmp)
+
 
 class SpendingCap(Offline):
     def test_a_call_that_could_pass_the_cap_is_not_made(self):

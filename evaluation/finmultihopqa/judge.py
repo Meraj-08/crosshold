@@ -10,10 +10,12 @@ import json
 import os
 import random
 import time
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 
 import score
+from codex_judge import Codex
 
 PRIVATE = Path(__file__).resolve().parent / ".judge"
 SOURCE = score.ROOT / "data" / score.DATASET / "test.parquet"
@@ -110,15 +112,40 @@ class OpenAI:
         return result["choices"][0]["message"]["content"], inputs, outputs, cost
 
 
+CODEX_MODELS = (*MODELS, "gpt-5.4-mini", "gpt-5.6-luna")
+
+
+def select_provider(model, workers=2):
+    if model == "offline":
+        return StandIn()
+    transport = os.environ.get("CROSSHOLD_JUDGE_TRANSPORT", "openai")
+    if transport == "codex" and model in CODEX_MODELS:
+        return Codex(model, workers)
+    if transport == "openai" and model in MODELS:
+        return OpenAI(model)
+    raise ValueError(f"Unsupported judge transport/model: {transport}/{model}")
+
+
+def provenance(provider):
+    if isinstance(provider, Codex):
+        return {"model": provider.name, "transport": provider.transport, "billing": provider.billing,
+                "model_source": "codex exec -m"}
+    default = "offline" if provider.name == "offline" else "openai"
+    return {"model": provider.name, "transport": default, "billing": "none" if default == "offline" else "api"}
+
+
 def grade(items, provider, directory, cap, live, seed):
     jobs = sorted(items)
     random.Random(seed).shuffle(jobs)
     spent = Decimal(0)
     verdicts = {}
     calls = 0
-    for key in jobs:
+    identity = provenance(provider)
+
+    def one(key):
         path = directory / "cache" / (key + ".json")
-        if path.exists():
+        cached = path.exists()
+        if cached:
             entry = score.read_json(path)
         else:
             if provider.name != "offline" and not live:
@@ -127,12 +154,13 @@ def grade(items, provider, directory, cap, live, seed):
                 raise ValueError(f"Spending cap reached before next request. Spent USD {spent}")
             start = time.monotonic()
             raw, inputs, outputs, cost = provider.reply(PROMPT, items[key])
-            spent += cost
-            calls += 1
-            entry = {"reply": raw, "input_tokens": inputs, "output_tokens": outputs,
+            entry = {**identity, "reply": raw, "input_tokens": inputs, "output_tokens": outputs,
                      "cost_usd": str(cost), "latency_ms": round((time.monotonic() - start) * 1000, 3)}
-            # Keep even malformed replies so replay cannot silently bill twice.
+            # Each worker saves immediately, even if another request in its window fails.
             save(path, entry)
+        # Legacy API/offline cache files predate provenance. Codex always writes it.
+        if any(entry.get(k, None if isinstance(provider, Codex) else v) != v for k, v in identity.items()):
+            raise ValueError("Cached judge provenance mismatch")
         if not isinstance(entry["reply"], str):
             raise ValueError(f"Empty judge reply for {key}")
         verdict = json.loads(entry["reply"])
@@ -140,7 +168,24 @@ def grade(items, provider, directory, cap, live, seed):
         reason = verdict.get("reason")
         if not isinstance(reason, str) or not reason.strip() or len(reason) > 240:
             raise ValueError("Invalid judge reason")
-        verdicts[key] = {"label": verdict["label"], "score": verdict["score"], "reason": reason, "key": key}
+        label = {"label": verdict["label"], "score": verdict["score"], "reason": reason, "key": key}
+        return key, label, cached, Decimal(entry["cost_usd"])
+
+    def collect(results):
+        nonlocal calls, spent
+        for key, label, cached, cost in results:
+            verdicts[key] = label
+            if not cached:
+                calls += 1
+                spent += cost
+
+    # Only the zero-API-cost adapter can run concurrently. Never queue the entire split.
+    if isinstance(provider, Codex):
+        with ThreadPoolExecutor(max_workers=provider.workers) as pool:
+            for start in range(0, len(jobs), provider.workers):
+                collect(pool.map(one, jobs[start:start + provider.workers]))
+    else:
+        collect(map(one, jobs))
     print(f"{provider.name}: {len(items)} unique, {calls} new, {len(items)-calls} cached, USD {spent}")
     return verdicts
 
@@ -148,8 +193,13 @@ def grade(items, provider, directory, cap, live, seed):
 def run(args, provider, source=SOURCE, root=PRIVATE):
     ids, gold, other = score.load_population(args.split, args.frozen_dir)
     refs = references(ids, source)
-    metadata = {"model": provider.name, "prompt_sha256": digest(PROMPT), "split": args.split,
+    identity = provenance(provider)
+    metadata = {**identity, "prompt_sha256": digest(PROMPT), "split": args.split,
                 "seed": args.seed, "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+    if isinstance(provider, Codex):
+        if args.live and (not args.cap_usd.is_finite() or args.cap_usd <= 0):
+            raise ValueError("Live subscription runs still require a positive cap")
+        root = root / "codex"
     directory = root / provider.name / metadata["prompt_sha256"]
     items, assignments = {}, {}
     for arm in args.arms:
@@ -177,8 +227,13 @@ def run(args, provider, source=SOURCE, root=PRIVATE):
         for arm, (keys, checksum) in assignments.items():
             labels = {q: verdicts[keys[q]] if q in keys else
                       {"label": "Incorrect", "score": 0, "reason": "No answer."} for q in ids}
+            for label in labels.values():
+                label.update(identity)
             save(directory / arm / (args.split + ".json"),
                  {"judge": metadata, "arm": arm, "answers_sha256": checksum, "labels": labels})
+        save(directory / f"manifest-{args.split}.json",
+             {"judge": metadata, "unique_items": len(items), "arms": list(assignments),
+              "answers_sha256": {arm: checksum for arm, (_, checksum) in assignments.items()}})
     print(f"--labels-dir {directory}")
     return directory
 
@@ -190,7 +245,9 @@ def main():
     parser.add_argument("--seed", type=int, default=20261213)
     parser.add_argument("--results-dir", type=Path, default=score.RESULTS)
     parser.add_argument("--frozen-dir", type=Path, default=score.FROZEN)
-    parser.add_argument("--model", choices=["offline", *MODELS], default="offline")
+    parser.add_argument("--model", choices=["offline", *CODEX_MODELS], default="offline")
+    parser.add_argument("--workers", type=int, choices=range(1, 5), default=2,
+                        help="concurrent Codex verdicts (default 2, max 4)")
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--cap-usd", type=Decimal, default=Decimal(0))
     args = parser.parse_args()
@@ -198,8 +255,8 @@ def main():
         parser.error("Use a finite nonnegative cap")
     if args.live and (args.model == "offline" or not args.cap_usd):
         parser.error("--live requires a real --model and positive --cap-usd")
-    provider = StandIn() if args.model == "offline" else OpenAI(args.model)
     try:
+        provider = select_provider(args.model, args.workers)
         run(args, provider)
     except (score.ScoreError, ValueError, RuntimeError, OSError) as error:
         parser.error(str(error))
