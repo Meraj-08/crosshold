@@ -1134,30 +1134,30 @@
    ],
    "engine_dirty": false,
    "started_at": "2026-12-14T08:26:42+00:00",
-   "runs": 2,
+   "runs": 3,
    "counts": {
     "questions": 1948,
-    "answered": 388,
+    "answered": 1948,
     "failed": 0,
-    "remaining": 1560,
+    "remaining": 0,
     "invalid_citations_dropped": 0
    },
    "usage": {
-    "input_tokens": 2009613,
-    "output_tokens": 19788,
+    "input_tokens": 9797455,
+    "output_tokens": 99348,
     "cost_usd": 0.0
    },
    "this_run": {
     "mode": "stand-in",
-    "replies_from_disk": 2,
-    "model_calls": 2,
+    "replies_from_disk": 12,
+    "model_calls": 1548,
     "not_cached": 0,
     "paid_usd": 0.0,
     "max_usd": null
    },
-   "complete": false,
+   "complete": true,
    "stopped": null,
-   "updated_at": "2026-12-14T13:15:53+00:00"
+   "updated_at": "2026-12-14T17:36:20+00:00"
   },
   "hybrid": {
    "kind": "generation",
