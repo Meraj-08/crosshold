@@ -98,7 +98,7 @@ def judge_step(split, arms, results_dir, frozen_dir, model, private, live=False,
     """Run the judge (evaluation/finmultihopqa/judge.py) on these arms and return its labels directory.
     Without `live` it can only read saved verdicts; a missing one raises ValueError."""
     judge = runpy.run_path(str(HERE / "judge.py"))
-    provider = judge["StandIn"]() if model == "offline" else judge["OpenAI"](model)
+    provider = judge["select_provider"](model)
     args = SimpleNamespace(arms=list(arms), split=split, frozen_dir=Path(frozen_dir), results_dir=Path(results_dir), seed=seed,
                            live=live, cap_usd=cap)
     extra = {"source": Path(source)} if source else {}
@@ -223,7 +223,7 @@ def evaluate(split, *, root=G.ROOT, arms=None, fresh=False, real_api=False, max_
                                                 for arm in scored for q, row in rows[arm].items()))
         outputs = {name: M.file_record(out / name, root) for name in ("scores.json", "report.txt", "rows.jsonl")}
         if "judge" in result:
-            judge["prompt_sha256"], judge["seed"] = result["judge"]["prompt_sha256"], result["judge"]["seed"]
+            judge.update(result["judge"])
 
     blocks = list(arm_blocks.values())
     reproduced = None if fresh else all(b["matches_saved_answers"] and b["produced"]["complete"] for b in blocks)

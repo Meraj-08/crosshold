@@ -303,6 +303,23 @@ class Judge(Case):
         self.assertEqual((failures["questions"], failures["failed"]), (3, 2))
         self.assertEqual(manifest["measured"]["judge_cost_usd"], 0.0)
 
+    def test_subscription_manifest_on_cache_only_replay(self):
+        from decimal import Decimal
+
+        verdict = json.dumps({"label": "Correct", "score": 10, "reason": "Synthetic."})
+        model = "gpt-5.6-luna"
+        with mock.patch.dict(os.environ, {"CROSSHOLD_JUDGE_TRANSPORT": "codex"}):
+            with mock.patch("codex_judge.Codex.reply", return_value=(verdict, 42, 7, Decimal(0))):
+                E.judge_step("dev", ["standin"], self.results, self.root / "datasets" / FM / "frozen",
+                             model, self.private, live=True, cap=Decimal("0.01"), source=self.source)
+            with mock.patch("codex_judge.Codex.reply", side_effect=AssertionError("unexpected live request")):
+                manifest = self.evaluate(judge_model=model, judge_source=self.source, judge_private=self.private)
+        self.assertTrue(manifest["complete"])
+        self.assertEqual(manifest["judge"]["transport"], "codex")
+        self.assertEqual(manifest["judge"]["billing"], "subscription")
+        self.assertEqual(manifest["judge"]["model"], model)
+        self.assertEqual(manifest["measured"]["judge_cost_usd"], 0)
+
     def test_without_a_judge_model_answers_are_not_judged(self):
         manifest = self.evaluate()
         self.assertTrue(manifest["judge"]["status"].startswith("not asked for"))
