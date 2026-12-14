@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, ChevronDown, Pause, Play, Quote } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Quote } from 'lucide-react'
 import { iso } from './iso'
 import '@fontsource-variable/newsreader/opsz.css'
 import '../landing.css'
@@ -567,6 +567,45 @@ function AnswerArt() {
   )
 }
 
+/** Five arcs, one per step: done arcs are filled, the current one fills while it plays. */
+function StepRing({ at, running }: { at: number; running: boolean }) {
+  const r = 26
+  const c = 2 * Math.PI * r
+  const part = c / PIPE.length
+  const seg = part - 5
+  return (
+    <svg className="l-ring" viewBox="0 0 64 64" aria-hidden>
+      <g transform="rotate(-90 32 32)">
+        {PIPE.map((s, k) => (
+          <circle
+            key={s.id}
+            cx="32"
+            cy="32"
+            r={r}
+            className={'l-ring-seg' + (k < at || (k === at && !running) ? ' done' : '')}
+            strokeDasharray={`${seg} ${c - seg}`}
+            strokeDashoffset={-k * part}
+          />
+        ))}
+        {running && (
+          <circle
+            key={'run' + at}
+            cx="32"
+            cy="32"
+            r={r}
+            className="l-ring-run"
+            strokeDashoffset={-at * part}
+            style={{ ['--seg' as string]: seg, ['--c' as string]: c, ['--ms' as string]: STEP_MS + 'ms' }}
+          />
+        )}
+      </g>
+      <text x="32" y="32" dy="5.5" textAnchor="middle" className="l-ring-n">
+        {at + 1}
+      </text>
+    </svg>
+  )
+}
+
 const ART: Record<PipeId, () => ReactNode> = { read: ReadArt, link: LinkArt, scope: ScopeArt, walk: WalkArt, answer: AnswerArt }
 const STEP_MS = 5200
 
@@ -581,6 +620,10 @@ function HowItWorks() {
   }, [i, playing, seen])
   const step = PIPE[i]
   const Art = ART[step.id]
+  const go = (d: number) => {
+    setI((x) => (x + d + PIPE.length) % PIPE.length)
+    setPlaying(false)
+  }
 
   return (
     <section id="how" className="l-section">
@@ -597,36 +640,35 @@ function HowItWorks() {
         <Reveal delay={80}>
           <div className="l-pipe" ref={ref}>
             <div className="l-pipe-body">
-              <div className="l-pipe-text" key={'t' + step.id}>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
+              <div className="l-pipe-side">
+                <div className="l-pipe-text" key={'t' + step.id}>
+                  <h3>{step.title}</h3>
+                  <p>{step.text}</p>
+                </div>
+                <div className="l-ring-row">
+                  <StepRing at={i} running={playing && seen} />
+                  <div className="l-ring-status" aria-live="polite">
+                    <b>{step.label}</b>
+                    <span>
+                      Step {i + 1} of {PIPE.length}
+                    </span>
+                  </div>
+                  <div className="l-ring-ctl">
+                    <button className="l-icon" onClick={() => go(-1)} aria-label="Previous step">
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button className="l-icon" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
+                      {playing ? <Pause size={15} /> : <Play size={15} />}
+                    </button>
+                    <button className="l-icon" onClick={() => go(1)} aria-label="Next step">
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
               </div>
               <div className="l-pipe-art" key={'a' + step.id}>
                 <Art />
               </div>
-            </div>
-            <div className="l-steps" role="tablist" aria-label="Steps">
-              {PIPE.map((s, k) => (
-                <button
-                  key={s.id}
-                  role="tab"
-                  aria-selected={k === i}
-                  className={'l-step' + (k === i ? ' on' : k < i ? ' done' : '')}
-                  onClick={() => {
-                    setI(k)
-                    setPlaying(false)
-                  }}
-                >
-                  <span className={'l-step-bar' + (k === i && playing && seen ? ' run' : '')} style={{ ['--ms' as string]: STEP_MS + 'ms' }} />
-                  <span className="l-step-n">{k + 1}</span>
-                  <span className="l-step-label">
-                    <b>{s.label}</b>
-                  </span>
-                </button>
-              ))}
-              <button className="l-icon l-steps-play" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
-                {playing ? <Pause size={15} /> : <Play size={15} />}
-              </button>
             </div>
           </div>
         </Reveal>

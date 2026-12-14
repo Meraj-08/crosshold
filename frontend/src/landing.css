@@ -484,43 +484,19 @@
 }
 
 /* ---- how it works: the stepper along the bottom ---- */
-.l-steps { display: flex; align-items: stretch; gap: 8px; padding: 14px 16px 16px; background: #fff; border-top: 1px solid var(--l-line); }
-.l-step { position: relative; display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 18px 12px 12px; text-align: left; border-radius: 14px; transition: background 0.2s; }
-.l-step:hover { background: var(--l-tile); }
-.l-step.on { background: var(--l-brand-wash); }
-.l-step-bar { position: absolute; top: 8px; left: 12px; right: 12px; height: 3px; overflow: hidden; background: var(--l-line); border-radius: 2px; }
-.l-step.done .l-step-bar, .l-step.on .l-step-bar { background: var(--l-brand); }
-.l-step.on .l-step-bar.run { background: #d6daff; }
-.l-step-bar.run::after { content: ''; position: absolute; inset: 0; transform-origin: left; background: var(--l-brand); border-radius: 2px; animation: l-fill var(--ms) linear forwards; }
-.l-step-n { display: grid; flex: none; place-items: center; width: 30px; height: 30px; font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--l-faint); background: #fff; border: 1px solid var(--l-line); border-radius: 9px; transition: all 0.2s; }
-.l-step.done .l-step-n { color: var(--l-brand); border-color: #c9cefd; }
-.l-step.on .l-step-n { color: #fff; background: var(--l-brand); border-color: var(--l-brand); box-shadow: 0 6px 14px -6px rgba(79, 91, 240, 0.7); }
-.l-step-label { display: grid; gap: 1px; min-width: 0; }
-.l-step-label b { font-size: 15px; font-weight: 650; color: var(--l-soft); }
-.l-step.on .l-step-label b { color: var(--l-ink); }
-.l-step:focus-visible { outline: 2px solid var(--l-brand); outline-offset: 2px; }
-.l-steps-play { flex: none; align-self: center; margin-left: 4px; }
-@media (max-width: 640px) {
-  .l-steps { gap: 4px; padding: 10px 8px 12px; }
-  .l-step { flex-direction: column; gap: 6px; padding: 16px 2px 8px; text-align: center; }
-  .l-step-bar { left: 6px; right: 6px; }
-  .l-step-n { width: 26px; height: 26px; font-size: 12px; }
-  .l-step-label b { font-size: 12px; }
-  .l-steps-play { display: none; }
-}
 
 /* ---- how it works: no card, a full-width picture with the text laid over it ---- */
 .l-pipe { overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; }
 .l-pipe-body { position: relative; display: block; min-height: 0; }
 .l-pipe-art { display: flex; justify-content: flex-end; min-height: 600px; padding: 0; background: none; border: 0; }
 .l-pipe-art .l-art { max-width: 860px; }
-.l-pipe-text { position: absolute; top: 24px; left: 0; z-index: 2; max-width: 400px; padding: 0 24px 24px 0; background: radial-gradient(120% 120% at 0 0, #fff 55%, rgba(255, 255, 255, 0) 80%); }
+.l-pipe-side { position: absolute; top: 24px; left: 0; z-index: 2; max-width: 420px; padding: 0 28px 28px 0; background: radial-gradient(120% 120% at 0 0, #fff 58%, rgba(255, 255, 255, 0) 82%); }
+.l-pipe-text { padding: 0; }
 .l-pipe-text h3 { font-size: 44px; }
 .l-pipe-text p { font-size: 18px; }
-.l-pipe .l-steps { margin-top: 8px; padding: 18px 0 0; background: none; border-top: 1px solid var(--l-line); }
 .l-pipe .l-art-answer { max-width: 600px; margin-top: 40px; }
 @media (max-width: 980px) {
-  .l-pipe-text { position: static; max-width: none; padding: 0 0 8px; background: none; }
+  .l-pipe-side { position: static; max-width: none; padding: 0 0 8px; background: none; }
   .l-pipe-text h3 { font-size: 32px; }
   .l-pipe-art { justify-content: center; min-height: 0; padding: 8px 0 0; }
 }
@@ -528,5 +504,22 @@
   .l-pipe-text { padding: 0; }
   .l-pipe-text h3 { font-size: 27px; }
   .l-pipe-text p { font-size: 16px; }
-  .l-pipe .l-steps { padding: 12px 0 0; }
+}
+
+/* ---- how it works: the progress ring and current step ---- */
+.l-ring-row { display: flex; align-items: center; gap: 14px; margin-top: 32px; }
+.l-ring { flex: none; width: 64px; height: 64px; }
+.l-ring-seg { fill: none; stroke: var(--l-line); stroke-width: 5; stroke-linecap: round; transition: stroke 0.3s; }
+.l-ring-seg.done { stroke: var(--l-brand); }
+.l-ring-run { fill: none; stroke: var(--l-brand); stroke-width: 5; stroke-linecap: round; stroke-dasharray: var(--seg) var(--c); animation: l-ring-fill var(--ms) linear both; }
+@keyframes l-ring-fill { from { stroke-dasharray: 0 var(--c); } }
+.l-ring-n { font-family: var(--mono); font-size: 17px; font-weight: 700; fill: var(--l-ink); }
+.l-ring-status { display: grid; gap: 2px; min-width: 0; }
+.l-ring-status b { font-size: 17px; font-weight: 700; color: var(--l-ink); }
+.l-ring-status span { font-family: var(--mono); font-size: 12px; color: var(--l-faint); }
+.l-ring-ctl { display: flex; gap: 6px; margin-left: 10px; }
+@media (max-width: 640px) {
+  .l-ring-row { margin-top: 20px; }
+  .l-ring { width: 54px; height: 54px; }
+  .l-ring-ctl { margin-left: auto; }
 }
