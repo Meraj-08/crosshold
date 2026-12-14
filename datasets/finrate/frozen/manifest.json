@@ -1,0 +1,76 @@
+{
+  "corpus_sha256": "9ee0057edc279a265918a8c2fb85f2345c89ea4728a4615c706e831b5f399f62",
+  "dataset": "finrate",
+  "dev_rule": "First 5% per task rounded half up by ascending SHA256(seed:question_id).",
+  "frozen_sha256": {
+    "companies.json": "ad7c1328b18d5a64c2bf5d3c26af37f3722cb85baef633bd7c22499594440f41",
+    "dev_ids.json": "66039be1897edbd711c13d8c464bf5a311bba42e8ba0c62cf6d8ff2a85e6cda3",
+    "gold_passages.json": "1ce1c03fb0e04fc3f518b15ccc1b77cdb841196cd5681a0d30b9dbc56614c7a3",
+    "retrieval_ids.json": "9d2ffdc2b6d314465990f3019ca0e158f761e13270aab961747b8dd6aecc8b58",
+    "tasks.json": "b8c39abda4989c34a626f55a89e260cb3c7496c7ffa63d56eeb466861c21c5b6",
+    "test_ids.json": "b9e4e88d879e27054909d006d7c294308d88f46d0f4a0e50af9fac1bd90618d8"
+  },
+  "groups": 187,
+  "input_sha256": {
+    "corpus/corpus.zip": "6aac4e7f0751275d14c4eda26516d9921dae2430942a7e1fb910451a26192fd0",
+    "qa/DR-QA.json": "c64edbb1c82ae9d28d03788826c6325866168872fcd2359eee70e8be31d462e7",
+    "qa/EC-QA.json": "db627beea5bb5ee508bd1ef98ca8818bbd712d9b26c6cb98d2586605e8208cb4",
+    "qa/LT-QA.json": "4d34b7a96d890aee89f4f31abb64b19dc69885c6412cbe7274592bcab2c262b1"
+  },
+  "questions": 786,
+  "questions_sha256": "b435c4eb189d015b99eca17abb58862c0899a86586bddf638c9725466e58ca63",
+  "revision": "284b1b4f6cd1e58574f1f1d17c29b35c6aa72cce",
+  "sections": 1863,
+  "sections_by_company": {
+    "FIGS": 209,
+    "PSX": 548,
+    "RL": 491,
+    "VFC": 301,
+    "VLO": 314
+  },
+  "sections_by_filing_year": {
+    "2020": 322,
+    "2021": 367,
+    "2022": 378,
+    "2023": 341,
+    "2024": 294,
+    "2025": 161
+  },
+  "sections_by_form": {
+    "10-K": 442,
+    "10-Q": 266,
+    "424B2": 107,
+    "424B3": 102,
+    "424B4": 66,
+    "8-K": 341,
+    "DEF": 450,
+    "S-8": 18,
+    "SC": 71
+  },
+  "seed": 20261214,
+  "selection": "All filings for refiners VLO PSX and apparel RL VFC FIGS, then all questions with every evidence ID present.",
+  "source": "GGLabYale/Fin-RATE",
+  "splits": {
+    "dev": {
+      "DR-QA": 13,
+      "EC-QA": 7,
+      "LT-QA": 19
+    },
+    "retrieval": {
+      "DR-QA": 244,
+      "EC-QA": 141,
+      "LT-QA": 362
+    },
+    "test": {
+      "DR-QA": 244
+    }
+  },
+  "status": "SUPPLEMENTARY — no official test split",
+  "tasks": {
+    "DR-QA": 257,
+    "EC-QA": 148,
+    "LT-QA": 381
+  },
+  "test_rule": "Local DR-QA subset of retrieval. Retrieval excludes dev.",
+  "uncited_sections": 1502
+}
