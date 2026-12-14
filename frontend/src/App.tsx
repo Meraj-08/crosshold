@@ -126,7 +126,7 @@ export default function App() {
                   {!engine
                     ? 'Connecting'
                     : demo
-                      ? 'Saved demo'
+                      ? (view.id === 'ask' ? 'Saved examples available' : 'Saved demo')
                       : engine.placeholder
                         ? 'Demo mode'
                         : engine.mode === 'replay'
