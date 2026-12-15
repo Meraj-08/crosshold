@@ -27,7 +27,7 @@ Crosshold shows what connects the companies on a watchlist. Follow the path thro
 
 1. [Try Crosshold](https://crosshold.vercel.app/) and follow a citation to a filing.
 2. [Benchmark harness](benchmark/) · Reproduce the FinMultiHopQA scores with `make eval`.
-3. [Technical walkthrough with screen and camera](launch/Crosshold-Walkthrough.mp4) · [`launch/Crosshold-Walkthrough.mp4`](launch/Crosshold-Walkthrough.mp4)
+3. [Technical walkthrough with screen and camera](https://youtu.be/F-cWXCUxpis) · [`launch/Crosshold-Walkthrough.mp4`](launch/Crosshold-Walkthrough.mp4)
 4. [Social launch video](https://x.com/Merajamz/status/2132710348574622183) · [`launch/Crosshold-Launch-1080p.mp4`](launch/Crosshold-Launch-1080p.mp4)
 5. [Open-source repository](https://github.com/Meraj-08/crosshold) · [MIT licence](LICENSE)
 
@@ -38,7 +38,7 @@ Crosshold shows what connects the companies on a watchlist. Follow the path thro
 | | |
 | --- | --- |
 | **Use it** | https://crosshold.vercel.app/ · [Research](https://crosshold.vercel.app/#/ask) · [Filing history](https://crosshold.vercel.app/#/history) · [Benchmarks](https://crosshold.vercel.app/#/benchmarks) |
-| **Walkthrough** | [Technical walkthrough with screen and camera](launch/Crosshold-Walkthrough.mp4) · [Article on X](https://x.com/Merajamz/status/2132710348574622183) ([in-repo](docs/x_article.md)) |
+| **Walkthrough** | [Watch on YouTube](https://youtu.be/F-cWXCUxpis) ([`launch/Crosshold-Walkthrough.mp4`](launch/Crosshold-Walkthrough.mp4)) · [Article on X](https://x.com/Merajamz/status/2132710348574622183) ([in-repo](docs/x_article.md)) |
 | **Who it is for** | Buy-side and credit analysts covering a cross-sector watchlist. Persona, pain, pricing hypothesis and pilot plan: **[docs/GTM.md](docs/GTM.md)** |
 | **Headline** | Complete evidence chains 0.221 → 0.338 (+53%) and fully correct answers 1.7× plain vector RAG |
 | **The catch** | The filtered baseline ties us, and the graph walk adds no measurable retrieval value. See [Where we lose](#where-we-lose-and-limits). |
