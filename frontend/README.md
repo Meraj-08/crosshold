@@ -57,3 +57,35 @@ Responses the API marks `placeholder` carry a visible notice. The engine badge i
 npm run build      # type-check and bundle
 npm run lint
 ```
+
+## Ask modes and endpoint rotation
+
+Build with `VITE_DEMO_STATIC=1 npm run build` or run `VITE_DEMO_STATIC=1 npm run dev`.
+The four curated Crosshold examples are bundled in `src/demo.json` and need no server.
+On the Research page, FinMultiHopQA also checks `/live-endpoint.json` and the
+temporary HTTPS endpoint's `/health` (three seconds per request). The live form
+appears only when the service reports live mode, ready and budget available.
+A refused, timed-out or failed request returns the page to recorded examples.
+Refresh to recheck availability. New questions require a working service or
+the local generation setup in [Run](#run).
+
+The live form sends only `{"question":"…"}` to `POST /ask`. On successful responses,
+`cached: false` means generated live and `cached: true` means a cached model reply.
+Absent metadata leaves the source unknown. Recorded answers always stay labeled.
+
+### Handoff for Kamran
+
+1. Get the current public URL from the operator after each tunnel rotation. On
+   the serving Mac, `~/crosshold-live/run.sh status` and
+   `~/crosshold-live/live-endpoint.json` show it after public health succeeds.
+   Local Vite reads that file when available.
+2. Verify HTTPS `/health` returns `mode: "live"`, `ready: true`, `arm: "hybrid"`
+   and `dataset: "finmultihopqa"`. Check CORS for the intended site origin.
+   Update only `frontend/public/live-endpoint.json` with the public `api` URL
+   and `updated` Unix timestamp. Use `{}` to disable live discovery.
+   Never copy credentials, logs, the origin Host override or the ledger.
+3. Run `node --test liveApi.test.mjs` and the static build from `frontend/`.
+   Review the frontend preview, then release the updated static file through
+   the normal deployment workflow. Already deployed builds retain their previous
+   URL until updated. Reload Research and confirm the live form and saved examples.
+   With the endpoint offline, confirm only recorded answers are offered.

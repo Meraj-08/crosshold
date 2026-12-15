@@ -319,7 +319,8 @@ const backendApi = {
     ),
 }
 
-export const api: typeof backendApi = import.meta.env.VITE_DEMO_STATIC === '1' ? staticDemo : backendApi
+export const isStaticDemo = import.meta.env.VITE_DEMO_STATIC === '1'
+export const api: typeof backendApi = isStaticDemo ? staticDemo : backendApi
 
 /** "DIS_10k_2023.pdf|page_41|chunk_2" -> "DIS 10-K 2023 · p.41" */
 export function shortPassage(id: string): string {

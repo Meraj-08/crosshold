@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import {
   api,
+  isStaticDemo,
   companyOf,
   ARM_HINTS,
   ARM_LABELS,
@@ -33,6 +34,7 @@ import {
   type Health,
   type Passage,
 } from '../api'
+import { LiveAsk } from './LiveAsk'
 import { GraphPaths } from '../components/GraphPaths'
 import { ErrorBox, Mark, Notice, PageHead, Spinner } from '../components/common'
 import { CompanyMark } from '../components/CompanyMark'
@@ -304,7 +306,7 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
               Follow a question <Mark>through the filings</Mark>.
             </>
           }
-          lede="Pick a saved question to see the curated answer, the relationship path behind it and every 10-K passage it cites."
+          lede="Explore Crosshold’s saved answers, relationship paths and filing summaries."
         />
       ) : (
         <PageHead
@@ -405,16 +407,21 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
         <section className="ask-main">
           {demo ? (
             <>
+              {isStaticDemo && dataset === 'finmultihopqa' && <LiveAsk />}
               <div className="suggest-head">
-                <h2>Saved questions</h2>
-                <span className="muted small">Read-only demo · curated answers</span>
+                <h2>Recorded demo</h2>
+                <span className="muted small">Saved examples · no new answers computed</span>
               </div>
+              {isStaticDemo && <p className="muted small">
+                Curated by Crosshold · Snapshot committed 14 December 2026 ·{' '}
+                <a href="https://github.com/Meraj-08/crosshold/blob/781c2aaab3a397f6aaaec6db0d6c7217d7e7e21c/frontend/src/demo.json">781c2aa</a>
+              </p>}
               <div className="demo-cards saved">
                 {saved.map((q, i) => (
                   <button key={q} className="demo-card" aria-pressed={q === question} disabled={busy} onClick={() => ask(q)}>
                     <span className="demo-tag">
                       <span className="demo-num">[{i + 1}]</span>
-                      {q === question && results.length > 0 ? 'Showing below' : 'Saved question'}
+                      {q === question && results.length > 0 ? 'Saved example · showing below' : 'Saved example'}
                       <ArrowUpRight size={17} />
                     </span>
                     <span className="demo-q">{q}</span>
@@ -631,7 +638,7 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
                   <span className="result-icon">
                     <Layers size={15} />
                   </span>
-                  {results.length === 2 ? 'Comparison' : 'Answer'}
+                  {demo ? 'Saved answer' : results.length === 2 ? 'Comparison' : 'Answer'}
                 </h2>
                 <button className="text-btn" onClick={copyLink}>
                   <Copy size={15} />
@@ -639,7 +646,7 @@ export function AskView({ dataset, health, openPassage, attempt }: Props) {
                 </button>
                 <button className="text-btn" onClick={() => draft('')}>
                   <Plus size={16} />
-                  New question
+                  {demo ? 'Clear saved answer' : 'New question'}
                 </button>
               </div>
               {copyStatus === 'Select link' && (
@@ -700,11 +707,11 @@ function AnswerPanel({
           <span className={'system-badge' + (GRAPH_ARMS.has(answer.arm) ? ' graph' : '')}>
             {ARM_LABELS[answer.arm] ?? answer.arm}
           </span>
-          <span className="answer-meta">
+          {answer.arm !== 'curated' && <span className="answer-meta">
             <span title="Time to answer">{formatMs(result.ms)}</span>
             <span title="List price of the model call">{formatUsd(answer.cost_usd)}</span>
             <span title="Tokens read">{answer.input_tokens.toLocaleString()} tok</span>
-          </span>
+          </span>}
         </div>
         <p className="answer-text">{answer.answer || <span className="muted">No answer.</span>}</p>
         {answer.citations.length > 0 && (
