@@ -28,7 +28,7 @@ Crosshold shows what connects the companies on a watchlist. Follow the path thro
 1. [Try Crosshold](https://crosshold.vercel.app/) and follow a citation to a filing.
 2. [Benchmark harness](benchmark/) · Reproduce the FinMultiHopQA scores with `make eval`.
 3. [Technical walkthrough with screen and camera](launch/Crosshold-Walkthrough.mp4) · [`launch/Crosshold-Walkthrough.mp4`](launch/Crosshold-Walkthrough.mp4)
-4. Social launch video · link TBA
+4. [Social launch video](https://x.com/Merajamz/status/2132710348574622183) · [`launch/Crosshold-Launch-1080p.mp4`](launch/Crosshold-Launch-1080p.mp4)
 5. [Open-source repository](https://github.com/Meraj-08/crosshold) · [MIT licence](LICENSE)
 
 ## At a glance
