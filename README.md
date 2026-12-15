@@ -293,10 +293,10 @@ Bugs we found in SelfGraph while building Crosshold, reported and fixed upstream
 | --- | --- | --- |
 | [#1470](https://github.com/hydra-db/selfgraph/issues/1470) Citations split on abbreviations | [PR #1492](https://github.com/hydra-db/selfgraph/pull/1492) | Merged |
 | [#1495](https://github.com/hydra-db/selfgraph/issues/1495) Split Markdown tables lose their headers | [PR #1504](https://github.com/hydra-db/selfgraph/pull/1504) | Merged |
-| [#1547](https://github.com/hydra-db/selfgraph/issues/1547) Quoted `fetch` method keys link to the wrong endpoint | [PR #1557](https://github.com/hydra-db/selfgraph/pull/1557) | Open |
+| [#1547](https://github.com/hydra-db/selfgraph/issues/1547) Quoted `fetch` method keys link to the wrong endpoint | [PR #1557](https://github.com/hydra-db/selfgraph/pull/1557) | Merged |
 | [#1552](https://github.com/hydra-db/selfgraph/issues/1552) Code index retires files it could not read | | Approved for PR |
-| [#1553](https://github.com/hydra-db/selfgraph/issues/1553) Retry after a failed source retire loses the displaced fact | | Approved for PR |
-| [#1572](https://github.com/hydra-db/selfgraph/issues/1572) Read-only MCP server on Neo4j writes schema | | Approved for PR |
+| [#1553](https://github.com/hydra-db/selfgraph/issues/1553) Retry after a failed source retire loses the displaced fact | [PR #1622](https://github.com/hydra-db/selfgraph/pull/1622) | Open |
+| [#1572](https://github.com/hydra-db/selfgraph/issues/1572) Read-only MCP server on Neo4j writes schema | [PR #1621](https://github.com/hydra-db/selfgraph/pull/1621) | Merged |
 
 ## More
 
