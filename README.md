@@ -1,4 +1,4 @@
-# Crosshold
+# ![Crosshold — Graph RAG for SEC 10-K filings](docs/img/banner.jpg)
 
 **Crosshold beats vector RAG on FinMultiHopQA's official test split: Recall@10 0.584 vs 0.430 (+0.155, 95% CI +0.140 to +0.169, n = 1,948); fully correct answers 14.4% vs 8.6% (n = 360) · Live: https://crosshold.vercel.app/**
 
