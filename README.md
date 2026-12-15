@@ -14,6 +14,8 @@ Crosshold beats plain vector RAG and ties the filtered baseline.
 
 Crosshold shows what connects the companies on a watchlist. Follow the path through a shared contract, venture or regulation to the cited 10-K passage, and see how successive filings describe the same fiscal period. Built on [HydraDB](https://github.com/hydra-db/hydradb) and [SelfGraph](https://github.com/hydra-db/selfgraph).
 
+**Article:** [On SEC filings, a filtered baseline tied our graph RAG. Here is what the graph actually buys you.](docs/x_article.md) — full illustrated write-up covering setup, worked Chevron & Disney evidence, latency tradeoff, and limits.
+
 [![Live demo](https://img.shields.io/badge/demo-live-2ea44f)](https://crosshold.vercel.app/)
 [![Benchmark](https://img.shields.io/badge/benchmark-FinMultiHopQA-1f6feb)](https://huggingface.co/datasets/domyn/FinMultiHopQA)
 [![Split](https://img.shields.io/badge/split-official%20test%20·%201%2C948%20questions-1f6feb)](results/finmultihopqa/README.md)

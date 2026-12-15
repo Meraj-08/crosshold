@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 575" width="1120" height="575" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="1120" height="575" fill="#ffffff" rx="8"/>
+<rect x="0.5" y="0.5" width="1119" height="574" fill="none" stroke="#d1d9e0" rx="8"/>
+<text x="40.0" y="44.0" font-size="22" font-weight="700" fill="#1f2328" text-anchor="start">What the graph gives you: explicit cross-company paths anchored in 10-K filings</text>
+<text x="40.0" y="70.0" font-size="15" font-weight="400" fill="#59636e" text-anchor="start">Two verified links to Chevron from peer 10-Ks in the frozen slice—relationships keyword screens miss</text>
+<rect x="40" y="96" width="505" height="352" fill="#f6f8fa" stroke="#d1d9e0" rx="8"/>
+<text x="62.0" y="126.0" font-size="17" font-weight="700" fill="#1f6feb" text-anchor="start">1. Customer contract: Southern Company → Chevron</text>
+<text x="62.0" y="149.0" font-size="13" font-weight="500" fill="#59636e" text-anchor="start">Southern 10-K (FY2023, filed 2024-02-15 · acc. 0000092122-24-000009)</text>
+<rect x="64" y="172" width="224" height="56" fill="#ffffff" stroke="#1f6feb" stroke-width="2" rx="6"/>
+<text x="176.0" y="196.0" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">Southern Company</text>
+<text x="176.0" y="216.0" font-size="12" font-weight="400" fill="#59636e" text-anchor="middle">Mississippi Power (subsidiary)</text>
+<line x1="176" y1="228" x2="176" y2="282" stroke="#1f6feb" stroke-width="2.5"/>
+<polygon points="176,290 170,278 182,278" fill="#1f6feb"/>
+<rect x="192" y="242" width="330" height="38" fill="#ddf4ff" stroke="#54aeff" rx="4"/>
+<text x="202.0" y="258.0" font-size="12" font-weight="700" fill="#0550ae" text-anchor="start">retail electric service through at least 2038</text>
+<text x="202.0" y="274.0" font-size="12" font-weight="400" fill="#0550ae" text-anchor="start">Chevron is Mississippi Power&#x27;s largest retail customer</text>
+<rect x="64" y="290" width="458" height="82" fill="#ffffff" stroke="#1f2328" stroke-width="1.5" rx="6"/>
+<text x="80.0" y="314.0" font-size="14" font-weight="700" fill="#1f2328" text-anchor="start">Chevron Products Company — Pascagoula, MS refinery</text>
+<text x="80.0" y="336.0" font-size="12" font-weight="600" fill="#1f6feb" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">SO_10k_2023.pdf|page_115|chunk_3  (contract)</text>
+<text x="80.0" y="356.0" font-size="12" font-weight="500" fill="#59636e" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">CVX_10k_2024.pdf|page_18|chunk_1   (refinery)</text>
+<text x="62.0" y="404.0" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start">&quot;...provides retail service to the Chevron refinery in Pascagoula,</text>
+<text x="62.0" y="424.0" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start">Mississippi through at least 2038.&quot; (security interest in co-gen assets)</text>
+<rect x="575" y="96" width="505" height="352" fill="#f6f8fa" stroke="#d1d9e0" rx="8"/>
+<text x="597.0" y="126.0" font-size="17" font-weight="700" fill="#1f6feb" text-anchor="start">2. Joint venture: ConocoPhillips ↔ Chevron</text>
+<text x="597.0" y="149.0" font-size="13" font-weight="500" fill="#59636e" text-anchor="start">ConocoPhillips FY2024 10-K (filed 2025-02-18 · acc. 0001163165-25-000012)</text>
+<rect x="597" y="172" width="142" height="56" fill="#ffffff" stroke="#1f6feb" stroke-width="2" rx="6"/>
+<text x="668.0" y="196.0" font-size="14" font-weight="700" fill="#1f2328" text-anchor="middle">ConocoPhillips</text>
+<text x="668.0" y="216.0" font-size="12" font-weight="600" fill="#1f6feb" text-anchor="middle">52.2% (operator)</text>
+<line x1="668" y1="228" x2="668" y2="262" stroke="#1f6feb" stroke-width="2"/>
+<polygon points="668,270 663,260 673,260" fill="#1f6feb"/>
+<rect x="758" y="172" width="142" height="56" fill="#ffffff" stroke="#1f2328" stroke-width="2" rx="6"/>
+<text x="829.0" y="196.0" font-size="14" font-weight="700" fill="#1f2328" text-anchor="middle">Chevron Corp.</text>
+<text x="829.0" y="216.0" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">27.8% (28% in CVX)</text>
+<line x1="829" y1="228" x2="829" y2="262" stroke="#1f2328" stroke-width="2"/>
+<polygon points="829,270 824,260 834,260" fill="#1f2328"/>
+<rect x="919" y="172" width="142" height="56" fill="#ffffff" stroke="#59636e" stroke-width="2" rx="6"/>
+<text x="990.0" y="196.0" font-size="14" font-weight="700" fill="#1f2328" text-anchor="middle">SONAGAS</text>
+<text x="990.0" y="216.0" font-size="12" font-weight="600" fill="#59636e" text-anchor="middle">20.0%</text>
+<line x1="990" y1="228" x2="990" y2="262" stroke="#59636e" stroke-width="2"/>
+<polygon points="990,270 985,260 995,260" fill="#59636e"/>
+<rect x="597" y="270" width="464" height="102" fill="#ffffff" stroke="#1f6feb" stroke-width="2" rx="6"/>
+<text x="613.0" y="294.0" font-size="14" font-weight="700" fill="#1f2328" text-anchor="start">Alba Plant LLC (LPG processing, Bioko Island, Equatorial Guinea)</text>
+<text x="613.0" y="316.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Also AMPCO methanol JV: COP 45.0% · CVX 45.0% · SONAGAS 10.0%</text>
+<text x="613.0" y="338.0" font-size="12" font-weight="600" fill="#1f6feb" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">COP_10k_2024.pdf|page_12|chunk_5  (Alba &amp; AMPCO)</text>
+<text x="613.0" y="358.0" font-size="12" font-weight="500" fill="#59636e" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">CVX_10k_2024.pdf|page_14|chunk_1  (32% field, 28% plant)</text>
+<text x="597.0" y="404.0" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start">Corroborated across both issuers: Chevron separately reports a 32%</text>
+<text x="597.0" y="424.0" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start">nonoperated Alba field stake, 28% in Alba LPG Plant, and 45% in AMPCO.</text>
+<rect x="40" y="468" width="1040" height="54" fill="#fff8c5" stroke="#d4a72c" rx="6"/>
+<text x="62.0" y="491.0" font-size="14" font-weight="600" fill="#6e4e00" text-anchor="start">Why keyword screens miss this: &quot;Refinery&quot; and &quot;natural gas&quot; match every oil major, while naive name matching hits false</text>
+<text x="62.0" y="511.0" font-size="13" font-weight="400" fill="#6e4e00" text-anchor="start">friends—Exxon&#x27;s &quot;COP 21&quot; is the Paris climate accord (XOM_10k_2022.pdf|page_56|chunk_1), not ConocoPhillips (COP).</text>
+<text x="40.0" y="552.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Source: Frozen corpus passages cited above; SEC EDGAR accessions 0000092122-24-000009 (SO) and 0001163165-25-000012 (COP); README.md &amp; docs/GTM.md.</text>
+</svg>
